@@ -45,6 +45,9 @@ import NodysseyNativeCore
 
 enum MediaL {
     static func text(_ key: String) -> String { NSLocalizedString(key, tableName: "Media", bundle: .main, value: key, comment: "") }
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: text(key), locale: .current, arguments: arguments)
+    }
 }
 
 struct MediaFeedback: View {

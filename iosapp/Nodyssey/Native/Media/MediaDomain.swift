@@ -68,10 +68,14 @@ struct MediaHostedImage: Identifiable, Sendable {
     let url: String
     let name: String
     let mimeType: String?
+    let sizeBytes: Int64?
+    let uploadTime: String?
     init?(_ value: JSONValue) {
         guard let id = value["id"]?.string, let url = value["url"]?.string else { return nil }
         self.id = id; self.url = url; name = value["fileName"]?.string ?? url
         mimeType = value["mimeType"]?.string
+        sizeBytes = value["sizeBytes"]?.int.flatMap { $0 > 0 ? $0 : nil }
+        uploadTime = value["uploadTime"]?.string.flatMap { $0.isEmpty ? nil : $0 }
     }
     var isGIF: Bool { mimeType == "image/gif" || URL(string: url)?.pathExtension.lowercased() == "gif" }
 }
@@ -116,7 +120,10 @@ struct MediaHostedImage: Identifiable, Sendable {
         deleting = true; defer { deleting = false }
         try await requireSelected(confirmation.provider)
         _ = try await transport.request("imageHost.delete", ["id": .string(confirmation.id), "expectedProvider": .string(confirmation.provider)])
-        _ = try await list(provider: confirmation.provider)
+        let remaining = try await list(provider: confirmation.provider)
+        guard !remaining.contains(where: { $0.id == confirmation.id }) else {
+            throw NativeFailure(code: "IMAGE_DELETE_UNVERIFIED", message: "The image is still listed after deletion.")
+        }
     }
 
     private func requireSelected(_ provider: String) async throws {

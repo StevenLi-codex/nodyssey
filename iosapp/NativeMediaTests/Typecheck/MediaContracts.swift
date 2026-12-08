@@ -3,7 +3,7 @@ import SwiftUI
 import NodysseyNativeCore
 
 @MainActor final class NativeAppModel: ObservableObject {
-    var generation: UInt64 { fatalError("signature only") }
+    var generation: Int { fatalError("signature only") }
     var transport: any NativeTransport { fatalError("signature only") }
     func request(_ operation: String, _ arguments: [String: JSONValue] = [:]) async throws -> JSONValue { fatalError("signature only") }
     func open(_ route: String, _ arguments: [String: JSONValue] = [:]) { fatalError("signature only") }

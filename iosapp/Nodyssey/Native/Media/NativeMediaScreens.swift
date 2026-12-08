@@ -95,24 +95,38 @@ struct NativeImageHostScreen: View {
         }
         .sheet(isPresented: $choosingProvider) {
             NavigationStack {
-                List(providers) { row in
-                    Button {
-                        provider = row.id
-                        choosingProvider = false
-                    } label: {
-                        HStack {
-                            Text(MediaL.text(row.id)).foregroundStyle(.primary)
-                            Spacer()
-                            if row.id == (provider ?? current.value["provider"]?.string) {
-                                Image(systemName: "checkmark").foregroundStyle(.tint)
+                List {
+                    Section {
+                        ForEach(providers) { row in
+                            let isSelected = row.id == (provider ?? current.value["provider"]?.string)
+                            Button {
+                                provider = row.id
+                                choosingProvider = false
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(MediaL.text(row.id)).foregroundStyle(.primary)
+                                        Text(MediaL.text(row.value["browsable"]?.bool == true ? "providerGallery" : "providerUploadOnly"))
+                                            .font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                    if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                         }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                    } header: {
+                        Text(MediaL.text("chooseProviderTitle"))
+                    } footer: {
+                        Text(MediaL.text("providerGalleryHelp"))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(row.id == (provider ?? current.value["provider"]?.string) ? [.isSelected] : [])
                 }
+                #if os(iOS)
+                .listStyle(.insetGrouped)
+                #endif
                 .navigationTitle(MediaL.text("provider"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -145,23 +159,33 @@ private struct MediaHostConfiguration: View {
             if let failure = store.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
             if store.isLoading { ProgressView() }
             if draft != nil {
+                if provider == "CUSTOM" {
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(MediaL.text("providerUploadOnly")).font(.headline).foregroundStyle(.tint)
+                            Text(MediaL.text("uploadOnly")).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
                 Section {
                     if capability["needsSiteUrl"]?.bool == true {
-                        TextField(MediaL.text("endpoint"), text: field(\.siteURL)).textContentType(.URL)
+                        configurationField("endpoint", \.siteURL).textContentType(.URL)
                     }
                     MediaSecretField(title: "token", saved: store.value["hasToken"]?.bool == true, edit: secret(\.token))
                     if provider == "CUSTOM" {
-                        TextField(MediaL.text("fileField"), text: field(\.fileField))
-                        TextField(MediaL.text("headerName"), text: field(\.headerName))
+                        configurationField("fileField", \.fileField)
+                        configurationField("headerName", \.headerName)
                         MediaSecretField(title: "headerValue", saved: store.value["custom"]?["hasHeaderValue"]?.bool == true, edit: secret(\.headerValue))
                         MediaSecretField(title: "formFields", saved: store.value["custom"]?["hasFormFields"]?.bool == true, edit: secret(\.formFields))
                         Text(MediaL.text("formFieldsHelp")).font(.caption).foregroundStyle(.secondary)
-                        TextField(MediaL.text("urlPath"), text: field(\.urlPath))
-                        TextField(MediaL.text("urlPrefix"), text: field(\.urlPrefix))
+                        configurationField("urlPath", \.urlPath)
+                        configurationField("urlPrefix", \.urlPrefix)
                     }
                 } header: {
-                    Text(MediaL.text("configuration"))
+                    Text(MediaL.text(provider == "CUSTOM" ? "uploadAPI" : "configuration"))
                 } footer: {
+                    if provider == "CUSTOM" { Text(MediaL.text("urlPathHelp")) }
                     Text(MediaL.text("saveNotTest"))
                 }.disabled(action.busy)
                 Section {
@@ -204,7 +228,7 @@ private struct MediaHostConfiguration: View {
                     }
                     .buttonStyle(.plain).foregroundStyle(.red)
                 } footer: {
-                    if capability["browsable"]?.bool != true { Text(MediaL.text("uploadOnly")) }
+                    if provider != "CUSTOM" && capability["browsable"]?.bool != true { Text(MediaL.text("uploadOnly")) }
                 }.disabled(action.busy)
             }
             MediaFeedback(action: action)
@@ -227,7 +251,20 @@ private struct MediaHostConfiguration: View {
                 }
             }
         }
-        .sheet(isPresented: $showGallery) { NavigationStack { MediaHostGallery(provider: provider, testsConnection: true) } }
+        .sheet(isPresented: $showGallery) {
+            NavigationStack {
+                MediaHostGallery(provider: provider, testsConnection: true,
+                                 hostName: store.value["siteUrl"]?.string.flatMap { URLComponents(string: $0)?.host })
+            }
+        }
+    }
+
+    private func configurationField(_ title: String, _ key: WritableKeyPath<MediaHostDraft, String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(MediaL.text(title)).font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(MediaL.text(title), text: field(key), prompt: Text(""))
+        }
+        .padding(.vertical, 3)
     }
 
     private func field(_ key: WritableKeyPath<MediaHostDraft, String>) -> Binding<String> {
@@ -299,6 +336,7 @@ private struct MediaSecretField: View {
 struct MediaHostGallery: View {
     let provider: String
     var testsConnection = false
+    var hostName: String? = nil
     var onChoose: (([MediaHostedImage]) -> Void)?
     @EnvironmentObject private var app: NativeAppModel
     @Environment(\.dismiss) private var dismiss
@@ -307,73 +345,34 @@ struct MediaHostGallery: View {
     @State private var images: [MediaHostedImage] = []
     @State private var selection: Set<String> = []
     @State private var gifOnly = false
-    @State private var confirmation: MediaHostService.Confirmation?
+    @State private var pendingDeletion: DeletionPrompt?
     @State private var confirmDelete = false
-    @State private var deletingName: String?
     @State private var didLoad = false
     @State private var listing = false
     @State private var viewer: MediaImagePresentation?
     @Environment(\.dynamicTypeSize) private var typeSize
     private var visibleImages: [MediaHostedImage] { images.filter { !gifOnly || $0.isGIF } }
+    private struct DeletionPrompt {
+        let name: String
+        let ticket: MediaHostService.Confirmation
+        let service: MediaHostService
+        let generation: Int
+    }
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                if listing {
-                    if action.busy {
-                        ProgressView(MediaL.text(testsConnection ? "testingConnection" : "uploaded"))
-                    } else if let failure = action.failure {
-                        NativeFailureView(failure: failure, retry: load)
-                    } else if testsConnection && didLoad {
-                        Label(MediaL.text("connectionSucceeded"), systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                    }
-                } else {
-                    MediaFeedback(action: action)
-                }
-                Toggle(MediaL.text("gifOnly"), isOn: $gifOnly)
-                if onChoose != nil { Text(MediaL.text("selectionCount") + ": \(selection.count)").font(.headline) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 160 : 100), spacing: 12)], spacing: 16) {
-                    ForEach(visibleImages) { image in
-                        VStack(spacing: 6) {
-                            Button { open(image) } label: {
-                                Color.secondary.opacity(0.08).aspectRatio(1, contentMode: .fit)
-                                    .overlay { NativeRemoteImage(url: image.url, aspectFit: true).padding(4).allowsHitTesting(false) }
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }.buttonStyle(.plain).accessibilityLabel(MediaL.text("view") + ": " + image.name)
-                            Text(image.name).font(.caption).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                            if onChoose != nil {
-                                Button { if !selection.insert(image.id).inserted { selection.remove(image.id) } } label: {
-                                    Label(MediaL.text("select"), systemImage: selection.contains(image.id) ? "checkmark.circle.fill" : "circle")
-                                        .frame(minHeight: 44)
-                                }.accessibilityLabel(MediaL.text("select") + ": " + image.name)
-                                    .accessibilityAddTraits(selection.contains(image.id) ? .isSelected : [])
-                            } else {
-                                Menu {
-                                    Button(MediaL.text("view")) { open(image) }
-                                    ShareLink(item: image.url) { Text(MediaL.text("copyShare")) }
-                                    Button(MediaL.text("delete"), role: .destructive) {
-                                        do {
-                                            confirmation = try service?.confirmation(for: image.id)
-                                            deletingName = confirmation == nil ? nil : image.name
-                                            confirmDelete = confirmation != nil
-                                        }
-                                        catch { action.failure = error as? NativeFailure }
-                                    }
-                                } label: { Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44) }
-                                .accessibilityLabel(image.name)
-                            }
-                        }
-                    }
-                }.disabled(action.busy)
-                if didLoad && visibleImages.isEmpty && !action.busy && action.failure == nil { Text(MediaL.text(images.isEmpty ? "noImages" : "noMatchingImages")) }
-            }.padding()
+        Group {
+            if onChoose == nil { managementList }
+            else { selectionGrid }
         }
         .navigationTitle(MediaL.text("uploaded"))
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button(MediaL.text("close")) { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                if onChoose != nil { Button(MediaL.text("close")) { dismiss() } }
+                else { Button(MediaL.text("refresh")) { load() }.disabled(action.busy) }
+            }
             ToolbarItem(placement: .primaryAction) {
                 if let onChoose { Button(MediaL.text("addSelected")) { onChoose(images.filter { selection.contains($0.id) }); dismiss() }.disabled(selection.isEmpty || action.busy) }
-                else { Button(MediaL.text("refresh")) { load() }.disabled(action.busy) }
+                else { Button(MediaL.text("galleryDone")) { dismiss() } }
             }
         }
         .task(id: app.generation) {
@@ -381,6 +380,8 @@ struct MediaHostGallery: View {
             images = []
             selection = []
             didLoad = false
+            confirmDelete = false
+            pendingDeletion = nil
             service = MediaHostService(transport: app.transport)
             load()
         }
@@ -390,21 +391,156 @@ struct MediaHostGallery: View {
         #else
         .sheet(item: $viewer) { value in NativeImageGallery(urls: value.urls, initialIndex: value.index) }
         #endif
-        .confirmationDialog(MediaL.text("deleteRemoteConfirm"), isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button(MediaL.text("delete"), role: .destructive) {
-                guard let confirmation, let service else { return }
-                listing = false
-                action.run(app) {
-                    try await service.deleteConfirmed(confirmation)
-                    try Task.checkCancellation()
-                    images = service.images
-                    action.notice = MediaL.text("remoteImageDeleted")
-                }
-            }
-        } message: {
-            if let deletingName { Text(deletingName) }
+        .alert(pendingDeletion.map { MediaL.format("galleryDeleteTitle", $0.name) } ?? MediaL.text("delete"),
+               isPresented: $confirmDelete, presenting: pendingDeletion) { prompt in
+            Button(MediaL.text("cancel"), role: .cancel) {}
+            Button(MediaL.text("galleryDeleteAction"), role: .destructive) { delete(prompt) }
+        } message: { _ in
+            Text(MediaL.text("galleryDeleteWarning"))
         }
     }
+
+    private var managementList: some View {
+        List {
+            if testsConnection || action.busy || action.failure != nil || action.notice != nil {
+                Section { galleryStatus }
+            }
+            if didLoad {
+                Section {
+                    if visibleImages.isEmpty {
+                        Text(MediaL.text(images.isEmpty ? "noImages" : "noMatchingImages")).foregroundStyle(.secondary)
+                    }
+                    ForEach(visibleImages) { image in managementRow(image) }
+                } header: {
+                    HStack {
+                        Text(MediaL.format("galleryHeading", visibleImages.count))
+                        Spacer(minLength: 8)
+                        Text(MediaL.text(provider))
+                    }
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let hostName { Text(verbatim: hostName).fontWeight(.semibold) }
+                        Text(MediaL.text("galleryHelp"))
+                    }
+                }
+                .disabled(action.busy)
+                Section { Toggle(MediaL.text("gifOnly"), isOn: $gifOnly) }
+            }
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #endif
+    }
+
+    @ViewBuilder private var galleryStatus: some View {
+        if action.busy {
+            ProgressView(MediaL.text(listing && testsConnection ? "testingConnection" : listing ? "uploaded" : "galleryDeleting"))
+        } else if let failure = action.failure {
+            if !listing && failure.code == "IMAGE_DELETE_UNVERIFIED" {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(MediaL.text("galleryDeleteUnverified"), systemImage: "exclamationmark.triangle")
+                    Button(MediaL.text("refresh"), action: load)
+                }
+            } else {
+                NativeFailureView(failure: failure, retry: load)
+            }
+        } else if testsConnection && didLoad {
+            Label(MediaL.format("galleryConnected", images.count), systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .padding(.vertical, 6)
+                .listRowBackground(Color.green.opacity(0.14))
+        }
+        if let notice = action.notice {
+            Label(notice, systemImage: "checkmark.circle.fill").font(.subheadline)
+        }
+    }
+
+    private func managementRow(_ image: MediaHostedImage) -> some View {
+        HStack(spacing: 8) {
+            Button { open(image) } label: {
+                HStack(spacing: 12) {
+                    Color.secondary.opacity(0.08)
+                        .overlay { NativeRemoteImage(url: image.url, aspectFit: true).allowsHitTesting(false).accessibilityHidden(true) }
+                        .frame(width: 50, height: 50)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: image.name).font(.body.weight(.medium))
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        let details = [image.mimeType, image.sizeBytes.map {
+                            ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
+                        }].compactMap { $0 }.joined(separator: " · ")
+                        if !details.isEmpty { Text(verbatim: details).font(.caption).foregroundStyle(.secondary) }
+                        if let uploadTime = image.uploadTime { Text(verbatim: uploadTime).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Menu {
+                Button(MediaL.text("view")) { open(image) }
+                ShareLink(item: image.url) { Text(MediaL.text("copyShare")) }
+                Button(MediaL.text("delete"), role: .destructive) { prepareDeletion(image) }
+                    .disabled(action.failure != nil)
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(MediaL.format("galleryImageActions", image.name))
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var selectionGrid: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                galleryStatus
+                Toggle(MediaL.text("gifOnly"), isOn: $gifOnly)
+                Text(MediaL.text("selectionCount") + ": \(selection.count)").font(.headline)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 160 : 100), spacing: 12)], spacing: 16) {
+                    ForEach(visibleImages) { image in
+                        VStack(spacing: 6) {
+                            Button { open(image) } label: {
+                                Color.secondary.opacity(0.08).aspectRatio(1, contentMode: .fit)
+                                    .overlay { NativeRemoteImage(url: image.url, aspectFit: true).padding(4).allowsHitTesting(false) }
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }.buttonStyle(.plain).accessibilityLabel(MediaL.text("view") + ": " + image.name)
+                            Text(image.name).font(.caption).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                            Button { if !selection.insert(image.id).inserted { selection.remove(image.id) } } label: {
+                                Label(MediaL.text("select"), systemImage: selection.contains(image.id) ? "checkmark.circle.fill" : "circle")
+                                    .frame(minHeight: 44)
+                            }.accessibilityLabel(MediaL.text("select") + ": " + image.name)
+                                .accessibilityAddTraits(selection.contains(image.id) ? .isSelected : [])
+                        }
+                    }
+                }.disabled(action.busy)
+                if didLoad && visibleImages.isEmpty && !action.busy && action.failure == nil { Text(MediaL.text(images.isEmpty ? "noImages" : "noMatchingImages")) }
+            }.padding()
+        }
+    }
+
+    private func prepareDeletion(_ image: MediaHostedImage) {
+        guard let service, !action.busy, action.failure == nil else { return }
+        do {
+            let ticket = try service.confirmation(for: image.id)
+            pendingDeletion = DeletionPrompt(name: image.name, ticket: ticket, service: service, generation: app.generation)
+            confirmDelete = true
+        } catch { action.failure = error as? NativeFailure }
+    }
+
+    private func delete(_ prompt: DeletionPrompt) {
+        guard service === prompt.service, prompt.generation == app.generation, !action.busy else { return }
+        listing = false
+        action.run(app) {
+            try await prompt.service.deleteConfirmed(prompt.ticket)
+            try Task.checkCancellation()
+            guard prompt.generation == app.generation, service === prompt.service else { return }
+            images = prompt.service.images
+            action.notice = MediaL.format("galleryDeleted", prompt.name)
+        }
+    }
+
     private func open(_ image: MediaHostedImage) {
         let visible = visibleImages
         guard let index = visible.firstIndex(where: { $0.id == image.id }) else { return }

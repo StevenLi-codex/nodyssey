@@ -14,6 +14,8 @@ actor MediaRecordingTransport: NativeTransport {
     var switchBeforeDelete = false
     var deletedProviders: [String] = []
     var deletionArguments: [String: JSONValue]?
+    var keepRowAfterDelete = false
+    func returnStaleListingAfterDelete() { keepRowAfterDelete = true }
     func switchOnNextDelete() { switchBeforeDelete = true }
     func deletions() -> [String] { deletedProviders }
     func lastDeletionArguments() -> [String: JSONValue]? { deletionArguments }
@@ -45,7 +47,8 @@ actor MediaRecordingTransport: NativeTransport {
                 throw NativeFailure(code: "SOURCE_CHANGED", message: "Provider changed")
             }
             deletedProviders.append(selected)
-            rows = .array([]); return .null
+            if !keepRowAfterDelete { rows = .array([]) }
+            return .null
         default: throw NativeFailure(code: "UNEXPECTED", message: "Unexpected request")
         }
     }
@@ -69,6 +72,19 @@ actor MediaRecordingTransport: NativeTransport {
     #expect(service.images.isEmpty)
     let operations = await transport.operations()
     #expect(operations.lastIndex(of: "imageHost.images")! > operations.lastIndex(of: "imageHost.delete")!)
+}
+
+@Test @MainActor func deleteDoesNotReportSuccessWhileReadbackStillListsTheImage() async throws {
+    let transport = MediaRecordingTransport()
+    let service = MediaHostService(transport: transport)
+    _ = try await service.list(provider: "NODE_IMAGE")
+    let ticket = try service.confirmation(for: "exact-id")
+    await transport.returnStaleListingAfterDelete()
+    await #expect(throws: NativeFailure.self) { try await service.deleteConfirmed(ticket) }
+    #expect(service.images.map(\.id) == ["exact-id"])
+    #expect((await transport.deletions()) == ["NODE_IMAGE"])
+    await #expect(throws: NativeFailure.self) { try await service.deleteConfirmed(ticket) }
+    #expect((await transport.deletions()) == ["NODE_IMAGE"])
 }
 
 @Test @MainActor func providerSwitchAfterFinalCheckRejectsWithoutRetryOrRemovingDisplayedRows() async throws {
