@@ -111,8 +111,8 @@ struct ContentPostList: View {
                     }.buttonStyle(.plain)
                     ContentSortPicker(selection: sortSelection, readableLabel: true).pickerStyle(.menu)
                         .frame(minHeight: 44).disabled(command.busy || app.settings == .null)
-                }.padding(.horizontal, 12)
-                    .padding(.vertical, 2)
+                }.padding(.horizontal, NativeUI.Gap.group)
+                    .padding(.vertical, NativeUI.Gap.micro)
                     .background { NativeGlassSurface(opaque: app.settings.nativeBool("einkMode") == true, role: .homeSearch) }
                     .padding(.horizontal, NativeFeedLayout.horizontalInset)
                 HStack(spacing: 0) {
@@ -136,7 +136,7 @@ struct ContentPostList: View {
                 // Secondary text rail sits directly on the page canvas.
                 .padding(.horizontal, NativeFeedLayout.horizontalInset)
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, NativeUI.Gap.compact)
         }
     }
     private func boardTitle(_ slug: String) -> String {
@@ -252,7 +252,7 @@ struct ContentBoardTabs: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 ContentFeedBoardFrame(motion: motion, board: selection) { presentation in
                     let boardPosition = presentation?.boardPosition
-                    HStack(spacing: NativeUI.Gap.section) {
+                    HStack(spacing: NativeUI.Gap.item) {
                         tab(String(localized: "content.all", table: "Content"), slug: "", position: boardPosition)
                         ForEach((categories.array ?? []).compactMap { value -> Board? in
                             guard let slug = value.nativeString("slug"), !slug.isEmpty else { return nil }
@@ -1119,14 +1119,14 @@ struct ContentSearch: View {
                 Text(String(localized: "content.posts", table: "Content")).tag("POSTS")
                 Text(String(localized: "content.users", table: "Content")).tag("USERS")
                 Text(String(localized: "content.local", table: "Content")).tag("LOCAL")
-            }.pickerStyle(.segmented).padding(.horizontal)
+            }.pickerStyle(.segmented).padding(.horizontal, NativeUI.Gap.section)
             if target == "POSTS" {
                 DisclosureGroup {
                     ContentCategoryPicker(categories: categories.value, selection: $category)
                     ContentSortPicker(selection: $sort)
                     Button("search_advanced_reset") { category = ""; sort = "POST_TIME" }.frame(minHeight: 44)
                 } label: { Label("search_advanced", systemImage: "line.3.horizontal.decrease") }
-                .padding(.horizontal)
+                .padding(.horizontal, NativeUI.Gap.section)
             }
             nativeCommandStatus(busy: historyCommand.busy, failure: historyCommand.failure)
             if submitted.isEmpty {

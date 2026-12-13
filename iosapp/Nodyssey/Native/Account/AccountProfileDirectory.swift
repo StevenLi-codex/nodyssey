@@ -5,7 +5,7 @@ import NodysseyNativeCore
 struct AccountProfileGroupRow: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 12).padding(.vertical, 10)
+            .padding(.horizontal, NativeUI.Gap.group).padding(.vertical, NativeUI.Gap.row)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(NativeGlassSurface(role: .profile))
     }

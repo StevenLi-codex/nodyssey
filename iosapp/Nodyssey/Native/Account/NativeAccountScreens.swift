@@ -137,72 +137,60 @@ struct AccountProfileScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
                 if app.isSignedIn {
-                    Group {
-                        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
-                            if let uid = profile.value.nativeInt("uid") {
-                                Button { app.open("UserSpace", ["uid": .integer(uid), "isSelf": .bool(true)]) } label: {
-                                    HStack {
-                                        AccountProfileIdentity(profile: profile.value)
-                                        if profile.isLoading { ProgressView().controlSize(.small).accessibilityLabel(Text("loading_indicator_label")) }
-                                        else { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
-                                    }
-                                }.buttonStyle(.plain).accessibilityHint(Text("profile_space"))
-                            } else if profile.value != .null {
-                                AccountProfileIdentity(profile: profile.value)
-                            }
-                            AccountProfileStatus(profile: profile)
-                            AccountProfileBalances(profile: profile.value)
-                        }.modifier(AccountProfileGroupRow())
-                    }
-                    Group { AccountProfileAttendance().modifier(AccountProfileGroupRow()) }
-                    Group {
-                        AccountProfileDirectory(entries: [
-                            .init("profile_tile_topics", "text.bubble", "MyTopics"),
-                            .init("profile_tile_comments", "bubble.left.and.bubble.right", "MyComments"),
-                            .init("profile_tile_collections", "bookmark", "Bookmarks"),
-                            .init("profile_tile_history", "clock", "ReadHistory"),
-                            .init("profile_tile_following", "person.badge.plus", "Follow", ["showFollowers": .bool(false)]),
-                            .init("profile_tile_followers", "person.2", "Follow", ["showFollowers": .bool(true)])
-                        ]).modifier(AccountProfileGroupRow())
-                    }
-                    Group {
-                        AccountProfileDirectory(entries: [
-                            .init("profile_tile_award", "book", "Award"),
-                            .init("profile_tile_lucky", "dice", "Lucky"),
-                            .init("profile_tile_ruling", "checkmark.shield", "Ruling"),
-                        ] + webEntries + [
-                            .init("profile_tile_block", "hand.raised", "AccountBlockList", ["titles": .bool(false)]),
-                            .init("profile_tile_invite", "ticket", "Invite"),
-                            .init("profile_tile_about_community", "info.circle", "AboutCommunity")
-                        ]).modifier(AccountProfileGroupRow())
-                    }
-                    Group {
-                        AccountProfileDirectory(entries: [
-                            .init("profile_tile_account", "person.crop.circle", "AccountSettings"),
-                            .init("profile_tile_notifications", "bell", "NotificationSettings"),
-                            .init("profile_tile_theme", "paintpalette", "ThemeSettings"),
-                            .init("profile_tile_about", "info.circle", "AboutApp")
-                        ]).modifier(AccountProfileGroupRow())
-                    }
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
+                        if let uid = profile.value.nativeInt("uid") {
+                            Button { app.open("UserSpace", ["uid": .integer(uid), "isSelf": .bool(true)]) } label: {
+                                HStack {
+                                    AccountProfileIdentity(profile: profile.value)
+                                    if profile.isLoading { ProgressView().controlSize(.small).accessibilityLabel(Text("loading_indicator_label")) }
+                                    else { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
+                                }
+                            }.buttonStyle(.plain).accessibilityHint(Text("profile_space"))
+                        } else if profile.value != .null {
+                            AccountProfileIdentity(profile: profile.value)
+                        }
+                        AccountProfileStatus(profile: profile)
+                        AccountProfileBalances(profile: profile.value)
+                    }.modifier(AccountProfileGroupRow())
+                    AccountProfileAttendance().modifier(AccountProfileGroupRow())
+                    AccountProfileDirectory(entries: [
+                        .init("profile_tile_topics", "text.bubble", "MyTopics"),
+                        .init("profile_tile_comments", "bubble.left.and.bubble.right", "MyComments"),
+                        .init("profile_tile_collections", "bookmark", "Bookmarks"),
+                        .init("profile_tile_history", "clock", "ReadHistory"),
+                        .init("profile_tile_following", "person.badge.plus", "Follow", ["showFollowers": .bool(false)]),
+                        .init("profile_tile_followers", "person.2", "Follow", ["showFollowers": .bool(true)])
+                    ]).modifier(AccountProfileGroupRow())
+                    AccountProfileDirectory(entries: [
+                        .init("profile_tile_award", "book", "Award"),
+                        .init("profile_tile_lucky", "dice", "Lucky"),
+                        .init("profile_tile_ruling", "checkmark.shield", "Ruling"),
+                    ] + webEntries + [
+                        .init("profile_tile_block", "hand.raised", "AccountBlockList", ["titles": .bool(false)]),
+                        .init("profile_tile_invite", "ticket", "Invite"),
+                        .init("profile_tile_about_community", "info.circle", "AboutCommunity")
+                    ]).modifier(AccountProfileGroupRow())
+                    AccountProfileDirectory(entries: [
+                        .init("profile_tile_account", "person.crop.circle", "AccountSettings"),
+                        .init("profile_tile_notifications", "bell", "NotificationSettings"),
+                        .init("profile_tile_theme", "paintpalette", "ThemeSettings"),
+                        .init("profile_tile_about", "info.circle", "AboutApp")
+                    ]).modifier(AccountProfileGroupRow())
                 } else {
-                    Group { AccountProfileWelcome().modifier(AccountProfileGroupRow()) }
-                    Group {
-                        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
-                            AccountProfileBenefit(symbol: "square.and.pencil", title: "profile_guest_benefit_post", subtitle: "profile_guest_benefit_post_hint")
-                            AccountProfileBenefit(symbol: "envelope", title: "profile_guest_benefit_messages", subtitle: "profile_guest_benefit_messages_hint")
-                            AccountProfileBenefit(symbol: "calendar", title: "profile_guest_benefit_attendance", subtitle: "profile_guest_benefit_attendance_hint")
-                        }.modifier(AccountProfileGroupRow())
-                    }
-                    Group {
-                        VStack(spacing: NativeUI.Gap.item) {
-                            Button("action_sign_in") { app.showSignIn() }
-                                .buttonStyle(.borderedProminent).controlSize(.large)
-                                .accessibilityIdentifier("native.profile.signin")
-                            Text("profile_sign_in_hint").font(.caption).foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                        }.frame(maxWidth: .infinity).padding(.vertical, 8)
-                            .modifier(AccountProfileGroupRow())
-                    }
+                    AccountProfileWelcome().modifier(AccountProfileGroupRow())
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
+                        AccountProfileBenefit(symbol: "square.and.pencil", title: "profile_guest_benefit_post", subtitle: "profile_guest_benefit_post_hint")
+                        AccountProfileBenefit(symbol: "envelope", title: "profile_guest_benefit_messages", subtitle: "profile_guest_benefit_messages_hint")
+                        AccountProfileBenefit(symbol: "calendar", title: "profile_guest_benefit_attendance", subtitle: "profile_guest_benefit_attendance_hint")
+                    }.modifier(AccountProfileGroupRow())
+                    VStack(spacing: NativeUI.Gap.item) {
+                        Button("action_sign_in") { app.showSignIn() }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .accessibilityIdentifier("native.profile.signin")
+                        Text("profile_sign_in_hint").font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }.frame(maxWidth: .infinity).padding(.vertical, 8)
+                        .modifier(AccountProfileGroupRow())
                 }
                 if !app.isSignedIn { VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                     Text("profile_guest_section").font(.caption).foregroundStyle(.secondary)
@@ -215,7 +203,7 @@ struct AccountProfileScreen: View {
                     ])
                 }.modifier(AccountProfileGroupRow()) }
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
+            .padding(.horizontal, NativeUI.Gap.section).padding(.vertical, NativeUI.Gap.group)
         }
         .nativePageCanvas()
         .navigationTitle("")

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Feed cards and chrome share an edge without changing the controls' layout.
 enum NativeFeedLayout {
-    static let horizontalInset = NativeUI.Gap.group
+    static let horizontalInset = NativeUI.Gap.section
 
     // Use the platform's adaptive label color, not hierarchical/vibrant text
     // or the user's accent, for actionable text over the glass background.

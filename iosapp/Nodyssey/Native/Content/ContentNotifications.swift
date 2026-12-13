@@ -24,7 +24,7 @@ struct ContentNotifications: View {
                     Picker(String(localized: "content.notifications", table: "Content"), selection: $selection) {
                         Text(groupLabel("interactions")).tag("INTERACTIONS")
                         Text(groupLabel("messages")).tag("MESSAGES")
-                    }.pickerStyle(.segmented).padding(.horizontal)
+                    }.pickerStyle(.segmented).padding(.horizontal, NativeUI.Gap.section)
                     List {
                         nativeCommandStatus(busy: command.busy, failure: command.failure)
                         if let failure = counts.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }

@@ -46,7 +46,7 @@ struct ContentPostRow: View {
         let summary = value["summary"] ?? value
         postAction {
             card(summary)
-                .padding(.horizontal, NativeFeedLayout.horizontalInset).padding(.vertical, 4)
+                .padding(.horizontal, NativeFeedLayout.horizontalInset).padding(.vertical, NativeUI.Gap.tight)
                 // The shape belongs to the action's label, including its padding.
                 .contentShape(Rectangle())
         }
@@ -57,7 +57,7 @@ struct ContentPostRow: View {
                 // Match the header's layout so long names cannot cover the board/badges.
                 HStack(spacing: NativeUI.Gap.compact) {
                     Button { openAuthor(uid) } label: {
-                        author(summary).padding(.top, 8).padding(.bottom, 4)
+                        author(summary).padding(.top, NativeUI.Gap.item).padding(.bottom, NativeUI.Gap.tight)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -67,7 +67,7 @@ struct ContentPostRow: View {
                     ContentPostBadges(summary: summary).hidden()
                 }
                 .font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 28).padding(.top, 4)
+                .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group).padding(.top, NativeUI.Gap.tight)
             }
         }
     }
@@ -107,7 +107,7 @@ struct ContentPostRow: View {
                 }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, summary.nativeBool("isPinned") == true ? 0 : 8)
+        .padding(.horizontal, NativeUI.Gap.group).padding(.vertical, summary.nativeBool("isPinned") == true ? 0 : NativeUI.Gap.item)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background { ContentPostCardSurface().allowsHitTesting(false) }
     }
@@ -200,7 +200,7 @@ struct ContentSearchPostRow: View {
                 HStack(spacing: NativeUI.Gap.item) { metadata(summary) }
                 VStack(alignment: .leading, spacing: NativeUI.Gap.tight) { metadata(summary) }
             }.font(.caption).foregroundStyle(.secondary)
-        }.padding(.horizontal, 16).padding(.vertical, 10)
+        }.padding(.horizontal, NativeUI.Gap.section).padding(.vertical, NativeUI.Gap.row)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .background(NativeUI.reading).contentShape(Rectangle())
     }

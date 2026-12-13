@@ -75,13 +75,13 @@ struct ContentPostDetail: View {
                                 Text(String(format: CT("replyCount"), commentRows.count)).font(.subheadline.weight(.semibold))
                                 Spacer()
                                 Text(CT("autoPaging")).font(.caption).foregroundStyle(.secondary)
-                            }.padding(.horizontal, 18).padding(.vertical, 12)
-                            if commentRows.isEmpty { Text(CT("emptyReplies")).foregroundStyle(.secondary).padding(18) }
+                            }.padding(.horizontal, NativeUI.Gap.section).padding(.vertical, NativeUI.Gap.group)
+                            if commentRows.isEmpty { Text(CT("emptyReplies")).foregroundStyle(.secondary).padding(NativeUI.Gap.section) }
                             let firstNewID = firstNewRowID
                             ForEach(commentRows) { row in
                                 VStack(alignment: .leading, spacing: 0) {
                                     if row.id == firstNewID {
-                                        Label(CT("newReplies"), systemImage: "sparkles").font(.caption).foregroundStyle(.tint).padding(.horizontal, 18).padding(.vertical, 8)
+                                        Label(CT("newReplies"), systemImage: "sparkles").font(.caption).foregroundStyle(.tint).padding(.horizontal, NativeUI.Gap.section).padding(.vertical, NativeUI.Gap.item)
                                     }
                                     commentRow(row)
                                 }.id(row.scrollID).modifier(ContentThreadFrame(id: row.id))
@@ -255,7 +255,7 @@ struct ContentPostDetail: View {
                     .textSelection(.enabled).accessibilityAddTraits(.isHeader).modifier(ContentThreadFrame(id: "thread.title"))
             }.modifier(ContentThreadOpeningBand(prominent: true))
             if let body {
-                if blocked(body, opening: true) { reveal(body, opening: true).padding(14) }
+                if blocked(body, opening: true) { reveal(body, opening: true).padding(NativeUI.Gap.group) }
                 else {
                     HStack(alignment: .top, spacing: NativeUI.Gap.item) {
                         authorButton(body, size: 28)
@@ -266,12 +266,12 @@ struct ContentPostDetail: View {
                     VStack(alignment: .leading, spacing: NativeUI.Gap.row) {
                         richBody(body, opening: true)
                         floorActions(body, page: 1, opening: true)
-                    }.padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+                    }.padding(.horizontal, NativeUI.Gap.group).padding(.top, NativeUI.Gap.group).padding(.bottom, NativeUI.Gap.item)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(NativeUI.reading)
                 }
             } else if thread.value != .null {
-                Button(CT("openOriginal")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, 14)
+                Button(CT("openOriginal")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, NativeUI.Gap.group)
             } else {
                 if let summary {
                     HStack { ContentAvatar(value: summary, size: 28); Text(summary.nativeString("authorName") ?? "").font(.subheadline) }
@@ -282,11 +282,11 @@ struct ContentPostDetail: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
             .background(NativeUI.reading)
             .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.panel))
-            .padding(.horizontal, 8).padding(.top, 8)
+            .padding(.horizontal, NativeUI.Gap.section).padding(.top, NativeUI.Gap.item)
     }
     private func commentRow(_ row: CommentRow) -> some View {
         VStack(spacing: 0) {
-            if blocked(row.value, opening: false) { reveal(row.value, opening: false).padding(18).frame(maxWidth: .infinity, alignment: .leading) }
+            if blocked(row.value, opening: false) { reveal(row.value, opening: false).padding(NativeUI.Gap.section).frame(maxWidth: .infinity, alignment: .leading) }
             else {
                 HStack(alignment: .top, spacing: NativeUI.Gap.item) {
                     authorButton(row.value, size: 30)
@@ -295,9 +295,9 @@ struct ContentPostDetail: View {
                         richBody(row.value, opening: false)
                         floorActions(row.value, page: row.page, opening: false)
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                }.padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 4)
+                }.padding(.horizontal, NativeUI.Gap.section).padding(.top, NativeUI.Gap.row).padding(.bottom, NativeUI.Gap.tight)
             }
-            Divider().padding(.horizontal, 8)
+            Divider().padding(.horizontal, NativeUI.Gap.section)
         }
     }
     private func reveal(_ value: JSONValue, opening: Bool) -> some View {

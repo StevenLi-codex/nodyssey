@@ -84,6 +84,7 @@ struct LibraryBookmarksScreen: View {
                             .buttonStyle(.borderless).accessibilityLabel(libraryL("select"))
                         }
                         LibraryPostRow(row: item.value, select: selecting ? { toggle(item.id) } : nil)
+                            .font(.body.weight(.semibold))
                     }
                     if let state = LibraryRows.state(item.id, offline: offline.value) {
                         offlineState(state, id: item.id)
@@ -286,7 +287,7 @@ struct LibraryHistoryScreen: View {
             ForEach(groups, id: \.0) { day, entries in
                 Section(libraryL(["today", "yesterday", "week", "earlier"][day])) {
                     ForEach(entries.compactMap(LibraryIdentifiedRow.init)) { item in
-                        LibraryPostRow(row: item.value, showsReadTime: true).swipeActions {
+                        LibraryPostRow(row: item.value, showsReadTime: true).font(.body.weight(.semibold)).swipeActions {
                             Button(libraryL("delete"), role: .destructive) { removing = item.id }
                         }
                     }

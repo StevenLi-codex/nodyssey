@@ -15,7 +15,7 @@ struct ContentThreadOpeningBand: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 14).padding(.vertical, prominent ? 14 : 10)
+            .padding(.horizontal, NativeUI.Gap.group).padding(.vertical, prominent ? NativeUI.Gap.group : NativeUI.Gap.row)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 NativeUI.reading.overlay { Rectangle().fill(.tint).opacity(tintOpacity) }

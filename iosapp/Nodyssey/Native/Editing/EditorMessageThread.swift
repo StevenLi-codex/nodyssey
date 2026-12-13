@@ -73,13 +73,6 @@ private struct EditorMessageGeometry: Equatable, Sendable {
     let sample: EditorMessageFollowState.Sample
 }
 
-private struct EditorMessageGeometryKey: PreferenceKey {
-    static let defaultValue: EditorMessageGeometry? = nil
-    static func reduce(value: inout EditorMessageGeometry?, nextValue: () -> EditorMessageGeometry?) {
-        if let next = nextValue() { value = next }
-    }
-}
-
 /// One row's presentation, derived once so grouping cannot disagree with the bubble.
 private struct EditorMessageItem: Identifiable {
     let value: JSONValue
@@ -129,6 +122,9 @@ private struct EditorMessageHistory: View {
     let peer: String
     let quote: (String) -> Void
     @StateObject private var follow = EditorMessageFollowObservation()
+    #if os(iOS)
+    @State private var position = ScrollPosition()
+    #endif
     private var observation: UUID { follow.observation }
     private var lastID: String? { messages.last?["id"]?.string }
 
@@ -176,27 +172,18 @@ private struct EditorMessageHistory: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background {
-                        GeometryReader { content in
-                            Color.clear.preference(key: EditorMessageGeometryKey.self, value: EditorMessageGeometry(
-                                observation: observation,
-                                sample: .init(scope: scope, lastID: lastID,
-                                              top: Double(content.frame(in: .named(observation)).minY),
-                                              height: Double(content.size.height), viewport: Double(viewport.size.height))))
-                        }.allowsHitTesting(false)
+                }
+                #if os(iOS)
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: EditorMessageGeometry.self) { [scope, lastID, observation] geometry in
+                    EditorMessageGeometry(observation: observation, sample: .init(scope: scope, lastID: lastID,
+                        top: -geometry.visibleRect.minY, height: geometry.contentSize.height, viewport: geometry.visibleRect.height))
+                } action: { _, value in
+                    if value.sample.scope == scope, follow.update(value.sample, observation: value.observation) {
+                        position.scrollTo(edge: .bottom)
                     }
                 }
-                .coordinateSpace(name: observation)
-                // iOS 16 has no scroll-position/scroll-geometry API. Observe the
-                // original content's real frame, never LazyVStack row appearances.
-                // Content identity and geometry arrive together, avoiding an
-                // onChange/new-layout ordering race that would lose follow intent.
-                .onPreferenceChange(EditorMessageGeometryKey.self) { value in
-                    guard let value, value.observation == observation, value.sample.scope == scope else { return }
-                    if follow.update(value.sample, observation: value.observation), let id = value.sample.lastID {
-                        proxy.scrollTo(id, anchor: .bottom)
-                    }
-                }
+                #endif
                 .overlay(alignment: .bottomTrailing) {
                     if follow.presentation != .following, let id = lastID {
                         Button(action: follow.makeReturnAction(
