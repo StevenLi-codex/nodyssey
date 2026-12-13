@@ -146,6 +146,8 @@ struct AccountProfileAttendance: View {
                         } else if presentation == .unsigned {
                             Button("profile_attendance_title") { choosing = true }.disabled(action.blocked || status.isLoading)
                             Text("profile_attendance_modes").font(.caption).foregroundStyle(.secondary)
+                        } else if status.failure != nil && !status.isLoading {
+                            Text("native.account.attendance_unknown", tableName: "Account").font(.subheadline).foregroundStyle(.secondary)
                         } else {
                             Text("profile_attendance_checking").font(.subheadline).foregroundStyle(.secondary)
                         }

@@ -1,3 +1,7 @@
+"native_foundation_http" = "服务器返回了 HTTP 错误。";
+"native_foundation_unparsable" = "无法解析站点返回的数据。";
+"native_foundation_refused" = "站点未确认请求成功。";
+"native_foundation_internal" = "应用处理请求时出错。";
 "native_foundation_failure" = "操作未能完成。";
 "native_foundation_invalid" = "请求的数据或地址无效。";
 "native_foundation_welcome" = "社区的原生阅读客户端。登录、已保存数据及网络访问继续使用现有共享服务。";

@@ -27,6 +27,8 @@ struct NativeFailurePresentation {
             recovery = .none; titleKey = "native_foundation_invalid"
         case "NOT_FOUND": recovery = .none; titleKey = "status_no_results_title"
         case "NETWORK", "TRANSPORT": recovery = .retry; titleKey = "status_network_title"
+        case "HTTP", "UNPARSABLE", "REFUSED", "INTERNAL":
+            recovery = .retry; titleKey = "native_foundation_" + code.lowercased()
         default: recovery = .retry; titleKey = "native_foundation_failure"
         }
     }

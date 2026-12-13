@@ -1,3 +1,7 @@
+"native_foundation_http" = "The server returned an HTTP error.";
+"native_foundation_unparsable" = "Couldn’t read the site’s response.";
+"native_foundation_refused" = "The site didn’t confirm the request succeeded.";
+"native_foundation_internal" = "The app encountered an error processing the request.";
 "native_foundation_failure" = "The operation could not be completed.";
 "native_foundation_invalid" = "The requested data or address is invalid.";
 "native_foundation_welcome" = "A native reader for your community. Sign-in, saved data and network access use the existing shared services.";

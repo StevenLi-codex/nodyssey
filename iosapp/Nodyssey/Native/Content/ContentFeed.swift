@@ -342,138 +342,64 @@ private struct ContentFeedBoardFrame<Frame: View>: View {
 }
 
 #if os(iOS)
-/// SwiftUI's iOS 16 DragGesture has no cancellation callback. Observe a separate
-/// UIKit pan on the actual List instead of inferring a terminal from GestureState.
-private struct ContentFeedBoardPan: UIViewRepresentable {
+/// Attach directly to the active list. A SwiftUI background may have no
+/// matching scroll view in its controller subtree.
+private struct ContentFeedBoardPan: UIGestureRecognizerRepresentable {
     enum Event {
         case began(UUID, CGPoint), changed(UUID, CGPoint), ended(UUID, CGPoint), canceled(UUID)
     }
     let receive: @MainActor (Event) -> Void
 
-    func makeUIView(context: Context) -> Anchor {
-        let anchor = Anchor()
-        anchor.isUserInteractionEnabled = false
-        anchor.receive = receive
-        return anchor
+    var enabled: Bool = true
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { pan.isEnabled = enabled }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        pan.isEnabled = enabled
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = true
+        return pan
     }
-
-    func updateUIView(_ anchor: Anchor, context: Context) { anchor.receive = receive; anchor.resolve() }
-    static func dismantleUIView(_ anchor: Anchor, coordinator: ()) { anchor.detach() }
-
-    @MainActor final class Anchor: UIView, UIGestureRecognizerDelegate {
-        var receive: (@MainActor (Event) -> Void)?
-        private weak var scroll: UIScrollView?
+    func handleUIGestureRecognizerAction(_ sender: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.sample(sender, receive: receive)
+    }
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         private var gesture: UUID?
         private var touchStart: CGPoint?
         private var translationCorrection = CGPoint.zero
-        private lazy var pan: UIPanGestureRecognizer = {
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(sample(_:)))
-            pan.delegate = self
-            pan.maximumNumberOfTouches = 1
-            pan.cancelsTouchesInView = false
-            pan.delaysTouchesBegan = false
-            pan.delaysTouchesEnded = false
-            return pan
-        }()
-
-        override func didMoveToSuperview() { super.didMoveToSuperview(); resolve() }
-        override func didMoveToWindow() { super.didMoveToWindow(); resolve() }
-        override func layoutSubviews() { super.layoutSubviews(); resolve() }
-
-        func resolve() {
-            guard let window, let root = owningRoot(), !bounds.isEmpty else { detach(); return }
-            let frame = convert(bounds, to: window)
-            var local = superview
-            while let view = local {
-                // Stop at the nearest unambiguous local viewport. No search in
-                // other hosting controllers, rail scrolls or nested row scrolls.
-                let owners = listOwners(in: view, root: root, frame: frame, window: window)
-                if owners.count == 1, let owner = owners.first {
-                    if scroll !== owner { detach(); scroll = owner; owner.addGestureRecognizer(pan) }
-                    return
-                }
-                if owners.count > 1 || view === root || view is UIScrollView { break }
-                local = view.superview
-            }
-            detach()
-        }
-
-        private func owningRoot() -> UIView? {
-            var responder: UIResponder? = self
-            while let next = responder?.next {
-                if let controller = next as? UIViewController { return controller.viewIfLoaded }
-                responder = next
-            }
-            return nil
-        }
-
-        private func listOwners(in view: UIView, root: UIView, frame: CGRect, window: UIWindow) -> [UIScrollView] {
-            guard view !== self, !view.isHidden, view === root || !(view.next is UIViewController) else { return [] }
-            if let scroll = view as? UIScrollView {
-                guard scroll is UICollectionView || scroll is UITableView else { return [] }
-                let viewport = scroll.convert(scroll.bounds, to: window)
-                guard viewport.contains(CGPoint(x: frame.midX, y: frame.midY)),
-                      abs(viewport.width - frame.width) <= 1 else { return [] }
-                return [scroll]
-            }
-            return view.subviews.flatMap { listOwners(in: $0, root: root, frame: frame, window: window) }
-        }
-
-        func detach() {
-            let previous = scroll
-            let id = gesture
-            gesture = nil; touchStart = nil
-            scroll = nil
-            previous?.removeGestureRecognizer(pan)
-            if let id { receive?(.canceled(id)) }
-        }
-
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard recognizer === pan, let scroll, let window = scroll.window else { return false }
-            var view = touch.view
-            while let current = view, !(current is UIScrollView) { view = current.superview }
-            guard view === scroll else { return false }
+            guard let window = touch.window else { return false }
             if gesture == nil { touchStart = touch.location(in: window) }
             return true
         }
-
-        override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-            guard recognizer === pan else { return super.gestureRecognizerShouldBegin(recognizer) }
-            guard let window = scroll?.window, let touchStart else { return false }
-            let location = pan.location(in: window)
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let window = recognizer.view?.window, let touchStart else { return false }
+            let location = recognizer.location(in: window)
             let x = location.x - touchStart.x, y = location.y - touchStart.y
             return x != 0 && abs(x) >= abs(y) * ContentFeedBoardSwipe.horizontalDominance
         }
-
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool {
-            // This permission is only for our observer; never set failure
-            // requirements, replace the List pan delegate or delay row controls.
-            recognizer === pan && pan.view === scroll
-        }
-
-        @objc private func sample(_ sender: UIPanGestureRecognizer) {
-            guard sender === pan, sender.view === scroll else { return }
+        func sample(_ sender: UIPanGestureRecognizer, receive: @MainActor (Event) -> Void) {
             switch sender.state {
             case .began:
-                guard gesture == nil, let window = scroll?.window, let touchStart else { return }
+                guard gesture == nil, let window = sender.view?.window, let touchStart else { return }
                 let id = UUID()
                 gesture = id
                 let location = sender.location(in: window)
                 let first = CGPoint(x: location.x - touchStart.x, y: location.y - touchStart.y)
                 let raw = sender.translation(in: window)
                 translationCorrection = .init(x: first.x - raw.x, y: first.y - raw.y)
-                receive?(.began(id, first))
+                receive(.began(id, first))
             case .changed:
-                guard let id = gesture, let window = scroll?.window else { return }
-                receive?(.changed(id, translation(sender, in: window)))
+                guard let id = gesture, let window = sender.view?.window else { return }
+                receive(.changed(id, translation(sender, in: window)))
             case .ended, .cancelled, .failed:
                 guard let id = gesture else { return }
                 gesture = nil; touchStart = nil
-                if sender.state == .ended, let window = scroll?.window {
-                    receive?(.ended(id, translation(sender, in: window)))
+                if sender.state == .ended, let window = sender.view?.window {
+                    receive(.ended(id, translation(sender, in: window)))
                 } else {
-                    receive?(.canceled(id))
+                    receive(.canceled(id))
                 }
             default: break
             }
@@ -653,7 +579,8 @@ struct ContentPagedList: View {
                 case .failure(let error): NativeFailureView(failure: error as? NativeFailure ?? .init(code: "INVALID_DATA", message: "Invalid paging window"))
                 case .success(let window):
                     ForEach(window.rows) { row in
-                        Group {
+                        // Give List one concrete row per ID so it can defer offscreen cards.
+                        ZStack {
                             if operation == "search.feed" {
                                 Button { openPost(row.id, row.value) } label: {
                                     ContentSearchPostRow(value: row.value, query: arguments["query"]?.string ?? "")
@@ -708,12 +635,9 @@ struct ContentPagedList: View {
             .listStyle(.plain).scrollContentBackground(.hidden)
             .background(NativePageSurface(canvas: true))
             #if os(iOS)
-            .background {
-                if let boardMotion {
-                    ContentFeedBoardPan { event in handleBoardPan(event, motion: boardMotion, pageWidth: viewport.size.width) }
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
+            .gesture(ContentFeedBoardPan(receive: { event in
+                if let boardMotion { handleBoardPan(event, motion: boardMotion, pageWidth: viewport.size.width) }
+            }, enabled: boardMotion != nil))
             #endif
             // This separate gesture only restores the existing vertical Paging hints.
             .simultaneousGesture(DragGesture(minimumDistance: 10, coordinateSpace: .global)

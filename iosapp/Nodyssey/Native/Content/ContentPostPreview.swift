@@ -13,7 +13,7 @@ struct ContentPostPreviewItem {
 }
 
 #if os(iOS)
-/// Installed only in the feed card's Button label background, not over the List/window.
+/// The overlay keeps the menu interaction in the hit path of its own card.
 /// UIKit's public commit delegate is the sole route-opening path for a preview tap.
 struct ContentPostPreviewInteraction: UIViewRepresentable {
     @EnvironmentObject private var app: NativeAppModel

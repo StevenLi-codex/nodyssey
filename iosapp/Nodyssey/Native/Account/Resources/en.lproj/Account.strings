@@ -25,6 +25,7 @@
 "native.account.attendance_random" = "Random reward";
 "native.account.attendance_reward" = "Checked in, earned %@ drumsticks";
 "native.account.attendance_view_board" = "View leaderboard";
+"native.account.attendance_unknown" = "Couldn’t confirm today’s check-in status.";
 "native.account.attendance_amount_unavailable" = "Checked in today (reward amount not provided)";
 "native.account.no_matches" = "No matching results on this page.";
 "native.account.empty_rules" = "No title rules.";

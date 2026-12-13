@@ -114,7 +114,7 @@ struct ContentPostRow: View {
     @ViewBuilder private func postAction<Label: View>(@ViewBuilder label: () -> Label) -> some View {
         if let openPost {
             Button(action: openPost) {
-                label().background {
+                label().overlay {
                     if let previewItem {
                         ContentPostPreviewInteraction(item: previewItem)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)

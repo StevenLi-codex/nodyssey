@@ -33,6 +33,14 @@ import NodysseyNativeCore
         try app.applySite(.object(next))
         #expect(app.homePath.isEmpty)
     }
+    @Test func readFailuresHaveDistinctSafeMessages() {
+        for code in ["HTTP", "UNPARSABLE", "REFUSED", "INTERNAL"] {
+            let presentation = NativeFailurePresentation(code: code)
+            #expect(presentation.titleKey == "native_foundation_" + code.lowercased())
+            #expect(presentation.recovery == .retry)
+        }
+        #expect(NativeFailurePresentation(code: "untrusted").titleKey == "native_foundation_failure")
+    }
     @Test func authenticationAndChallengeOfferDifferentRecoveryWithoutRetryingMutation() {
         #expect(NativeFailurePresentation(code: "LOGIN_REQUIRED").recovery == .signIn)
         #expect(NativeFailurePresentation(code: "SESSION_UNRECOGNISED").recovery == .signIn)
