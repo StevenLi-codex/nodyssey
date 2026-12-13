@@ -113,8 +113,13 @@ private struct NativeRefreshRing: View {
         // Drag samples track the finger directly. Only completed-state changes
         // get a light rebound; idle -> pulling must not spring the progress.
         .animation(motion.animatesPhase(state.phase) ? .spring(response: 0.28, dampingFraction: 0.8) : nil, value: state.phase)
+        #if os(iOS)
+        .onChange(of: state.phase) { _, phase in rotating = motion.repeats(in: phase) }
+        .onChange(of: motion.disabled) { rotating = motion.repeats(in: state.phase) }
+        #else
         .onChange(of: state.phase) { phase in rotating = motion.repeats(in: phase) }
         .onChange(of: motion.disabled) { _ in rotating = motion.repeats(in: state.phase) }
+        #endif
         .onAppear { rotating = motion.repeats(in: state.phase) }
         // The independent host cannot inherit the page transaction. Stop an
         // already-running loop when either live preference turns motion off.
