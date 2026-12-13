@@ -6,9 +6,9 @@ Nodyssey 是非官方 NodeSeek 客户端。本仓库由 StevenLi-codex 基于 [5
 
 ## 当前进展
 
-- **最低系统：iOS 26+**。2026-12-13 已归档 **1.2.35 build92**（`9e800d3`，Xcode 27.2）。未签名，需自行签名后安装。
+- **最低系统 iOS 26+**。2026-12-14 已归档 **1.2.36 build93**（`9f7157e4`，Xcode 27.2，Release `-O`）。未签名，需自行签名后安装。
 - **验收未全通过**：独立 Kotlin WebKit SVG 测试超时，App 内 SVG 测试通过；导航 UITest 在 iOS 27.2 模拟器未通过。尚未在 iOS 26 运行验证。详见[版本与校验记录](docs/VERSIONING.md)。
-- **精简进度**：生产 Swift 从 16,348 行减至 15,415 行，累计减少 933 行（5.71%），比 build76 减少 16 行，尚未达到约 8,174 行的目标。统计采用 pygount 的 Code 列，范围为 `iosapp/Nodyssey` 与 `iosapp/NativeCore/Sources` 下的 116 个 Swift 文件，不含测试。
+- **精简进度**　生产 Swift 从 16,348 行减至 15,430 行，累计减少 918 行（5.62%）。A–J 批次从 15,431 行减至 15,430 行，净减 1 行，尚未达到约 8,174 行的目标。统计采用 pygount 的 Code 列，范围为 `iosapp/Nodyssey` 与 `iosapp/NativeCore/Sources` 下的 117 个 Swift 文件，不含测试。
 
 反馈 iOS 问题时，请在本仓库注明版本、构建号、系统版本与复现步骤。
 
