@@ -205,45 +205,10 @@ struct ContentFeedVisibleObservation {
 enum ContentFeedViewport {
     static func firstVisible(_ rows: [ContentFeedVisibleRow], viewport: CGRect, ticket: ContentFeedTicket) -> ContentFeedVisibleRow? {
         guard viewport.width > 0, viewport.height > 0 else { return nil }
-        return rows.filter {
+        return rows.lazy.filter {
             $0.ticket == ticket && $0.frame.width > 0 && $0.frame.height > 0 &&
                 $0.frame.intersects(viewport) && $0.frame.maxY > viewport.minY && $0.frame.minY < viewport.maxY
         }.min { $0.frame.minY == $1.frame.minY ? $0.id < $1.id : $0.frame.minY < $1.frame.minY }
-    }
-}
-
-struct ContentFeedSheet {
-    private(set) var owner: ContentFeedTicket?
-    mutating func present(_ ticket: ContentFeedTicket) { owner = ticket }
-    mutating func cancel() { owner = nil }
-    mutating func take(_ page: Int64, current: ContentFeedTicket) -> Int64? {
-        defer { owner = nil }
-        return owner == current ? page : nil
-    }
-}
-
-/// Follow finger travel, never row geometry (prefetch, relayout and scrollTo are not intent).
-struct ContentFeedDirection {
-    private(set) var expanded = true
-    private var previous: CGFloat = 0
-    private var travel: CGFloat = 0
-
-    mutating func record(translation: CGFloat) {
-        guard translation.isFinite else { return }
-        let delta = translation - previous
-        previous = translation
-        guard delta != 0 else { return }
-        // A reversal starts a fresh threshold; subthreshold jitter cannot flip the rail.
-        if (delta > 0 && travel < 0) || (delta < 0 && travel > 0) { travel = 0 }
-        travel += delta
-        guard abs(travel) >= 40 else { return }
-        expanded = travel > 0
-        travel = 0
-    }
-
-    mutating func endGesture() {
-        previous = 0
-        travel = 0
     }
 }
 
@@ -287,7 +252,7 @@ struct ContentFeedJump {
         if let row = window.rows.first(where: { $0.page == target }) { return .scroll(row.id) }
         if let last = window.rows.last, let page = last.page, page < Int64.max, target == page + 1,
            snapshot["append"]?["endOfPaginationReached"]?.bool != true,
-           let arguments = window.accessArguments(for: last.id), let pagerID = window.pagerID {
+           let arguments = window.accessArguments(for: last), let pagerID = window.pagerID {
             pendingPage = target
             pendingPager = pagerID
             wait = Wait(deadline: uptime() + Self.appendWait)
@@ -295,11 +260,6 @@ struct ContentFeedJump {
             return .access(arguments)
         }
         return .replace(target)
-    }
-
-    mutating func arrived(snapshot: JSONValue) throws -> Int64? {
-        if case .scroll(let id) = try update(snapshot: snapshot) { return id }
-        return nil
     }
 
     mutating func update(snapshot: JSONValue, current: ContentFeedTicket? = nil) throws -> Action? {
@@ -373,8 +333,9 @@ struct ContentPagingWindow: Equatable {
         }
         pagerID = id
     }
-    func accessArguments(for postID: Int64) -> [String: JSONValue]? {
-        guard let pagerID, let row = rows.first(where: { $0.id == postID }) else { return nil }
+    /// Callers already hold a row from this window, with its validated global index.
+    func accessArguments(for row: Row) -> [String: JSONValue]? {
+        guard let pagerID else { return nil }
         return ["pagerId": .string(pagerID), "index": .integer(row.globalIndex)]
     }
 }

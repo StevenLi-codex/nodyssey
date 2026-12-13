@@ -73,17 +73,6 @@ struct MediaRows: Identifiable {
     }
 }
 
-struct MediaStickerCell: View {
-    let sticker: MediaSticker
-    var body: some View {
-        HStack {
-            if let url = sticker.url { NativeRemoteImage(url: url, aspectFit: true).frame(width: 48, height: 48).allowsHitTesting(false) }
-            else { Text(sticker.insertion).font(.largeTitle).frame(width: 48) }
-            Text(sticker.name).lineLimit(2)
-        }.accessibilityElement(children: .combine)
-    }
-}
-
 struct MediaTextDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.json, .plainText] }
     var text: String

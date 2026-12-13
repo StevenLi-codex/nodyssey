@@ -268,7 +268,7 @@ struct ContentPostDetail: View {
                         floorActions(body, page: 1, opening: true)
                     }.padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(ContentSurface())
+                        .background(NativePageSurface())
                 }
             } else if thread.value != .null {
                 Button(CT("openOriginal")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, 14)
@@ -280,7 +280,7 @@ struct ContentPostDetail: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
-            .background(ContentSurface())
+            .background(NativePageSurface())
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .padding(.horizontal, 8).padding(.top, 8)
     }
@@ -557,11 +557,7 @@ struct ContentPostDetail: View {
             if command.failure == nil {
                 let cached = try await app.request("thread.get", args)
                 if cached != .null {
-                    #if os(iOS)
-                    try await app.markOpeningThreadRead(postID, destinationID: destinationID)
-                    #else
                     _ = try await app.request("thread.markRead", args)
-                    #endif
                 }
             }
         } catch is CancellationError { }

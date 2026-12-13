@@ -51,7 +51,7 @@ struct ContentNotifications: View {
                         }
                     }
                     .scrollContentBackground(.hidden)
-                    .background(ContentSurface(canvas: true))
+                    .background(NativePageSurface(canvas: true))
                     .nativeRefreshable(generation: app.generation,
                         failure: { refreshState.group == "MESSAGES" ? messages.failure != nil : interactions.failure != nil },
                         completion: { refreshState.succeeded }) { await refresh() }

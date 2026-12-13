@@ -20,11 +20,11 @@ enum ContentFeedTopRefresh {
 
 /// Registered before starting observation; never adds a second refresh request.
 @MainActor final class ContentFeedTopRefreshFlight {
-    private struct Flight {
+    @MainActor private struct Flight {
         let id: UUID
         let owner: ContentFeedTicket
         let pager: String
-        var waiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
+        let waiters = NativeRefreshWaiters()
     }
     private var flight: Flight?
     private var watchdog: Task<Void, Never>?
@@ -33,31 +33,22 @@ enum ContentFeedTopRefresh {
     func wait(owner: ContentFeedTicket, pager: String, timeout: TimeInterval = 30,
               start: () -> Void) async -> Bool {
         guard !Task.isCancelled else { return false }
-        let waiter = UUID()
-        let existing = flight != nil
         if let flight, flight.owner != owner || flight.pager != pager { return false }
-        if flight == nil { flight = Flight(id: UUID(), owner: owner, pager: pager) }
-        let id = flight!.id
-        let result = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                guard !Task.isCancelled else { continuation.resume(returning: false); return }
-                flight?.waiters[waiter] = continuation
-                if !existing {
-                    watchdog = Task { [weak self] in
-                        do { try await Task.sleep(nanoseconds: UInt64(max(0.001, min(timeout, 86_400)) * 1_000_000_000)) }
-                        catch { return }
-                        guard self?.flight?.id == id else { return }
-                        self?.cancel()
-                    }
-                    start()
-                }
+        let current = flight ?? Flight(id: UUID(), owner: owner, pager: pager)
+        flight = current
+        let result = await current.waiters.wait {
+            guard flight?.id == current.id, watchdog == nil else { return }
+            watchdog = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: UInt64(max(0.001, min(timeout, 86_400)) * 1_000_000_000)) }
+                catch { return }
+                guard self?.flight?.id == current.id else { return }
+                self?.cancel()
             }
-        } onCancel: {
-            Task { @MainActor [weak self] in
-                guard self?.flight?.id == id else { return }
-                self?.flight?.waiters.removeValue(forKey: waiter)?.resume(returning: false)
-            }
+            start()
         }
+        // A task cancelled before registration may leave a reservation that
+        // never started. Do not disturb an already-started peer or a successor.
+        if flight?.id == current.id, watchdog == nil { cancel() }
         return result && !Task.isCancelled
     }
 
@@ -80,6 +71,6 @@ enum ContentFeedTopRefresh {
         guard let flight else { return }
         self.flight = nil
         watchdog?.cancel(); watchdog = nil
-        for waiter in flight.waiters.values { waiter.resume(returning: result) }
+        flight.waiters.resolve(result)
     }
 }

@@ -61,23 +61,10 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         content.transformEnvironment(\.self) { values in
             let pageActive = values.nativeRichSelectionActive
             let pageLifetimes = values.nativeRichSelectionLifetimes
-            let homeEndPageScope = values.homeEndPageScope
             values = inherited
-            values.homeEndPageScope = homeEndPageScope
             values.nativeRichSelectionActive = pageActive && inherited.nativeRichSelectionActive
             values.nativeRichSelectionLifetimes = inherited.nativeRichSelectionLifetimes + pageLifetimes
         }
-    }
-}
-
-private struct HomeEndPageScopeKey: EnvironmentKey {
-    static let defaultValue: HomeEndRetentionMarker.Scope? = nil
-}
-
-extension EnvironmentValues {
-    var homeEndPageScope: HomeEndRetentionMarker.Scope? {
-        get { self[HomeEndPageScopeKey.self] }
-        set { self[HomeEndPageScopeKey.self] = newValue }
     }
 }
 
@@ -86,20 +73,13 @@ extension EnvironmentValues {
         let id: UUID?
         let surface = UIView()
         let selection: NativeRichSelectionLifetime
-        let homeEndScope: HomeEndRetentionMarker.Scope?
         private var content: AnyView
         private var selectionActive = false
-        var homeDidLayout: (() -> Void)?
-        override func viewDidLayoutSubviews() {
-            super.viewDidLayoutSubviews()
-            homeDidLayout?()
-        }
-        init(id: UUID?, content: AnyView, scopedHome: Bool) {
+        init(id: UUID?, content: AnyView) {
             let lifetime = NativeRichSelectionLifetime()
-            let scope = scopedHome ? HomeEndRetentionMarker.Scope() : nil
-            self.id = id; self.content = content; selection = lifetime; homeEndScope = scope
+            self.id = id; self.content = content; selection = lifetime
             super.init(rootView: AnyView(content.environment(\.nativeRichSelectionActive, false)
-                .environment(\.nativeRichSelectionLifetimes, [lifetime]).environment(\.homeEndPageScope, scope)))
+                .environment(\.nativeRichSelectionLifetimes, [lifetime])))
         }
         @MainActor required dynamic init?(coder: NSCoder) { nil }
         func updateContent(_ content: AnyView) { self.content = content; refreshContent() }
@@ -111,7 +91,7 @@ extension EnvironmentValues {
         }
         private func refreshContent() {
             rootView = AnyView(content.environment(\.nativeRichSelectionActive, selectionActive)
-                .environment(\.nativeRichSelectionLifetimes, [selection]).environment(\.homeEndPageScope, homeEndScope))
+                .environment(\.nativeRichSelectionLifetimes, [selection]))
         }
     }
 
@@ -146,45 +126,12 @@ extension EnvironmentValues {
     private var subscriptions = Set<AnyCancellable>()
     private var start: CGPoint?
     private var ordinaryBack: Task<Void, Never>?
-    private let homeEnd = HomeEndRetention()
     private lazy var pan = UIPanGestureRecognizer(target: self, action: #selector(track(_:)))
 
     init(app: NativeAppModel, stack: NativeAppModel.Stack) {
         self.app = app; self.stack = stack
         super.init(nibName: nil, bundle: nil)
         app.navigationIdentityWillRevoke.sink { [weak self] in self?.revokeIdentity() }.store(in: &subscriptions)
-        if #available(iOS 26.0, *), stack == .home {
-            // @Published supplies the new path synchronously before assignment.
-            // Sample the still-visible root before SwiftUI projects tab hiding.
-            app.$homePath.dropFirst().sink { [weak self] next in
-                self?.homePathWillChange(to: next)
-            }.store(in: &subscriptions)
-            // Use the incoming values, not a deferred SwiftUI active update.
-            // Away→back before projection cannot restore an already revoked lease.
-            app.$selectedTab.dropFirst().sink { [weak self] next in
-                if next != .home { self?.homeEnd.clear() }
-            }.store(in: &subscriptions)
-            app.$sheet.dropFirst().sink { [weak self] next in
-                if next != nil { self?.homeEnd.clear() }
-            }.store(in: &subscriptions)
-            app.$generation.dropFirst().sink { [weak self] _ in self?.homeEnd.clear() }.store(in: &subscriptions)
-            app.$settings.dropFirst().sink { [weak self] next in
-                guard let self else { return }
-                if next != self.app.settings { self.homeEnd.revokeReadPaint() }
-                if next["einkMode"]?.bool == true || next["feedSort"] != self.app.settings["feedSort"] ||
-                    next["onboardingSeen"] != self.app.settings["onboardingSeen"] {
-                    self.homeEnd.clear()
-                }
-            }.store(in: &subscriptions)
-            NotificationCenter.default.publisher(for: UIAccessibility.reduceMotionStatusDidChangeNotification)
-                .sink { [weak self] _ in self?.homeEnd.clear() }.store(in: &subscriptions)
-            NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification)
-                .sink { [weak self] notice in
-                    guard let self, let scene = self.viewIfLoaded?.window?.windowScene,
-                          (notice.object as? UIScene) === scene else { return }
-                    self.homeEnd.clear()
-                }.store(in: &subscriptions)
-        }
         app.objectWillChange.sink { [weak self] in
             // @Published fires before assignment; read the completed model mutation.
             Task { @MainActor [weak self] in
@@ -204,61 +151,11 @@ extension EnvironmentValues {
         view.addGestureRecognizer(pan)
     }
 
-    private var homeEndMotionAllowed: Bool {
-        !reduceMotion && !UIAccessibility.isReduceMotionEnabled && app.settings["einkMode"]?.bool != true
-    }
-
-    private func scopedHomeOwner(_ page: Page) -> HomeEndRetention.Owner? {
-        guard let host = page.viewIfLoaded, let scope = page.homeEndScope else { return nil }
-        return scope.lookup(in: host).0
-    }
-
-    private func homePathWillChange(to next: [NativeDestination]) {
-        let previous = app.homePath
-        // An interactive drag already presents Home while the detail route is
-        // still active. This experiment cannot correct that surface in time.
-        guard motion == nil, homeEndMotionAllowed else { homeEnd.clear(); return }
-        if previous.isEmpty, next.count == 1, let detail = next.first {
-            homeEnd.clear()
-            guard detail.route == "PostDetail", let post = detail.arguments["postId"]?.int,
-                  active, app.selectedTab == .home, app.sheet == nil, !identityRevoked,
-                  projection == nil, let home = pages.first, visible === home,
-                  let window = viewIfLoaded?.window, home.surface.window === window,
-                  let owner = scopedHomeOwner(home) else { return }
-            homeEnd.departing(to: detail.id, post: post, owner: owner, window: window, app: app)
-        } else {
-            homeEnd.pathChanged(next: next.last?.id, count: next.count)
-        }
-    }
-
-    private func restoreHomeEnd(_ page: Page) {
-        guard homeEnd.pendingReturn else { return }
-        guard homeEndMotionAllowed else { homeEnd.clear(); return }
-        guard active, !identityRevoked, pages.first === page,
-              app.homePath.isEmpty, app.selectedTab == .home, app.sheet == nil,
-              let window = viewIfLoaded?.window, page.surface.window === window else { return }
-        // attach() has mounted the surface but may still be inside UIKit's
-        // first propagation pass. A truly missing owner on a mounted page
-        // is terminal; a still-detached hosted view is not a sample.
-        guard page.viewIfLoaded?.window === window, page.homeEndScope?.movingSurface != true else { return }
-        guard let owner = scopedHomeOwner(page) else { homeEnd.clear(); return }
-        _ = homeEnd.restore(owner: owner, window: window, generation: app.generation, currentOwner: {
-            guard let host = page.viewIfLoaded else { return nil }
-            return page.homeEndScope?.lookup(in: host).0
-        })
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        if homeEnd.pendingReturn, let home = pages.first { restoreHomeEnd(home) }
-    }
-
     func apply(rootID: UUID?, path: [NativeDestination], active: Bool, rightToLeft: Bool, reduceMotion: Bool,
                content: @escaping (UUID?, NativeDestination?) -> AnyView) {
         loadViewIfNeeded()
         let motionBecameReduced = reduceMotion && !self.reduceMotion
         self.active = active; rtl = rightToLeft; self.reduceMotion = reduceMotion
-        if !active || reduceMotion { homeEnd.clear() }
         if !active { deactivateSelections() }
         if let motion {
             // A synchronous finish must replay this update, not an older policy
@@ -282,8 +179,7 @@ extension EnvironmentValues {
         if ids != pages.map(\.id) {
             let oldPages = pages
             pages = ids.enumerated().map { index, id in
-                oldPages.first { $0.id == id } ?? Page(id: id, content: content(id, index == 0 ? nil : path[index - 1]),
-                    scopedHome: stack == .home && index == 0)
+                oldPages.first { $0.id == id } ?? Page(id: id, content: content(id, index == 0 ? nil : path[index - 1]))
             }
             let isPush = pages.count > oldPages.count && pages.dropLast(pages.count - oldPages.count).map(\.id) == oldPages.map(\.id)
             project(to: pages.last, forward: isPush, animated: active && !identityRevoked && !reduceMotion)
@@ -302,12 +198,10 @@ extension EnvironmentValues {
     }
 
     private func attach(_ page: Page) {
-        page.homeEndScope?.beginAttach()
         page.setSelectionActive(active && !identityRevoked)
         let isNewChild = page.parent == nil
         if isNewChild {
             addChild(page)
-            page.homeEndScope?.bind(root: page.view, surface: page.surface)
             page.view.backgroundColor = .clear
             page.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             page.surface.backgroundColor = .systemBackground
@@ -319,33 +213,19 @@ extension EnvironmentValues {
             page.surface.frame = view.bounds
             page.view.frame = page.surface.bounds
             page.surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            if homeEnd.pendingReturn, motion == nil, pages.first === page, !isNewChild, let scope = page.homeEndScope {
-                scope.addReturningSurface(page.surface, to: view)
-            } else {
-                view.addSubview(page.surface)
-            }
+            view.addSubview(page.surface)
         }
         if isNewChild { page.didMove(toParent: self) }
-        page.homeEndScope?.finishAttach()
         // A retained hidden paragraph has synchronously discarded copy data.
         // Rebuild its live content before the first drag frame reveals it.
         page.view.setNeedsLayout()
-        if stack == .home, pages.first === page {
-            page.homeDidLayout = { [weak self, weak page] in
-                if let page { self?.restoreHomeEnd(page) }
-            }
-        }
         page.view.layoutIfNeeded()
-        restoreHomeEnd(page)
     }
 
     private func detach(_ page: Page) {
         page.setSelectionActive(false)
         let retained = pages.contains(where: { $0 === page })
-        if retained { page.homeEndScope?.park() }
-        else { page.homeEndScope?.retire() }
         page.surface.removeFromSuperview()
-        page.homeEndScope?.finishParking()
         guard !retained, page.parent === self else { return }
         page.willMove(toParent: nil)
         page.view.removeFromSuperview()
@@ -359,8 +239,6 @@ extension EnvironmentValues {
         page.surface.accessibilityElementsHidden = false
         view.bringSubviewToFront(page.surface)
         visible = page
-        // Do not leave a lease that can fire on a later, unrelated Home layout.
-        if pages.count == 1, pages.first === page { homeEnd.clear() }
         for case let other as Page in children where other !== page { detach(other) }
     }
 
@@ -408,10 +286,7 @@ extension EnvironmentValues {
             guard let self else { return }
             defer { self.ordinaryBack = nil }
             guard !Task.isCancelled, self.active, self.visible?.id == id else { return }
-            await app.updatePath(Array(app.path(for: stack).dropLast()), for: stack, owner: owner,
-                                 beforeOrdinaryHomeReturn: { [weak self] id in
-                self?.homeEnd.authorizeBack(from: id)
-            })
+            await app.updatePath(Array(app.path(for: stack).dropLast()), for: stack, owner: owner)
         }
     }
 
@@ -422,13 +297,11 @@ extension EnvironmentValues {
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-        homeEnd.clear()
         if let motion { cancel(motion, immediate: true) }
         super.viewWillTransition(to: size, with: coordinator)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        homeEnd.clear()
         if let motion { cancel(motion, immediate: true) }
         deactivateSelections()
         super.viewWillDisappear(animated)
@@ -451,7 +324,6 @@ extension EnvironmentValues {
         // rotation. Never leave a pushed/private surface visible during revoke.
         let publicRoot = stack == .sheet && pages.count == 1 && app.ownsAuthenticationPresentation
         identityRevoked = true
-        homeEnd.clear()
         deactivateSelections()
         view.isHidden = !publicRoot
         deferredProjection = nil
@@ -462,8 +334,6 @@ extension EnvironmentValues {
     }
 
     func detach() {
-        homeEnd.clear()
-        for page in pages { page.homeEndScope?.retire() }
         active = false
         deactivateSelections()
         deferredProjection = nil
@@ -572,6 +442,19 @@ extension EnvironmentValues {
                 rightInset: scroll.adjustedContentInset.right))
     }
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        // PostDetail's SwiftUI drag observer can recognize before our pan.
+        // Let it observe the drag without owning navigation or a scroll/control gesture.
+        guard gestureRecognizer === pan, canReceive,
+              app.path(for: stack).last?.route == "PostDetail",
+              let start, let root = visible?.view, let peer = other.view,
+              peer === root || peer.isDescendant(of: root),
+              !(peer is UIScrollView), !(peer is UIControl), !(other is UIPanGestureRecognizer),
+              !(other is UILongPressGestureRecognizer), !(other is UITapGestureRecognizer),
+              !(other is UIPinchGestureRecognizer) else { return false }
+        return admitsStart(at: start)
+    }
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === pan, let scroll = other.view as? UIScrollView else { return false }
         // Vertical scrolling waits for the directional decision to begin this
@@ -582,7 +465,6 @@ extension EnvironmentValues {
     @objc private func track(_ sender: UIPanGestureRecognizer) {
         switch sender.state {
         case .began:
-            if homeEnd.hasLease { homeEnd.clear() } // interactive is not this experiment
             if let motion, let start, resume(motion, at: start.x) {
                 drag(motion, sender)
                 return

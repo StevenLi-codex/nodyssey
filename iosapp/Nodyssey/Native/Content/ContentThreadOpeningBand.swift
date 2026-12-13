@@ -18,7 +18,7 @@ struct ContentThreadOpeningBand: ViewModifier {
             .padding(.horizontal, 14).padding(.vertical, prominent ? 14 : 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                ContentSurface().overlay { Rectangle().fill(.tint).opacity(tintOpacity) }
+                NativePageSurface().overlay { Rectangle().fill(.tint).opacity(tintOpacity) }
             }
             .overlay(alignment: .bottom) {
                 Rectangle().fill(.primary.opacity(contrast == .increased ? 0.25 : 0.07)).frame(height: 0.5)

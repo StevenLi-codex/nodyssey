@@ -2,6 +2,8 @@ import SwiftUI
 import NodysseyNativeCore
 
 struct SettingsSupportScreen: View {
+    private static let licenseText = Bundle.main.url(forResource: "LICENSE", withExtension: nil)
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
     @EnvironmentObject private var app: NativeAppModel
     let route: String
     @StateObject private var store = NativeStore()
@@ -119,7 +121,10 @@ struct SettingsSupportScreen: View {
             settingsText("native_settings_no_warranty")
             publicLink("about_project_home", "project")
             publicLink("settings_licenses", "license")
-            DisclosureGroup { Text(verbatim: SettingsLicenseText.gpl).font(.footnote).textSelection(.enabled) } label: { settingsText("native_settings_full_license") }
+            DisclosureGroup {
+                if let license = Self.licenseText { Text(verbatim: license).font(.footnote).textSelection(.enabled) }
+                else { settingsText("native_settings_license_unavailable").foregroundStyle(.secondary) }
+            } label: { settingsText("native_settings_full_license") }
         }
         Section("licenses_dependencies_section") {
             ForEach(Array((store.value["licenses"]?.array ?? []).enumerated()), id: \.offset) { _, license in

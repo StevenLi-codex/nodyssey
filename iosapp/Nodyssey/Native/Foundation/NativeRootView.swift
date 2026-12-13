@@ -52,7 +52,6 @@ struct NativeRootView: View {
 
     @ViewBuilder private func stack<Root: View>(_ stack: NativeAppModel.Stack, rootID: UUID? = nil,
                                                @ViewBuilder root: () -> Root) -> some View {
-        #if os(iOS)
         let active: Bool = switch stack {
         case .home: app.selectedTab == .home && app.sheet == nil
         case .notifications: app.selectedTab == .notifications && app.sheet == nil
@@ -71,22 +70,6 @@ struct NativeRootView: View {
             // Toolbar preferences stop at a hosting boundary. Keep TabView's
             // own bar and project the existing detail hide/show rule onto it.
             .toolbar(stack != .sheet && app.path(for: stack).last?.route == "PostDetail" ? .hidden : .visible, for: .tabBar)
-        #else
-        let owner = app.capturePathUpdateOwner()
-        NavigationStack(path: Binding(get: { app.path(for: stack) }, set: { value in
-            Task { await app.updatePath(value, for: stack, owner: owner) }
-        })) {
-            root()
-                .navigationDestination(for: NativeDestination.self) { NativeScreen(destination: $0) }
-                .toolbar {
-                    if stack == .sheet {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("action_close") { Task { await app.dismissSheet() } }.disabled(app.departureRunning)
-                        }
-                    }
-                }
-        }
-        #endif
     }
 
     private var tabs: some View {

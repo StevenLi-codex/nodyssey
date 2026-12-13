@@ -46,15 +46,7 @@ private struct NativeRefreshModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .refreshable {
-                await presentation.coordinator.refresh(failure: failure, completion: completion, settle: {
-                    // Post-success dwell only; never delay the request or failed response.
-                    // The real UIRefreshControl stays open until this closure returns,
-                    // then the platform performs its own natural inset collapse.
-                    do { try await Task.sleep(nanoseconds: reduceMotion ? 180_000_000 : 340_000_000) }
-                    catch { }
-                }, action: action)
-            }
+            .refreshable { await refresh() }
             .background {
                 #if os(iOS) && canImport(UIKit)
                 NativeRefreshScrollBridge(presentation: presentation, state: presentation.state, environment: environment,
@@ -78,12 +70,16 @@ private struct NativeRefreshModifier: ViewModifier {
                 // not cancel a same-scope flight that the next tap should join.
                 Task { @MainActor in
                     guard presentation.ownerScope == scope, presentation.ownerGeneration == generation else { return }
-                    await presentation.coordinator.refresh(failure: failure, completion: completion, settle: {
-                        do { try await Task.sleep(nanoseconds: reduceMotion ? 180_000_000 : 340_000_000) }
-                        catch { }
-                    }, action: action)
+                    await refresh()
                 }
             }
+    }
+
+    @MainActor private func refresh() async {
+        await presentation.coordinator.refresh(failure: failure, completion: completion, settle: {
+            // Only dwell after success; the system owns the refresh inset.
+            try? await Task.sleep(nanoseconds: reduceMotion ? 180_000_000 : 340_000_000)
+        }, action: action)
     }
 }
 
@@ -168,6 +164,7 @@ private struct NativeRefreshScrollBridge: UIViewRepresentable {
     private var environment: EnvironmentValues?
     private var motion = NativeRefreshMotionPolicy(reduceMotion: false, appMotionDisabled: false)
     private var host: UIHostingController<AnyView>?
+    private var rendered: (phase: NativeRefreshState.Phase, progress: Double, traits: UITraitCollection)?
     private var savedTint: UIColor?
     private var savedTintWasNil = false
     private var observations: [NSKeyValueObservation] = []
@@ -190,7 +187,8 @@ private struct NativeRefreshScrollBridge: UIViewRepresentable {
             control?.isHidden = false
         }
         lastPhase = presentation.state.phase
-        // Keep the host's environment current even when the state is unchanged.
+        // EnvironmentValues is not Equatable; always accept page updates.
+        rendered = nil
         render(presentation.state)
         resolve()
     }
@@ -324,14 +322,17 @@ private struct NativeRefreshScrollBridge: UIViewRepresentable {
     }
     private func render(_ state: NativeRefreshState) {
         guard let environment, let host else { return }
-        host.rootView = AnyView(NativeRefreshRing(background: Color(uiColor: UIColor.systemBackground.resolvedColor(with: control?.traitCollection ?? traitCollection)), state: state, motion: motion).environment(\.self, environment))
+        let traits = control?.traitCollection ?? traitCollection
+        guard rendered?.phase != state.phase || rendered?.progress != state.progress || rendered?.traits != traits else { return }
+        rendered = (state.phase, state.progress, traits)
+        host.rootView = AnyView(NativeRefreshRing(background: Color(uiColor: UIColor.systemBackground.resolvedColor(with: traits)), state: state, motion: motion).environment(\.self, environment))
     }
     private func restoreControl() {
         controlObservation?.invalidate(); controlObservation = nil
         host?.willMove(toParent: nil)
         host?.view.removeFromSuperview()
         host?.removeFromParent()
-        host = nil
+        host = nil; rendered = nil
         if let control { control.tintColor = savedTintWasNil ? nil : savedTint }
         control = nil; savedTint = nil
     }

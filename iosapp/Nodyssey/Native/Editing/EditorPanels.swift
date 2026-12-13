@@ -3,6 +3,18 @@ import NodysseyNativeCore
 
 enum EditorPanel: String, Identifiable { case stickers, link, mention, vote, receive, hosted, toolbar; var id: String { rawValue } }
 
+@MainActor @ViewBuilder
+func editorAttachmentActions(_ item: EditorAttachment, model: EditorViewModel) -> some View {
+    if item.phase == .uploading { ProgressView() }
+    if item.phase == .waiting || item.phase == .failed {
+        Button(EL(item.phase == .failed ? "retryUpload" : "upload")) { model.upload(item.id) }
+    }
+    if let markdown = item.markdown {
+        Button(EL("insert")) { model.insert(markdown); model.removeAttachment(item.id) }
+    }
+    Button(EL("remove"), role: .destructive) { model.removeAttachment(item.id) }
+}
+
 struct EditorToolbar: View {
     @EnvironmentObject private var app: NativeAppModel
     @ObservedObject var model: EditorViewModel

@@ -85,7 +85,7 @@ struct AccountSpaceScreen: View {
                     spaceTab("space_tab_comments", value: "comments")
                     if isSelf { spaceTab("space_tab_collections", value: "collections") }
                 }.padding(.horizontal, 16)
-            }.background(AccountSurface())
+            }.background(NativePageSurface())
             Divider()
             if tab == "general" {
                 List {
@@ -122,7 +122,7 @@ struct AccountSpaceScreen: View {
                     }
                     AccountActionStatus(action: action)
                 }
-                .listStyle(.plain).scrollContentBackground(.hidden).background(AccountSurface(canvas: true))
+                .listStyle(.plain).scrollContentBackground(.hidden).background(NativePageSurface(canvas: true))
                 .nativeRefreshable(generation: app.generation, failure: { profile.failure != nil }) { await profile.load(app, "profile.user", ["uid": .integer(uid)]) }
             } else {
                 AccountPostPage(uid: uid, mode: tab).id("\(uid):\(tab):\(app.generation)")
@@ -232,7 +232,7 @@ struct AccountPostPage: View {
                     AccountSpacePostCard(value: row.value)
                 }.buttonStyle(.plain)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                .listRowSeparator(.hidden).listRowBackground(AccountSurface(canvas: true))
+                .listRowSeparator(.hidden).listRowBackground(NativePageSurface(canvas: true))
             }
             Section {
                 HStack {
@@ -313,8 +313,8 @@ struct AccountSpacePostCard: View {
             }.font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading).background(AccountSurface())
-        .padding(.bottom, 8).background(AccountSurface(canvas: true)).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .leading).background(NativePageSurface())
+        .padding(.bottom, 8).background(NativePageSurface(canvas: true)).contentShape(Rectangle())
     }
     @ViewBuilder private var metadata: some View {
         if let board = value.nativeString("categoryTitle") { Text(board).foregroundStyle(.tint) }

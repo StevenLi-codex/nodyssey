@@ -3,43 +3,6 @@ import NodysseyNativeCore
 
 func CT(_ key: String) -> String { NSLocalizedString("content." + key, tableName: "Content", bundle: .main, comment: "") }
 
-struct ContentThreadPageRail: View {
-    let page: Int64
-    let total: Int64
-    let expanded: Bool
-    let enabled: Bool
-    let previous: () -> Void
-    let next: () -> Void
-    let jump: () -> Void
-    let reply: () -> Void
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            VStack(spacing: 0) {
-                Button(action: jump) {
-                    VStack(spacing: 0) {
-                        Text("\(page)").font(.subheadline.weight(.semibold))
-                        Text("/ \(total)").font(.caption2).foregroundStyle(.secondary)
-                    }.monospacedDigit().frame(minWidth: 48, minHeight: 48)
-                }.accessibilityLabel(CT("page"))
-                if expanded {
-                    Button(action: previous) { Image(systemName: "chevron.up").frame(minWidth: 48, minHeight: 44) }
-                        .disabled(page <= 1).accessibilityLabel(CT("previous"))
-                    Button(action: next) { Image(systemName: "chevron.down").frame(minWidth: 48, minHeight: 44) }
-                        .disabled(page >= total).accessibilityLabel(CT("next"))
-                }
-            }.background(.background, in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.secondary.opacity(0.18)))
-            Button(action: reply) {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrowshape.turn.up.left")
-                    if expanded { Text(CT("reply")) }
-                }.font(.subheadline.weight(.semibold)).padding(.horizontal, 16).frame(minWidth: 56, minHeight: 56)
-            }.background(.background, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.secondary.opacity(0.18)))
-        }.buttonStyle(.plain).foregroundStyle(.tint).disabled(!enabled)
-    }
-}
-
 struct ContentThreadJumpSheet: View {
     let page: Int64
     let total: Int64
@@ -101,10 +64,6 @@ struct ContentThreadJumpSheet: View {
 struct ContentThreadFrames: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) { value.merge(nextValue(), uniquingKeysWith: { _, new in new }) }
-}
-struct ContentThreadRailHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 struct ContentThreadFrame: ViewModifier {
     let id: String

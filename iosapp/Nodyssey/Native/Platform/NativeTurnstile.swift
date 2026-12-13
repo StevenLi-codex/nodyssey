@@ -46,7 +46,7 @@ struct NativeTurnstile: UIViewRepresentable {
         // Do not reload HTML when SwiftUI redraws: a new form field value must not spend its token.
         if host.resetSignal != resetSignal {
             host.resetSignal = resetSignal
-            onExpired()
+            // The form owner clears its token before publishing the reset signal.
             if host.documentReady { web.evaluateJavaScript("nsTurnstileReset()", completionHandler: nil) }
         }
     }

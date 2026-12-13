@@ -44,6 +44,7 @@
 "native_settings_help_editor" = "编辑器使用共享草稿与发布接口。图片需先配置图床；预览不代表已发布。登录、发帖、上传和发送私信都需要明确操作。";
 "native_settings_no_warranty" = "本程序不提供任何担保。可依 GNU GPL v3 的条件复制、修改和再分发；完整条款见下方。";
 "native_settings_full_license" = "完整 GPL v3 许可证（离线）";
+"native_settings_license_unavailable" = "无法读取随应用附带的许可证。";
 "native_settings_swift_dependencies" = "本原生设置界面未新增第三方 Swift 运行时依赖。以上沿用原项目依赖目录；完整版本与传递依赖以源码锁文件为准。";
 "native_settings_guide_welcome" = "这是原生界面的快速导览。你可以随时跳过，关闭后回到刚才的位置。";
 "native_settings_guide_settings" = "外观、语言与网络配置在设置中管理。不支持的平台能力会明确说明，而不是提供无效开关。";

@@ -10,7 +10,7 @@ struct AccountProfileGroupSurface: View {
 
     var body: some View {
         if reduceTransparency || contrast == .increased {
-            AccountSurface()
+            NativePageSurface()
                 .overlay { shape.fill(.tint).opacity(0.04) }
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: 0.5) }

@@ -171,12 +171,7 @@ private struct EditorInlineReply: View {
                     ForEach(model.attachments) { item in
                         VStack(alignment: .leading) {
                             Text(item.name).font(.caption).lineLimit(1)
-                            if item.phase == .uploading { ProgressView() }
-                            if item.phase == .waiting || item.phase == .failed {
-                                Button(EL(item.phase == .failed ? "retryUpload" : "upload")) { model.upload(item.id) }
-                            }
-                            if let markdown = item.markdown { Button(EL("insert")) { model.insert(markdown); model.removeAttachment(item.id) } }
-                            Button(EL("remove"), role: .destructive) { model.removeAttachment(item.id) }
+                            editorAttachmentActions(item, model: model)
                         }.frame(maxWidth: 180).buttonStyle(.bordered)
                     }
                 }

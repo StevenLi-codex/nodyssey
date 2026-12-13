@@ -379,14 +379,7 @@ private struct EditorHost: View {
                     VStack {
                         Text(item.name).lineLimit(1)
                         Text(EL(item.phase.rawValue)).font(.caption)
-                        if item.phase == .uploading { ProgressView() }
-                        if item.phase == .waiting || item.phase == .failed {
-                            Button(EL(item.phase == .failed ? "retryUpload" : "upload")) { model.upload(item.id) }
-                        }
-                        if let markdown = item.markdown {
-                            Button(EL("insert")) { model.insert(markdown); model.removeAttachment(item.id) }
-                        }
-                        Button(EL("remove"), role: .destructive) { model.removeAttachment(item.id) }
+                        editorAttachmentActions(item, model: model)
                     }.frame(maxWidth: 160).padding(8)
                 }
             }

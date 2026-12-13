@@ -44,6 +44,7 @@
 "native_settings_help_editor" = "The editor uses shared drafts and publishing operations. Configure an image host before uploading; previewing does not publish. Signing in, posting, uploading and sending messages require explicit actions.";
 "native_settings_no_warranty" = "This program comes without warranty. Copying, modification and redistribution are permitted under GNU GPL v3; full terms are below.";
 "native_settings_full_license" = "Full GPL v3 license (offline)";
+"native_settings_license_unavailable" = "The bundled licence could not be opened.";
 "native_settings_swift_dependencies" = "These settings screens add no third-party Swift runtime dependencies. The catalogue above is retained from the original project; source lockfiles define full versions and transitive dependencies.";
 "native_settings_guide_welcome" = "A short guide to the native interface. Skip at any time; closing returns to where you were.";
 "native_settings_guide_settings" = "Manage appearance, language and networking in Settings. Unsupported platform features are explained instead of presenting inactive switches.";

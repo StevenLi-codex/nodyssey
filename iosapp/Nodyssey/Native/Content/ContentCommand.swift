@@ -129,12 +129,7 @@ import NodysseyNativeCore
     @MainActor private final class Load {
         let id = UUID()
         var task: Task<Void, Never>?
-        var waiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
-        func finish(_ success: Bool) {
-            let pending = waiters.values
-            waiters.removeAll()
-            for waiter in pending { waiter.resume(returning: success) }
-        }
+        let waiters = NativeRefreshWaiters()
     }
     private var loads: [LoadKey: Load] = [:]
     private var latestLoad = UUID()
@@ -161,7 +156,7 @@ import NodysseyNativeCore
             load.task = Task { @MainActor in
                 var success = false
                 defer {
-                    load.finish(success)
+                    load.waiters.resolve(success)
                     if self.loads[key]?.id == id { self.loads.removeValue(forKey: key) }
                 }
                 do {
@@ -182,22 +177,14 @@ import NodysseyNativeCore
                 }
             }
         }
-        let waiter = UUID()
-        let success = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                if Task.isCancelled { continuation.resume(returning: false) }
-                else { load.waiters[waiter] = continuation }
-            }
-        } onCancel: {
-            Task { @MainActor in load.waiters.removeValue(forKey: waiter)?.resume(returning: false) }
-        }
+        let success = await load.waiters.wait()
         return success && !Task.isCancelled && key.generation == app.generation && latestLoad == load.id
     }
 
     override func cancel() {
         super.cancel()
         latestLoad = UUID()
-        for load in loads.values { load.task?.cancel(); load.finish(false) }
+        for load in loads.values { load.task?.cancel(); load.waiters.resolve(false) }
         // Keep cancelled, uncooperative transports registered until they drain.
     }
 }

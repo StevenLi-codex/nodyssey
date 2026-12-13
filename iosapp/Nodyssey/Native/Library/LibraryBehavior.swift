@@ -5,10 +5,9 @@ import NodysseyNativeCore
 typealias LibraryRequest = @MainActor (String, [String: JSONValue]) async throws -> JSONValue
 
 /// Read-only publication lifetime, independent of an observing store's subscription.
-@MainActor final class LibraryRefreshReadState: ObservableObject {
-    @Published private(set) var isLoading = false
-    private var flight: (key: String, token: UUID, task: Task<Bool, Never>)?
+typealias LibraryRefreshReadState = NativeReadFlightState
 
+extension NativeReadFlightState {
     static func read(current: @escaping @MainActor () -> Bool,
                      request: @MainActor () async throws -> JSONValue,
                      publish: @MainActor (JSONValue) -> Void,
@@ -29,30 +28,10 @@ typealias LibraryRequest = @MainActor (String, [String: JSONValue]) async throws
              request: @escaping @MainActor () async throws -> JSONValue,
              publish: @escaping @MainActor (JSONValue) -> Void,
              fail: @escaping @MainActor (NativeFailure) -> Void) async -> Bool {
-        guard !Task.isCancelled, current() else { return false }
-        if let flight, flight.key == key {
-            let result = await flight.task.value
-            return !Task.isCancelled && current() && result
+        await run(key: key, current: current) { accepted in
+            await Self.read(current: accepted, request: request, publish: publish, fail: fail)
         }
-        cancel()
-        let token = UUID()
-        isLoading = true
-        let task = Task { @MainActor [weak self] in
-            let result = await Self.read(current: { [weak self] in
-                self?.flight?.token == token && current()
-            }, request: request, publish: publish, fail: fail)
-            if self?.flight?.token == token { self?.flight = nil; self?.isLoading = false }
-            return result
-        }
-        flight = (key, token, task)
-        let result = await withTaskCancellationHandler { await task.value } onCancel: {
-            task.cancel()
-            Task { @MainActor [weak self] in if self?.flight?.token == token { self?.cancel() } }
-        }
-        return !Task.isCancelled && current() && result
     }
-
-    func cancel() { flight?.task.cancel(); flight = nil; isLoading = false }
 }
 
 

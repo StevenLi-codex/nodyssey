@@ -39,14 +39,6 @@ struct ContentStoreStatus: View {
     }
 }
 
-/// Neutral reading surfaces inherit the user's existing theme accent.
-struct ContentSurface: View {
-    var canvas = false
-    var body: some View {
-        NativePageSurface(canvas: canvas)
-    }
-}
-
 struct ContentAvatar: View {
     let value: JSONValue
     var size: CGFloat = 40
@@ -69,7 +61,6 @@ struct ContentPostRow: View {
     let value: JSONValue
     var openPost: (() -> Void)? = nil
     var openAuthor: ((Int64) -> Void)? = nil
-    var transitionSource: NativePostTransition.Source? = nil
     var previewItem: ContentPostPreviewItem? = nil
     var body: some View {
         let summary = value["summary"] ?? value
@@ -99,7 +90,6 @@ struct ContentPostRow: View {
                 .padding(.horizontal, 28).padding(.top, 4)
             }
         }
-        .nativePostTransitionSource(transitionSource)
     }
     private func card(_ summary: JSONValue) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -189,7 +179,7 @@ private struct ContentPostCardSurface: View {
     @Environment(\.colorSchemeContrast) private var contrast
     private let shape = RoundedRectangle(cornerRadius: NativeFeedLayout.cardCornerRadius, style: .continuous)
     var body: some View {
-        ContentSurface()
+        NativePageSurface()
             .overlay { shape.fill(.tint).opacity(0.025) }
             .clipShape(shape)
             .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: 0.5) }
@@ -232,7 +222,7 @@ struct ContentSearchPostRow: View {
             }.font(.caption).foregroundStyle(.secondary)
         }.padding(.horizontal, 16).padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(ContentSurface()).contentShape(Rectangle())
+            .background(NativePageSurface()).contentShape(Rectangle())
     }
     @ViewBuilder private func metadata(_ summary: JSONValue) -> some View {
         if let board = summary.nativeString("categoryTitle") { Text(board).foregroundStyle(.tint) }
@@ -284,20 +274,5 @@ struct ContentSearchUserRow: View {
         if let bio = value.nativeString("bio"), !bio.isEmpty { parts.append(bio) }
         else if let joined = value.nativeString("joinedText") { parts.append(String(format: NSLocalizedString("search_user_joined", comment: ""), joined)) }
         return parts.joined(separator: " · ")
-    }
-}
-
-struct ContentPageEntry: View {
-    @Binding var text: String
-    var submit: (Int64) -> Void
-    var body: some View {
-        HStack {
-            TextField(String(localized: "content.page", table: "Content"), text: $text)
-                .frame(minHeight: 44)
-                .onSubmit { if let page = Int64(text), page > 0 { submit(page) } }
-            Button(String(localized: "content.go", table: "Content")) { if let page = Int64(text), page > 0 { submit(page) } }
-                .frame(minWidth: 44, minHeight: 44)
-                .disabled(Int64(text).map { $0 < 1 || $0 > Int64(Int32.max) } ?? true)
-        }
     }
 }

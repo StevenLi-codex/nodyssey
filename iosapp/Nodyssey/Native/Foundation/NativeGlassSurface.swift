@@ -75,26 +75,3 @@ struct NativeGlassSurface: View {
         }
     }
 }
-
-/// Group neighbouring glass surfaces without wrapping/replacing controls when
-/// theme or accessibility preferences change. No morphing IDs are needed.
-struct NativeGlassContainer<Content: View>: View {
-    private let content: Content
-
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    var body: some View {
-        #if os(iOS) && compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            // Availability-only grouping leaves the controls structurally stable.
-            GlassEffectContainer(spacing: 0) { content }
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
-    }
-}

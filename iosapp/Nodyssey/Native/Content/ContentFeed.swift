@@ -35,7 +35,7 @@ struct ContentPostList: View {
             }
             feedWithHomeChrome { boardPages }
         }
-        .background(ContentSurface(canvas: true))
+        .background(NativePageSurface(canvas: true))
         .navigationTitle(app.siteName ?? String(localized: "content.posts", table: "Content"))
         .nativeClearNavigationBar()
         #if os(iOS)
@@ -557,9 +557,7 @@ struct ContentSortPicker: View {
 
 struct ContentPagedList: View {
     @EnvironmentObject private var app: NativeAppModel
-    @Environment(\.nativePostTransition) private var postTransition
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var transitionFeedID = UUID()
     let operation: String
     let arguments: [String: JSONValue]
     var clearSearch: (() -> Void)? = nil
@@ -577,7 +575,6 @@ struct ContentPagedList: View {
     init(operation: String, arguments: [String: JSONValue], restoreID: Int64? = nil,
          clearSearch: (() -> Void)? = nil, replacePage: ((Int64) -> Void)? = nil,
          pageJumpRequest: Binding<ContentHomePageJumpIntent?> = .constant(nil), homeBoardSlugs: [String] = [],
-         paging: Bool = false,
          boardMotion: ContentFeedBoardMotion? = nil,
          selectHomeBoard: ((String) -> Void)? = nil,
          visible: @escaping (Int64, Int64?) -> Void = { _, _ in }) {
@@ -585,9 +582,7 @@ struct ContentPagedList: View {
         self.replacePage = replacePage
         self._pageJumpRequest = pageJumpRequest
         self.homeBoardSlugs = homeBoardSlugs
-        // Inside the pager the page controller owns horizontal travel; leaving
-        // the board pan on the list would let it steal the swipe.
-        self.boardMotion = paging ? nil : boardMotion
+        self.boardMotion = boardMotion
         self.selectHomeBoard = selectHomeBoard
         self.requestedRestoreID = restoreID
         _restoreID = State(initialValue: restoreID)
@@ -672,7 +667,6 @@ struct ContentPagedList: View {
                             } else {
                                 ContentPostRow(value: row.value, openPost: { openPost(row.id, row.value) },
                                                openAuthor: { authorCard = ContentIdentityRow(id: $0, value: .null) },
-                                               transitionSource: isHome && postTransition != nil ? .init(feedID: transitionFeedID, postID: row.id) : nil,
                                                previewItem: allowsPostPreview ? ContentPostPreviewItem(postID: row.id,
                                                    summary: row.value["summary"] ?? row.value, routeIdentity: row.value,
                                                    onCommit: { openPost(row.id, row.value) },
@@ -692,12 +686,12 @@ struct ContentPagedList: View {
                                 }
                             }
                             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                            .listRowSeparator(.hidden).listRowBackground(ContentSurface(canvas: true))
+                            .listRowSeparator(.hidden).listRowBackground(NativePageSurface(canvas: true))
                             .task(id: "\(window.pagerID ?? "")|\(row.globalIndex)|\(store.isReplacingPagingWindow)|\(homeTopHintSuppression == owner)") {
                                 // Row tasks are prefetch hints, never visibility observations.
                                 guard let ticket = owner, owns(ticket), !store.isReplacingPagingWindow,
                                       homeTopHintSuppression != ticket else { return }
-                                guard let arguments = window.accessArguments(for: row.id) else { return }
+                                guard let arguments = window.accessArguments(for: row) else { return }
                                 do { _ = try await app.request("paging.access", arguments) }
                                 catch is CancellationError { }
                                 catch {
@@ -715,10 +709,10 @@ struct ContentPagedList: View {
                 loadState("refresh", proxy: proxy)
                 if operation != "feed", let total = store.value.nativeInt("totalPages") { Text("\(total)").accessibilityLabel(Text(String(localized: "content.totalPages", table: "Content"))) }
               }
-              .listRowBackground(ContentSurface(canvas: true))
+              .listRowBackground(NativePageSurface(canvas: true))
             }
             .listStyle(.plain).scrollContentBackground(.hidden)
-            .background(ContentSurface(canvas: true))
+            .background(NativePageSurface(canvas: true))
             #if os(iOS)
             .background {
                 if let boardMotion {
@@ -749,22 +743,22 @@ struct ContentPagedList: View {
             }
             .onPreferenceChange(ContentFeedRowsPreference.self) { rows in
                 let currentWindow = window
+                let viewportFrame = viewport.frame(in: .global)
                 if isHome, let ticket = owner, owns(ticket), case .success(let currentWindow) = currentWindow, let first = currentWindow.rows.first {
                     let frame = rows.first { $0.ticket == ticket && $0.id == first.id }?.frame
                     let atTop = NativeHomeTabInteraction.isAtTop(firstMinY: frame.map { Double($0.minY) },
-                                                                  viewportMinY: Double(viewport.frame(in: .global).minY))
+                                                                  viewportMinY: Double(viewportFrame.minY))
                     if homeTopPosition?.ticket != ticket || homeTopPosition?.id != first.id || homeTopPosition?.atTop != atTop {
                         homeTopPosition = (ticket, first.id, atTop)
                     }
                 } else if homeTopPosition != nil { homeTopPosition = nil }
                 guard isVisible, restored, let ticket = owner, owns(ticket), !store.isReplacingPagingWindow,
-                      let first = ContentFeedViewport.firstVisible(rows, viewport: viewport.frame(in: .global), ticket: ticket),
-                      case .success(let currentWindow) = currentWindow,
-                      let row = currentWindow.rows.first(where: { $0.id == first.id && $0.page == first.page }) else { return }
-                // Do not open a mutable @State access on every pixel of travel.
-                // Commit its new observation only when the visible identity changes.
+                      let first = ContentFeedViewport.firstVisible(rows, viewport: viewportFrame, ticket: ticket),
+                      case .success(let currentWindow) = currentWindow else { return }
+                // Skip repeated geometry before scanning the window; only commit a live row.
                 var nextObservation = visibleObservation
-                guard nextObservation.shouldPublish(first, current: ticket) else { return }
+                guard nextObservation.shouldPublish(first, current: ticket),
+                      let row = currentWindow.rows.first(where: { $0.id == first.id && $0.page == first.page }) else { return }
                 visibleObservation = nextObservation
                 if restoreID != row.id { restoreID = row.id }
                 if let page = row.page, page > 0, visiblePage != page { visiblePage = page }
@@ -1029,12 +1023,7 @@ struct ContentPagedList: View {
     }
 
     private func openPost(_ id: Int64, _ value: JSONValue) {
-        let fromHomeRoot = isHome && postTransition != nil && app.selectedTab == .home && app.homePath.isEmpty && app.sheet == nil
         app.open("PostDetail", ["postId": .integer(id), "preview": value["summary"] ?? .null])
-        if fromHomeRoot, let destination = app.homePath.first {
-            postTransition?.handoff.record(destination: destination,
-                source: .init(feedID: transitionFeedID, postID: id), generation: app.generation)
-        }
     }
     @ViewBuilder private func loadState(_ name: String, proxy: ScrollViewProxy) -> some View {
         let state = store.value[name] ?? .null

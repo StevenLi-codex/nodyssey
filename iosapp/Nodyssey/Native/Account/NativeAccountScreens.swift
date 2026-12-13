@@ -73,13 +73,6 @@ struct AccountRequireSignIn: View {
     }
 }
 
-struct AccountSurface: View {
-    var canvas = false
-    var body: some View {
-        NativePageSurface(canvas: canvas)
-    }
-}
-
 struct AccountProfileHeader: View {
     @Environment(\.locale) private var locale
     let profile: JSONValue
