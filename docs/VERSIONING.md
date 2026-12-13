@@ -9,6 +9,7 @@
 - SHA-256 `beb383cecd875daeec19772aaeb3fcec078d991df173fd857f06a6cfd395a16e`。
 - `Info.plist` 为 1.2.36 / 93，MinimumOSVersion 26.0。Mach-O 为 arm64、iPhoneOS、minos 26.0。
 - iOS 27.2 模拟器上 Kotlin iosTest 75/76，独立 WebKit SVG 捕获在 8,009 ms 超时。App 内 SVG 1/1，导航 UITest 0/3，引导及首页标签识别超时。未在 iOS 26 运行验证。
+- 独立冒烟中，访客搜索 `vps` 两次均显示“操作未能完成”，重试和下拉后仍未取得结果。搜索结果页刷新未验收，原因待查。
 
 ## 历史核对
 
