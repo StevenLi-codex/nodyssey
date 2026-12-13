@@ -76,6 +76,6 @@ import NodysseyNativeCore
     #expect(window.rows[0].id == 9007199254740993)
     #expect(window.rows[0].globalIndex == 80)
     #expect(window.rows[0].page == 9)
-    #expect(window.accessArguments(for: window.rows[0].id)?["index"] == .integer(80))
+    #expect(window.accessArguments(for: window.rows[0]) == ["pagerId": .string("p"), "index": .integer(80)])
     #expect(try ContentPagingWindow(.null).rows.isEmpty)
 }

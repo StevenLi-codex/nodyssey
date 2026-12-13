@@ -70,6 +70,16 @@ private func topSnapshot(page: Int64, rows: [Int64], firstPage: Int64 = 1, statu
     #expect(!flight.pending)
 }
 
+@Test @MainActor func replacementCanPresentBeforeItsStartCallbackReturns() async {
+    let ticket = ContentFeedTicket(generation: 3, board: "life", sort: "POST_TIME", observation: UUID())
+    let flight = ContentFeedTopRefreshFlight()
+    let success = await flight.wait(owner: ticket, pager: "instant", timeout: 0.1) {
+        flight.update(topSnapshot(page: 1, rows: [41], pager: "instant"), current: ticket)
+    }
+    #expect(success, "Register the waiting pull before starting the pager")
+    #expect(!flight.pending)
+}
+
 @Test func failedPageOneShellRequestsReplacementAgain() throws {
     #expect(try ContentFeedTopRefresh.plan(topSnapshot(page: 1, rows: [81], firstPage: 8, status: "Error"), atTop: true) == .replace)
 }

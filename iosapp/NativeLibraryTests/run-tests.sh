@@ -8,6 +8,7 @@ cp "$HERE/Package.swift" "$STAGE/Package.swift"
 cp -R "$HERE/Tests" "$STAGE/Tests"
 cp -R "$HERE/../NativeCore/Sources/NodysseyNativeCore" "$STAGE/Core"
 cp "$HERE/../Nodyssey/Native/Library/LibraryBehavior.swift" "$STAGE/Sources/"
+cp "$HERE/../Nodyssey/Native/Foundation/NativeReadFlightState.swift" "$STAGE/Sources/"
 if [ "$(uname -s)" = Darwin ] && [ "$(xcode-select -p)" = /Library/Developer/CommandLineTools ]; then
  DEVELOPER=$(xcode-select -p)
  FRAMEWORKS="$DEVELOPER/Library/Developer/Frameworks"

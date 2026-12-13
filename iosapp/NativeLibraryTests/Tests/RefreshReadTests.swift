@@ -27,6 +27,38 @@ import NodysseyNativeCore
     #expect(failures.isEmpty && published.isEmpty && !read.isLoading)
 }
 
+@Test @MainActor func replacedBookmarkReadCannotPublishIntoCurrentPage() async {
+    let read = LibraryRefreshReadState()
+    var release: CheckedContinuation<JSONValue, any Error>?
+    var published: [JSONValue] = []
+    let first = Task { await read.run(key: "old", current: { true }, request: {
+        try await withCheckedThrowingContinuation { release = $0 }
+    }, publish: { published.append($0) }, fail: { _ in Issue.record("Stale failure published") }) }
+    while release == nil { await Task.yield() }
+    #expect(await read.run(key: "new", current: { true }, request: { .integer(2) },
+                          publish: { published.append($0) }, fail: { _ in Issue.record("Unexpected failure") }))
+    release?.resume(returning: .integer(1))
+    #expect(await first.value == false)
+    #expect(published == [.integer(2)])
+    #expect(!read.isLoading)
+}
+
+@Test @MainActor func cancelledBookmarkReadReleasesBusyBeforeLateResponse() async {
+    let read = LibraryRefreshReadState()
+    var release: CheckedContinuation<JSONValue, any Error>?
+    var published = false
+    let first = Task { await read.run(key: "page", current: { true }, request: {
+        try await withCheckedThrowingContinuation { release = $0 }
+    }, publish: { _ in published = true }, fail: { _ in Issue.record("Cancelled failure published") }) }
+    while release == nil { await Task.yield() }
+    first.cancel()
+    for _ in 0..<50 { await Task.yield() }
+    #expect(!read.isLoading)
+    release?.resume(returning: .integer(1))
+    #expect(await first.value == false)
+    #expect(!published)
+}
+
 @Test @MainActor func readbackDoesNotPublishOldGenerationFailure() async {
     var release: CheckedContinuation<JSONValue, any Error>?
     var current = true

@@ -6,7 +6,12 @@ import FoundationNetworking
 // WebKit boundary values only; the coordinator under test is production Swift.
 protocol WKNavigationDelegate {}
 protocol WKScriptMessageHandler {}
-class WKWebView: NSObject {}
+class WKWebView: NSObject {
+    var scripts: [String] = []
+    func evaluateJavaScript(_ script: String, completionHandler: ((Any?, Error?) -> Void)?) {
+        scripts.append(script)
+    }
+}
 class WKNavigation: NSObject {}
 class WKUserContentController: NSObject {}
 enum WKNavigationActionPolicy { case allow, cancel }

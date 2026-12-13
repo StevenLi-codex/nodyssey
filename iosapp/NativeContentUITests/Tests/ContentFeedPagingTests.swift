@@ -8,7 +8,10 @@ import NodysseyNativeCore
     let stale = ContentFeedTicket(generation: 6, board: "tech", sort: "LAST_REPLY", observation: UUID())
     let viewport = CGRect(x: 0, y: 0, width: 320, height: 500)
     let samples = [
+        ContentFeedVisibleRow(ticket: ticket, id: 100, page: 1, frame: CGRect(x: 0, y: -80, width: 320, height: 80)),
+        ContentFeedVisibleRow(ticket: ticket, id: 101, page: 1, frame: CGRect(x: 321, y: -40, width: 100, height: 80)),
         ContentFeedVisibleRow(ticket: ticket, id: 99, page: 12, frame: CGRect(x: 0, y: 510, width: 320, height: 80)),
+        ContentFeedVisibleRow(ticket: ticket, id: 9007199254740994, page: 8, frame: CGRect(x: 0, y: -20, width: 320, height: 80)),
         ContentFeedVisibleRow(ticket: ticket, id: 9007199254740993, page: 9, frame: CGRect(x: 0, y: -20, width: 320, height: 80)),
         ContentFeedVisibleRow(ticket: stale, id: 1, page: 1, frame: CGRect(x: 0, y: 0, width: 320, height: 80)),
         ContentFeedVisibleRow(ticket: ticket, id: 2, page: 10, frame: CGRect(x: 0, y: 60, width: 320, height: 80))
@@ -47,27 +50,22 @@ import NodysseyNativeCore
 
 @Test func feedSheetCancelAndOldOwnerNeverJump() {
     let ticket = ContentFeedTicket(generation: 1, board: "a", sort: "LAST_REPLY", observation: UUID())
-    var sheet = ContentFeedSheet()
+    let scope = ContentHomePageJumpScope(generation: 1, board: "a", sort: "LAST_REPLY")
+    var sheet = ContentHomePageJumpSheet()
     sheet.present(ticket)
+    let cancelled = sheet.presentation
     sheet.cancel()
-    #expect(sheet.take(4, current: ticket) == nil)
+    #expect(sheet.take(4, presented: cancelled, current: ticket, scope: scope) == nil)
     sheet.present(ticket)
+    let presented = sheet.presentation
     let other = ContentFeedTicket(generation: 2, board: "a", sort: "LAST_REPLY", observation: ticket.observation)
-    #expect(sheet.take(4, current: other) == nil)
-    sheet.present(ticket)
-    #expect(sheet.take(4, current: ticket) == 4)
-    #expect(sheet.take(4, current: ticket) == nil)
+    #expect(sheet.take(4, presented: presented, current: other, scope: scope) == nil)
+    #expect(sheet.presentation == presented)
+    #expect(sheet.take(4, presented: presented, current: ticket, scope: scope) == 4)
+    #expect(sheet.take(4, presented: presented, current: ticket, scope: scope) == nil)
 }
 
-@Test func feedRailDirectionIsStickyAndComposeKeepsAuthGate() {
-    var direction = ContentFeedDirection()
-    direction.record(translation: 0)
-    direction.record(translation: -40)
-    #expect(!direction.expanded)
-    direction.record(translation: -40)
-    #expect(!direction.expanded)
-    direction.record(translation: 0)
-    #expect(direction.expanded)
+@Test func feedComposeKeepsAuthGate() {
     #expect(ContentFeedCompose.resolve(signedIn: false, board: "tech") == .signIn)
     #expect(ContentFeedCompose.resolve(signedIn: true, board: "tech") == .compose(["boardSlug": .string("tech")]))
     #expect(ContentFeedCompose.resolve(signedIn: true, board: "") == .compose([:]))
@@ -89,14 +87,14 @@ private func feedSnapshot(append: String = "NotLoading", pages: [Int64] = [4, 5]
     #expect(jump.pendingPage == nil)
     #expect(try jump.request(6, snapshot: snapshot) == .access(["pagerId": .string("owned"), "index": .integer(151)]))
     #expect(jump.pendingPage == 6)
-    #expect(try jump.arrived(snapshot: feedSnapshot(append: "Error")) == nil)
+    #expect(try jump.update(snapshot: feedSnapshot(append: "Error")) == nil)
     #expect(jump.pendingPage == 6)
     var unrelated = feedSnapshot(pages: [4, 5, 6]).object!
     unrelated["pagerId"] = .string("retired-pager")
-    #expect(try jump.arrived(snapshot: .object(unrelated)) == nil)
+    #expect(try jump.update(snapshot: .object(unrelated)) == nil)
     #expect(jump.pendingPage == 6)
     #expect(try jump.request(6, snapshot: feedSnapshot(append: "Error")) == .retry("owned"))
-    #expect(try jump.arrived(snapshot: feedSnapshot(pages: [4, 5, 6])) == 9007199254740995)
+    #expect(try jump.update(snapshot: feedSnapshot(pages: [4, 5, 6])) == .scroll(9007199254740995))
     #expect(jump.pendingPage == nil)
     #expect(try jump.request(19, snapshot: snapshot) == .replace(19))
     #expect(try jump.request(-1, snapshot: snapshot) == .replace(1))
@@ -107,7 +105,7 @@ private func feedSnapshot(append: String = "NotLoading", pages: [Int64] = [4, 5]
     #expect(jump.pendingPage == nil)
 }
 
-// Independent HOME-1 reviewer regression, retained verbatim.
+// Independent HOME-1 reviewer regression, now checked through the shipping action API.
 @Test func exhaustedAppendMustNotLeaveAnUnreachablePendingTravel() throws {
     func snapshot(end: Bool) -> JSONValue {
         .object(["pagerId": .string("same-pager"), "placeholdersBefore": .integer(0), "placeholdersAfter": .integer(0),
@@ -117,7 +115,7 @@ private func feedSnapshot(append: String = "NotLoading", pages: [Int64] = [4, 5]
     }
     var jump = ContentFeedJump()
     #expect(try jump.request(6, snapshot: snapshot(end: false)) == .access(["pagerId": .string("same-pager"), "index": .integer(0)]))
-    #expect(try jump.arrived(snapshot: snapshot(end: true)) == nil)
+    #expect(try jump.update(snapshot: snapshot(end: true)) == .replace(6))
     #expect(jump.pendingPage == nil, "A terminal append with no target row must finish or fall back, not retain travel indefinitely")
 }
 

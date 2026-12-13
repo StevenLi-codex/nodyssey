@@ -11,9 +11,9 @@ cp "$HERE/../Nodyssey/Native/Content/ContentBackSwipe.swift" "$STAGE/Sources/Con
 cp "$HERE/../Nodyssey/Native/Content/ContentState.swift" "$STAGE/Sources/ContentState.swift"
 cp "$HERE/../Nodyssey/Native/Content/ContentPostPreviewState.swift" "$STAGE/Sources/"
 cp "$HERE/../Nodyssey/Native/Content/ContentHomePageJumpIntent.swift" "$STAGE/Sources/"
-cp "$HERE/../Nodyssey/Native/Content/ContentFeedDragState.swift" "$STAGE/Sources/ContentFeedDragState.swift"
 cp "$HERE/../Nodyssey/Native/Content/ContentFeedTopRefresh.swift" "$STAGE/Sources/ContentFeedTopRefresh.swift"
 cp "$HERE/../Nodyssey/Native/Content/ContentCommand.swift" "$STAGE/Sources/ContentCommand.swift"
+cp "$HERE/../Nodyssey/Native/Foundation/NativeRefreshCompletion.swift" "$STAGE/Sources/"
 cp "$HERE/../Nodyssey/Native/Content/ContentImageGallery.swift" "$STAGE/Sources/ContentImageGallery.swift"
 cp "$HERE/../Nodyssey/Native/Content/ContentPreferences.swift" "$STAGE/Sources/ContentPreferences.swift"
 # Compose the actual Content/Rendering tree; only platform/bridge and terminal
@@ -21,7 +21,7 @@ cp "$HERE/../Nodyssey/Native/Content/ContentPreferences.swift" "$STAGE/Sources/C
 if [ "${CONTENT_COMPOSITION:-0}" = 1 ]; then
     cp "$HERE/../Nodyssey/Native/Foundation/NativePageCanvas.swift" "$STAGE/Sources/"
     cp "$HERE/../Nodyssey/Native/Foundation/NativeGlassSurface.swift" "$STAGE/Sources/"
-    for file in NativeHomeTabInteraction NativeRefreshState NativeRefreshCompletion NativeRefreshable NativePostTransition NativePressStyle NativeSettingsAppearance; do
+    for file in NativeHomeTabInteraction NativeRefreshState NativeRefreshable NativePressStyle NativeSettingsAppearance; do
         cp "$HERE/../Nodyssey/Native/Foundation/$file.swift" "$STAGE/Sources/"
     done
     cp "$HERE/../Nodyssey/Native/Content/"*.swift "$STAGE/Sources/"
