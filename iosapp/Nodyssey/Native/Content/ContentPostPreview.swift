@@ -209,10 +209,10 @@ private struct ContentPostPreviewCard: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
+                HStack(alignment: .top, spacing: NativeUI.Gap.row) {
                     ContentAvatar(value: summary, size: 28)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                         if let category = summary.nativeString("categoryTitle"), !category.isEmpty {
                             Text(category).font(.caption.weight(.medium)).foregroundStyle(.tint)
                         }
@@ -248,7 +248,7 @@ private struct ContentPostPreviewCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.card, style: .continuous))
         .task(id: owner.id) {
             guard isCurrent else { loader.cancel(owner); return }
             await loader.load(app, owner: owner)

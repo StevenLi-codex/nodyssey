@@ -13,7 +13,7 @@ struct NativeCodeBlock: View {
     @State private var showingSource = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             HStack(alignment: .firstTextBaseline) {
                 if let language = code.language, !language.isEmpty {
                     Text(language).font(.caption).foregroundStyle(.secondary)
@@ -36,7 +36,7 @@ struct NativeCodeBlock: View {
             NativeAnsiText(code: code)
         }
         .padding(12)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
         .sheet(isPresented: $showingSource) {
             NavigationStack {
                 ScrollView(.vertical) { NativeAnsiText(code: code).padding() }

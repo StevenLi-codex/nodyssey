@@ -160,7 +160,7 @@ struct LibraryLedgerRow: View {
         return amount > 0 ? "+\(amount)" : String(amount)
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
             HStack {
                 Text(stardust ? libraryL("ledger." + (row["type"]?.string ?? "OTHER")) : (row["reason"]?.string ?? libraryL("unknown")))
                 Spacer()

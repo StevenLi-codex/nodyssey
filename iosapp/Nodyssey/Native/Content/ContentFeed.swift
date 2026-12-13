@@ -100,8 +100,8 @@ struct ContentPostList: View {
         // This is now a single glass background. A container around the
         // foreground hoists its backdrop above the search label on iOS 26.
         Group {
-            VStack(spacing: 2) {
-                HStack(spacing: 8) {
+            VStack(spacing: NativeUI.Gap.micro) {
+                HStack(spacing: NativeUI.Gap.item) {
                     // This remains a route entry, not a second search input owner.
                     Button { app.open("Search") } label: {
                         Label(String(localized: "content.search", table: "Content"), systemImage: "magnifyingglass")
@@ -113,7 +113,7 @@ struct ContentPostList: View {
                         .frame(minHeight: 44).disabled(command.busy || app.settings == .null)
                 }.padding(.horizontal, 12)
                     .padding(.vertical, 2)
-                    .background { NativeGlassSurface(cornerRadius: NativeFeedLayout.chromeCornerRadius, opaque: app.settings.nativeBool("einkMode") == true, role: .homeSearch) }
+                    .background { NativeGlassSurface(opaque: app.settings.nativeBool("einkMode") == true, role: .homeSearch) }
                     .padding(.horizontal, NativeFeedLayout.horizontalInset)
                 HStack(spacing: 0) {
                     ContentBoardTabs(categories: homeCategories, selection: boardSelection,
@@ -252,7 +252,7 @@ struct ContentBoardTabs: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 ContentFeedBoardFrame(motion: motion, board: selection) { presentation in
                     let boardPosition = presentation?.boardPosition
-                    HStack(spacing: 16) {
+                    HStack(spacing: NativeUI.Gap.section) {
                         tab(String(localized: "content.all", table: "Content"), slug: "", position: boardPosition)
                         ForEach((categories.array ?? []).compactMap { value -> Board? in
                             guard let slug = value.nativeString("slug"), !slug.isEmpty else { return nil }
@@ -516,11 +516,11 @@ struct ContentSortPicker: View {
                 // inherit that style here and accidentally add a submenu.
                 picker.pickerStyle(.inline)
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: NativeUI.Gap.tight) {
                     Text(selectedTitle)
                     Image(systemName: "chevron.up.chevron.down").font(.caption)
                 }
-                .foregroundStyle(isEnabled ? NativeFeedLayout.controlForeground : Color.secondary)
+                .foregroundStyle(isEnabled ? NativeFeedLayout.controlForeground : NativeUI.secondary)
                 .padding(.horizontal, 5)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -1045,7 +1045,7 @@ private struct ContentFeedJumpSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
                     if page > 1 {
                         Button { go(1) } label: { Label("page_jump_newest", systemImage: "arrow.up.to.line") }
                             .buttonStyle(.bordered).frame(minHeight: 44)
@@ -1055,7 +1055,7 @@ private struct ContentFeedJumpSheet: View {
                         GeometryReader { width in
                             ScrollViewReader { keys in
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    LazyHStack(spacing: 8) {
+                                    LazyHStack(spacing: NativeUI.Gap.item) {
                                         ForEach(Int64(1)...max(1, total), id: \.self) { target in
                                             Button { go(target) } label: {
                                                 Text("\(target)").monospacedDigit()
@@ -1208,7 +1208,7 @@ struct ContentSearch: View {
         }
     }
     private var noResults: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: NativeUI.Gap.item) {
             NativeEmptyView(String(localized: "content.empty", table: "Content"))
             Button("search_clear_query") { query = ""; submitted = "" }.frame(minHeight: 44)
         }

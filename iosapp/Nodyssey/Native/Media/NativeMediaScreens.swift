@@ -53,12 +53,13 @@ struct NativeImageHostScreen: View {
             if providers.isEmpty && capabilities.failure == nil { ProgressView() }
             else {
                 let active = current.value["provider"]?.string
-                HStack(spacing: 12) {
+                HStack(spacing: NativeUI.Gap.group) {
                     Image(systemName: "photo.on.rectangle.angled")
                         .font(.title3).foregroundStyle(.tint)
+                        // The fixed 38 pt media icon uses its own 11 pt mask.
                         .frame(width: 38, height: 38)
-                        .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 11))
-                    VStack(alignment: .leading, spacing: 2) {
+                        .background(NativeUI.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 11))
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                         Text(active.map { MediaL.text($0) } ?? MediaL.text("hosts"))
                             .font(.headline)
                         Text(active == nil ? MediaL.text("notConfigured") : MediaL.text("selected"))
@@ -82,7 +83,7 @@ struct NativeImageHostScreen: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(minHeight: 48)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: NativeUI.Radius.block))
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 18)
@@ -103,8 +104,8 @@ struct NativeImageHostScreen: View {
                                 provider = row.id
                                 choosingProvider = false
                             } label: {
-                                HStack(spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: NativeUI.Gap.group) {
+                                    VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                                         Text(MediaL.text(row.id)).foregroundStyle(.primary)
                                         Text(MediaL.text(row.value["browsable"]?.bool == true ? "providerGallery" : "providerUploadOnly"))
                                             .font(.subheadline).foregroundStyle(.secondary)
@@ -161,7 +162,7 @@ private struct MediaHostConfiguration: View {
             if draft != nil {
                 if provider == "CUSTOM" {
                     Section {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                             Text(MediaL.text("providerUploadOnly")).font(.headline).foregroundStyle(.tint)
                             Text(MediaL.text("uploadOnly")).font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -203,7 +204,7 @@ private struct MediaHostConfiguration: View {
                         if draft?.token == .clear || draft?.headerValue == .clear || draft?.formFields == .clear { clearConfirmation = true }
                         else { save() }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: NativeUI.Gap.compact) {
                             if action.busy { ProgressView().controlSize(.small) }
                             Text(MediaL.text("save")).frame(maxWidth: .infinity)
                         }
@@ -214,7 +215,7 @@ private struct MediaHostConfiguration: View {
                         Button {
                             showGallery = true
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: NativeUI.Gap.compact) {
                                 Image(systemName: "bolt.horizontal.circle")
                                 Text(MediaL.text("testBrowse"))
                             }
@@ -260,7 +261,7 @@ private struct MediaHostConfiguration: View {
     }
 
     private func configurationField(_ title: String, _ key: WritableKeyPath<MediaHostDraft, String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
             Text(MediaL.text(title)).font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
             TextField(MediaL.text(title), text: field(key), prompt: Text(""))
         }
@@ -418,7 +419,7 @@ struct MediaHostGallery: View {
                         Text(MediaL.text(provider))
                     }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
                         if let hostName { Text(verbatim: hostName).fontWeight(.semibold) }
                         Text(MediaL.text("galleryHelp"))
                     }
@@ -437,7 +438,7 @@ struct MediaHostGallery: View {
             ProgressView(MediaL.text(listing && testsConnection ? "testingConnection" : listing ? "uploaded" : "galleryDeleting"))
         } else if let failure = action.failure {
             if !listing && failure.code == "IMAGE_DELETE_UNVERIFIED" {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                     Label(MediaL.text("galleryDeleteUnverified"), systemImage: "exclamationmark.triangle")
                     Button(MediaL.text("refresh"), action: load)
                 }
@@ -457,13 +458,13 @@ struct MediaHostGallery: View {
     }
 
     private func managementRow(_ image: MediaHostedImage) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NativeUI.Gap.item) {
             Button { open(image) } label: {
-                HStack(spacing: 12) {
-                    Color.secondary.opacity(0.08)
+                HStack(spacing: NativeUI.Gap.group) {
+                    NativeUI.secondary.opacity(0.08)
                         .overlay { NativeRemoteImage(url: image.url, aspectFit: true).allowsHitTesting(false).accessibilityHidden(true) }
                         .frame(width: 50, height: 50)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.thumbnail))
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: image.name).font(.body.weight(.medium))
                             .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
@@ -494,17 +495,17 @@ struct MediaHostGallery: View {
 
     private var selectionGrid: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: NativeUI.Gap.section) {
                 galleryStatus
                 Toggle(MediaL.text("gifOnly"), isOn: $gifOnly)
                 Text(MediaL.text("selectionCount") + ": \(selection.count)").font(.headline)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 160 : 100), spacing: 12)], spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 160 : 100), spacing: NativeUI.Gap.group)], spacing: NativeUI.Gap.section) {
                     ForEach(visibleImages) { image in
-                        VStack(spacing: 6) {
+                        VStack(spacing: NativeUI.Gap.compact) {
                             Button { open(image) } label: {
-                                Color.secondary.opacity(0.08).aspectRatio(1, contentMode: .fit)
+                                NativeUI.secondary.opacity(0.08).aspectRatio(1, contentMode: .fit)
                                     .overlay { NativeRemoteImage(url: image.url, aspectFit: true).padding(4).allowsHitTesting(false) }
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                             }.buttonStyle(.plain).accessibilityLabel(MediaL.text("view") + ": " + image.name)
                             Text(image.name).font(.caption).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                             Button { if !selection.insert(image.id).inserted { selection.remove(image.id) } } label: {

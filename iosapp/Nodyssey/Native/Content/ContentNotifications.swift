@@ -173,15 +173,15 @@ func contentNotificationDay(_ millis: Int64?, now: Date = Date(), calendar: Cale
 struct ContentNotificationRow: View {
     let value: JSONValue
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: NativeUI.Gap.row) {
             ContentAvatar(value: value, size: 28)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                 Text(sentence).font(.subheadline).lineLimit(nil)
                     .foregroundStyle(value.nativeBool("isUnread") == true ? .primary : .secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let date = value.nativeString("createdAtText") { Text(date).font(.caption).foregroundStyle(.secondary) }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            Circle().fill(Color.accentColor).frame(width: 6, height: 6)
+            Circle().fill(NativeUI.accent).frame(width: 6, height: 6)
                 .opacity(value.nativeBool("isUnread") == true ? 1 : 0).padding(.top, 7)
                 .accessibilityHidden(true)
         }.frame(minHeight: 44).contentShape(Rectangle())
@@ -213,18 +213,18 @@ struct ContentConversationRow: View {
     let value: JSONValue
     var body: some View {
         let unread = max(0, value.nativeInt("unreadCount") ?? 0)
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: NativeUI.Gap.row) {
             if value.nativeBool("isSystem") == true {
                 Image(systemName: "megaphone.fill").foregroundStyle(.tint)
-                    .frame(width: 40, height: 40).background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .frame(width: 40, height: 40).background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                     .accessibilityHidden(true)
             } else { ContentAvatar(value: value) }
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+                HStack(alignment: .firstTextBaseline, spacing: NativeUI.Gap.compact) {
                     Text(value.nativeString("userName") ?? "").font(.subheadline.weight(unread > 0 ? .semibold : .medium))
                     if value.nativeBool("isSystem") == true { Image(systemName: "pin.fill").font(.caption).accessibilityLabel(Text("messages_pinned")) }
                     Spacer(minLength: 0)
-                    if let date = value.nativeString("updatedAtText") { Text(date).font(.caption).foregroundStyle(unread > 0 ? Color.accentColor : Color.secondary) }
+                    if let date = value.nativeString("updatedAtText") { Text(date).font(.caption).foregroundStyle(unread > 0 ? NativeUI.accent : NativeUI.secondary) }
                 }
                 HStack(alignment: .top) {
                     Text(snippet).font(.subheadline).foregroundStyle(.secondary)

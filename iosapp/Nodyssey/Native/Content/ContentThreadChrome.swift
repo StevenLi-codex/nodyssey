@@ -12,8 +12,8 @@ struct ContentThreadJumpSheet: View {
     @State private var entry = ContentJumpEntry()
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
+                HStack(spacing: NativeUI.Gap.group) {
                     if let resume, resume.page != page {
                         Button { go(resume, false) } label: {
                             Label { VStack(alignment: .leading) { Text(CT("resume")); Text("\(resume.page)" + (resume.floor.map { " · " + $0 } ?? "")).font(.caption) } } icon: { Image(systemName: "bookmark") }
@@ -28,11 +28,11 @@ struct ContentThreadJumpSheet: View {
                 if total > 1 {
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(spacing: 8) {
+                            LazyHStack(spacing: NativeUI.Gap.item) {
                                 ForEach(1...max(1, total), id: \.self) { number in
                                     Button { go(.init(floor: nil, page: number), false) } label: {
                                         Text("\(number)").monospacedDigit().frame(minWidth: 48, minHeight: 48)
-                                            .background(number == page ? Color.accentColor.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                                            .background(number == page ? NativeUI.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                                     }.id(number)
                                 }
                             }

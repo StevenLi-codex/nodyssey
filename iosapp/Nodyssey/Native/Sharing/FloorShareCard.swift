@@ -1,4 +1,6 @@
 import SwiftUI
+
+// Export geometry and point sizes are fixed for reproducible image output.
 import ImageIO
 import UniformTypeIdentifiers
 

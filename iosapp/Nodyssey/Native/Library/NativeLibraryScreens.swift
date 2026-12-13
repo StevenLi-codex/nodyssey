@@ -110,7 +110,7 @@ struct LibraryPostRow: View {
                 guard let arguments = LibraryRows.threadArguments(row) else { return }
                 app.open("PostDetail", arguments)
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                     Text(row["title"]?.string ?? "#\(id)").foregroundStyle(.primary)
                     HStack {
                         if let author = row["authorName"]?.string { Text(author) }

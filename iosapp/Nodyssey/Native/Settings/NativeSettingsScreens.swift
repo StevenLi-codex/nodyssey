@@ -134,6 +134,7 @@ private struct SettingsFontControl: View {
             Slider(value: $draft, in: 0.85...1.5, step: 0.05, onEditingChanged: { editing in
                 if !editing { action.setting(app, "fontScale", .number(draft)) }
             }).disabled(action.busy).accessibilityLabel(Text("settings_body_size"))
+            // The 17 pt sample scales only with the pending user setting.
             Text("settings_text_preview").font(.system(size: 17 * draft))
         }.onAppear { draft = value }.onChange(of: value) { draft = $0 }
     }

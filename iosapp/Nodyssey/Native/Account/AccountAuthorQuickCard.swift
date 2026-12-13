@@ -17,7 +17,7 @@ struct AccountAuthorQuickCard: View {
         let snapshot = state.snapshot(for: uid)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
                     if let profile = snapshot.profile {
                         AccountAuthorQuickCardContent(profile: profile, note: snapshot.note,
                                                       notesAvailable: snapshot.notesAvailable,
@@ -104,13 +104,13 @@ struct AccountAuthorQuickCardContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: NativeUI.Gap.group) {
                 ZStack {
                     Circle().fill(.secondary.opacity(0.10))
                     if let avatar = text("avatarUrl") { NativeRemoteImage(url: avatar) }
                     else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
                 }.frame(width: 44, height: 44).clipShape(Circle()).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                     Text(text("name") ?? unknown).font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("UID \(profile["uid"]?.int.map(String.init) ?? unknown)")
@@ -121,7 +121,7 @@ struct AccountAuthorQuickCardContent: View {
             LabeledContent {
                 Text(text("createdAt").flatMap { AccountProfileDate.formatted($0, locale: locale) } ?? unknown)
             } label: { Text("native.account.quick_card.registered", tableName: "Account") }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                 Text("space_bio").font(.caption).foregroundStyle(.secondary)
                 Text(text("bio") ?? unknown).font(.subheadline).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)

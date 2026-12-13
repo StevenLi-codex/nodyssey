@@ -6,10 +6,9 @@ trap 'rm -rf "$STAGE"' EXIT HUP INT TERM
 mkdir -p "$STAGE/Sources"
 cp "$HERE/Package.swift" "$STAGE/Package.swift"
 cp -R "$HERE/Tests" "$STAGE/Tests"
-SOURCE="$HERE/../Nodyssey/Native/Rendering/RichDocument.swift"
-cp "$SOURCE" "$STAGE/Sources/RichDocument.swift"
-cp "$HERE/../Nodyssey/Native/Rendering/NativeRenderingMemo.swift" "$STAGE/Sources/"
-cp "$HERE/../Nodyssey/Native/Rendering/NativeInlineArrangement.swift" "$STAGE/Sources/"
+# Compile the same rendering tree that owns the tab and body mount plans.
+cp "$HERE/../Nodyssey/Native/Rendering/"*.swift "$STAGE/Sources/"
+cp "$HERE/../Nodyssey/Native/Foundation/NativePageCanvas.swift" "$HERE/TestSupport/NativeRemoteImage.swift" "$STAGE/Sources/"
 # CLT-only Macs keep Swift Testing outside SwiftPM's inferred framework path.
 if [ "$(uname -s)" = Darwin ] && [ "$(xcode-select -p)" = /Library/Developer/CommandLineTools ]; then
     DEVELOPER=$(xcode-select -p)

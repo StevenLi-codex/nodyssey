@@ -2,7 +2,8 @@
 // Methods trap: this module cannot validate gesture dispatch, scroll physics or view layout.
 import Foundation
 import CoreGraphics
-public class UIImage: NSObject {}
+public class UIImage: NSObject { public var images: [UIImage]? { fatalError() } }
+public class ViewerLayer { public func removeAllAnimations() { fatalError() } }
 public class NSLayoutConstraint {
     public static func activate(_ constraints: [NSLayoutConstraint]) { fatalError() }
 }
@@ -18,6 +19,7 @@ public class UILayoutGuide {
     public var heightAnchor: NSLayoutAnchor<NSObject> { fatalError() }
 }
 open class UIView: NSObject {
+    public var layer: ViewerLayer { fatalError() }
     public enum ContentMode { case scaleAspectFit }
     public var contentMode: ContentMode = .scaleAspectFit
     public var isAccessibilityElement = false
@@ -39,7 +41,12 @@ open class UIView: NSObject {
     open func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool { fatalError() }
     public static func animate(withDuration: TimeInterval, animations: @escaping () -> Void) { fatalError() }
 }
-public class UIImageView: UIView { public var image: UIImage? }
+public class UIImageView: UIView {
+    public var image: UIImage?
+    public var isAnimating: Bool { fatalError() }
+    public func startAnimating() { fatalError() }
+    public func stopAnimating() { fatalError() }
+}
 public protocol UIScrollViewDelegate: AnyObject {
     func viewForZooming(in scrollView: UIScrollView) -> UIView?
 }

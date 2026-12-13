@@ -78,7 +78,7 @@ struct AccountProfileHeader: View {
     let profile: JSONValue
     var showBalances = true
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.row) {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
                     Circle().fill(.secondary.opacity(0.10))
@@ -91,7 +91,7 @@ struct AccountProfileHeader: View {
                         Text("UID \(String(uid))").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     }
                     if let rank = profile.nativeInt("rank") {
-                        HStack(spacing: 4) { Text("profile_level"); Text(String(rank)) }
+                        HStack(spacing: NativeUI.Gap.tight) { Text("profile_level"); Text(String(rank)) }
                             .font(.caption.weight(.medium)).foregroundStyle(.tint)
                     }
                 }
@@ -145,10 +145,10 @@ struct AccountProfileScreen: View {
         // Own the card gaps on iOS 16 too; grouped List inserts platform section
         // margins and listSectionSpacing is only available starting with iOS 17.
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
                 if app.isSignedIn {
                     Group {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
                             if let uid = profile.value.nativeInt("uid") {
                                 Button { app.open("UserSpace", ["uid": .integer(uid), "isSelf": .bool(true)]) } label: {
                                     HStack {
@@ -197,14 +197,14 @@ struct AccountProfileScreen: View {
                 } else {
                     Group { AccountProfileWelcome().modifier(AccountProfileGroupRow()) }
                     Group {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                             AccountProfileBenefit(symbol: "square.and.pencil", title: "profile_guest_benefit_post", subtitle: "profile_guest_benefit_post_hint")
                             AccountProfileBenefit(symbol: "envelope", title: "profile_guest_benefit_messages", subtitle: "profile_guest_benefit_messages_hint")
                             AccountProfileBenefit(symbol: "calendar", title: "profile_guest_benefit_attendance", subtitle: "profile_guest_benefit_attendance_hint")
                         }.modifier(AccountProfileGroupRow())
                     }
                     Group {
-                        VStack(spacing: 8) {
+                        VStack(spacing: NativeUI.Gap.item) {
                             Button("action_sign_in") { app.showSignIn() }
                                 .buttonStyle(.borderedProminent).controlSize(.large)
                                 .accessibilityIdentifier("native.profile.signin")
@@ -214,7 +214,7 @@ struct AccountProfileScreen: View {
                             .modifier(AccountProfileGroupRow())
                     }
                 }
-                if !app.isSignedIn { VStack(alignment: .leading, spacing: 8) {
+                if !app.isSignedIn { VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                     Text("profile_guest_section").font(.caption).foregroundStyle(.secondary)
                     AccountProfileDirectory(entries: [
                         .init("profile_tile_award", "book", "Award"),

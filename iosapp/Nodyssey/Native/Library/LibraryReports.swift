@@ -71,7 +71,7 @@ struct LibraryReportsScreen: View {
                 Toggle(libraryL("differencesOnly"), isOn: $differencesOnly)
                 Section(libraryL("comparison")) {
                     ScrollView(.horizontal) {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
                             HStack(alignment: .top) {
                                 Text(libraryL("field")).frame(width: 140, alignment: .leading)
                                 ForEach(Array(compared.enumerated()), id: \.offset) { _, entry in
@@ -145,14 +145,14 @@ struct LibraryReportsScreen: View {
 struct NativeLibraryReportView: View {
     let report: JSONValue
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
             Text(report["title"]?.string ?? libraryL("report")).font(.headline)
             ForEach(["target", "generatedAt", "scriptVersion"], id: \.self) { key in
                 if let value = report[key]?.string { LibraryField(label: key, value: .string(value)) }
             }
             ForEach(Array((report["sections"]?.array ?? []).enumerated()), id: \.offset) { _, section in
                 DisclosureGroup(section["title"]?.string ?? "") {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                         ForEach(Array((section["blocks"]?.array ?? []).enumerated()), id: \.offset) { _, block in
                             reportBlock(block)
                         }
@@ -199,7 +199,7 @@ struct NativeLibraryReportView: View {
 struct LibraryReportValues: View {
     let values: [JSONValue]?
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
             if let values {
                 ForEach(Array(values.enumerated()), id: \.offset) { _, value in
                     let tone = value["tone"]?.string ?? "Neutral"

@@ -95,6 +95,7 @@ private struct NativeRefreshRing: View {
         ZStack {
             Circle().stroke(.tint, lineWidth: 2.5).opacity(0.18)
             if state.phase == .success {
+                // Fixed glyph fits the refresh indicator ring.
                 Image(systemName: "checkmark").font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.tint)
                     .transition(.opacity.combined(with: .scale(scale: motion.successScale)))

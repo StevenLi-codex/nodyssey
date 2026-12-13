@@ -36,7 +36,7 @@ struct LibraryCommunityMenu: View {
         .disabled(LibraryRows.communityURL(site.value, path: path) == nil)
     }
     private func directoryLabel(_ key: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
             Text(libraryL(key)).foregroundStyle(.primary)
             Text(libraryL(key + "Hint")).font(.caption).foregroundStyle(.secondary)
         }
@@ -74,7 +74,7 @@ struct LibraryRulingRow: View {
     @EnvironmentObject private var app: NativeAppModel
     let row: JSONValue
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             if let uid = row["targetUid"]?.int {
                 Button(row["targetName"]?.string ?? String(uid)) { app.open("UserSpace", ["uid": .integer(uid)]) }
             } else { Text(row["targetName"]?.string ?? libraryL("unknown")).font(.headline) }

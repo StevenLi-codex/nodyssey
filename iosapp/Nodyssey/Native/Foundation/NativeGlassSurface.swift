@@ -2,14 +2,12 @@ import SwiftUI
 
 /// Feed cards and chrome share an edge without changing the controls' layout.
 enum NativeFeedLayout {
-    static let horizontalInset: CGFloat = 12
-    static let cardCornerRadius: CGFloat = 18
-    static let chromeCornerRadius: CGFloat = 22
+    static let horizontalInset = NativeUI.Gap.group
 
     // Use the platform's adaptive label color, not hierarchical/vibrant text
     // or the user's accent, for actionable text over the glass background.
     static var controlForeground: Color {
-        #if canImport(UIKit)
+        #if os(iOS) && canImport(UIKit)
         Color(uiColor: .label)
         #elseif canImport(AppKit)
         Color(nsColor: .labelColor)
@@ -24,14 +22,13 @@ struct NativeGlassSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
-    enum Role { case regular, homeSearch }
+    enum Role { case profile, homeSearch }
 
-    var cornerRadius: CGFloat = 16
     var opaque = false
-    var role: Role = .regular
+    let role: Role
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: role == .profile ? NativeUI.Radius.card : NativeUI.Radius.chrome, style: .continuous)
     }
 
     var body: some View {
@@ -40,8 +37,13 @@ struct NativeGlassSurface: View {
 
     @ViewBuilder private var surface: some View {
         if opaque || reduceTransparency || contrast == .increased {
-            shape.fill(scheme == .dark ? Color(.sRGB, white: 0.085, opacity: 1) : .white)
-                .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.3 : 0.12), lineWidth: 0.5) }
+            if role == .profile {
+                NativeUI.reading.overlay { shape.fill(.tint).opacity(0.04) }.clipShape(shape)
+                    .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: NativeUI.hairline) }
+            } else {
+                shape.fill(NativeUI.surface(scheme))
+                    .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.3 : 0.12), lineWidth: NativeUI.hairline) }
+            }
         } else {
             #if os(iOS) && compiler(>=6.2)
             if role == .homeSearch {
@@ -55,18 +57,14 @@ struct NativeGlassSurface: View {
                     .glassEffect(.regular, in: shape)
             }
             #else
-            materialSurface
+            if role == .homeSearch {
+                shape.fill(.ultraThinMaterial)
+            } else {
+                shape.fill(.regularMaterial)
+                    .overlay { shape.fill(.tint).opacity(0.035) }
+                    .overlay { shape.strokeBorder(.primary.opacity(0.08), lineWidth: NativeUI.hairline) }
+            }
             #endif
-        }
-    }
-
-    @ViewBuilder private var materialSurface: some View {
-        if role == .homeSearch {
-            shape.fill(.ultraThinMaterial)
-        } else {
-            shape.fill(.regularMaterial)
-                .overlay { shape.fill(.tint).opacity(0.035) }
-                .overlay { shape.strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
         }
     }
 }

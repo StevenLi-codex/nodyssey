@@ -26,7 +26,7 @@ struct NativeStickerGroupScreen: View {
     }
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: NativeUI.Gap.section) {
                 if let failure = store.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
                 if store.isLoading { ProgressView() }
                 MediaFeedback(action: action)
@@ -37,7 +37,7 @@ struct NativeStickerGroupScreen: View {
                 if interaction.selecting {
                     Text(MediaL.text("selectionCount") + ": \(selected.count)").font(.headline)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 144 : 76), spacing: 12)], spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 144 : 76), spacing: NativeUI.Gap.group)], spacing: NativeUI.Gap.section) {
                     ForEach(entries) { entry in
                         Button { activate(entry) } label: {
                             MediaStickerTile(sticker: entry, selecting: interaction.selecting,
@@ -72,7 +72,7 @@ struct NativeStickerGroupScreen: View {
         .sheet(item: $preview) { entry in
             NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
                         if let url = entry.url {
                             NativeRemoteImage(url: url, aspectFit: true).frame(maxHeight: 280)
                             Text(url).font(.caption.monospaced()).textSelection(.enabled)
@@ -102,7 +102,7 @@ struct NativeStickerGroupScreen: View {
     }
 
     @ViewBuilder private var groupActions: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
             if interaction.selecting {
                 Button(MediaL.text(selected.count == entries.compactMap(\.url).count ? "deselectAll" : "selectAll")) {
                     if selected.count == entries.compactMap(\.url).count { interaction.endSelection(); interaction.beginSelection() }
@@ -243,18 +243,18 @@ private struct MediaStickerTile: View {
     var selected = false
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: NativeUI.Gap.compact) {
             ZStack(alignment: .topTrailing) {
-                Color.secondary.opacity(0.08).aspectRatio(1, contentMode: .fit)
+                NativeUI.secondary.opacity(0.08).aspectRatio(1, contentMode: .fit)
                     .overlay {
                         if let url = sticker.url {
                             NativeRemoteImage(url: url, aspectFit: true).padding(6).allowsHitTesting(false)
                         } else { Text(sticker.insertion).font(.largeTitle) }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                 if selecting && sticker.url != nil {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? Color.accentColor : .secondary).padding(4)
+                        .foregroundStyle(selected ? NativeUI.accent : .secondary).padding(4)
                 }
             }
             Text(sticker.name).font(.caption).lineLimit(typeSize.isAccessibilitySize ? nil : 2)

@@ -36,7 +36,7 @@ struct ContentRichBody: View {
             case .failure:
                 NativeFailureView(failure: .init(code: "INVALID_DATA", message: "Unable to decode rich content"))
             case .success(let nodes):
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
                     ForEach(nodes.indices.prefix(min(mountedBlocks, nodes.count)), id: \.self) { index in
                         if case .vote(let voteID) = nodes[index] {
                             ContentPollView(voteID: voteID).id(voteID)
@@ -138,7 +138,7 @@ struct ContentReportView: View {
     }
     var body: some View {
         Group {
-            if inline { VStack(alignment: .leading, spacing: 12) { reportContent } }
+            if inline { VStack(alignment: .leading, spacing: NativeUI.Gap.group) { reportContent } }
             else {
                 List { reportContent }
                     .navigationTitle(Text(String(localized: "content.report", table: "Content")))

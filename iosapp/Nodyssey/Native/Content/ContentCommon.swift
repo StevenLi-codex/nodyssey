@@ -75,7 +75,7 @@ struct ContentPostRow: View {
                let uid = summary.nativeInt("authorUid"), uid > 0, let openAuthor {
                 // Sibling of the post Button, not a Button nested in its label.
                 // Match the header's layout so long names cannot cover the board/badges.
-                HStack(spacing: 6) {
+                HStack(spacing: NativeUI.Gap.compact) {
                     Button { openAuthor(uid) } label: {
                         author(summary).padding(.top, 8).padding(.bottom, 4)
                             .contentShape(Rectangle())
@@ -92,9 +92,9 @@ struct ContentPostRow: View {
         }
     }
     private func card(_ summary: JSONValue) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
             if summary.nativeBool("isPinned") == true {
-                HStack(spacing: 8) {
+                HStack(spacing: NativeUI.Gap.item) {
                     Image(systemName: "pin.fill").foregroundStyle(.tint)
                         .accessibilityLabel(Text(String(localized: "content.pinned", table: "Content")))
                     Text(summary.nativeString("title") ?? "")
@@ -103,7 +103,7 @@ struct ContentPostRow: View {
                     Image(systemName: "chevron.right").accessibilityHidden(true)
                 }.font(.subheadline).frame(minHeight: 44)
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: NativeUI.Gap.compact) {
                     if let uid = summary.nativeInt("authorUid"), uid > 0, openAuthor != nil {
                         author(summary).hidden()
                     } else { author(summary) }
@@ -111,16 +111,16 @@ struct ContentPostRow: View {
                     Spacer(minLength: 0)
                     ContentPostBadges(summary: summary)
                 }.font(.caption).foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
                     Text(summary.nativeString("title") ?? "")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(value.nativeBool("isRead") == true ? .secondary : .primary)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                         .fixedSize(horizontal: false, vertical: true)
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { replies(summary); lastReply(summary); Spacer(minLength: 0); views(summary) }
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 10) { replies(summary); views(summary) }
+                        HStack(spacing: NativeUI.Gap.row) { replies(summary); lastReply(summary); Spacer(minLength: 0); views(summary) }
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+                            HStack(spacing: NativeUI.Gap.row) { replies(summary); views(summary) }
                             lastReply(summary)
                         }
                     }.font(.caption).foregroundStyle(.secondary)
@@ -154,7 +154,7 @@ struct ContentPostRow: View {
     @ViewBuilder private func lastReply(_ summary: JSONValue) -> some View {
         if let time = summary.nativeString("lastActiveText") {
             // This is the last reply's time, not the author's posting time.
-            HStack(spacing: 4) {
+            HStack(spacing: NativeUI.Gap.tight) {
                 if let name = summary.nativeString("lastCommenterName") { Text(name) }
                 Text(time)
             }
@@ -177,12 +177,12 @@ struct ContentPostRow: View {
 /// Match the My-page group's continuous boundary/depth, but keep reading opaque.
 private struct ContentPostCardSurface: View {
     @Environment(\.colorSchemeContrast) private var contrast
-    private let shape = RoundedRectangle(cornerRadius: NativeFeedLayout.cardCornerRadius, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: NativeUI.Radius.card, style: .continuous)
     var body: some View {
-        NativePageSurface()
+        NativeUI.reading
             .overlay { shape.fill(.tint).opacity(0.025) }
             .clipShape(shape)
-            .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: 0.5) }
+            .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: NativeUI.hairline) }
             .shadow(color: .black.opacity(0.04), radius: 3, y: 1)
             .accessibilityHidden(true)
     }
@@ -211,18 +211,18 @@ struct ContentSearchPostRow: View {
     let query: String
     var body: some View {
         let summary = value["summary"] ?? value
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
             Text(contentHighlighted(summary.nativeString("title") ?? "", query: query))
                 .font(.body.weight(.semibold))
                 .foregroundStyle(value.nativeBool("isRead") == true ? .secondary : .primary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { metadata(summary) }
-                VStack(alignment: .leading, spacing: 4) { metadata(summary) }
+                HStack(spacing: NativeUI.Gap.item) { metadata(summary) }
+                VStack(alignment: .leading, spacing: NativeUI.Gap.tight) { metadata(summary) }
             }.font(.caption).foregroundStyle(.secondary)
         }.padding(.horizontal, 16).padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(NativePageSurface()).contentShape(Rectangle())
+            .background(NativeUI.reading).contentShape(Rectangle())
     }
     @ViewBuilder private func metadata(_ summary: JSONValue) -> some View {
         if let board = summary.nativeString("categoryTitle") { Text(board).foregroundStyle(.tint) }
@@ -242,7 +242,7 @@ func contentHighlighted(_ text: String, query: String) -> AttributedString {
     while cursor < text.endIndex, let range = text.range(of: needle, options: .caseInsensitive, range: cursor..<text.endIndex) {
         if let lower = AttributedString.Index(range.lowerBound, within: result),
            let upper = AttributedString.Index(range.upperBound, within: result) {
-            result[lower..<upper].backgroundColor = Color.accentColor.opacity(0.18)
+            result[lower..<upper].backgroundColor = NativeUI.accent.opacity(0.18)
         }
         cursor = range.upperBound
     }
@@ -253,9 +253,9 @@ struct ContentSearchUserRow: View {
     let value: JSONValue
     let query: String
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: NativeUI.Gap.row) {
             ContentAvatar(value: value, size: 44)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                 HStack {
                     Text(contentHighlighted(value.nativeString("name") ?? "", query: query)).font(.subheadline.weight(.semibold))
                     if let level = value.nativeInt("level") { Text(String(format: NSLocalizedString("credit_level", comment: "").replacingOccurrences(of: "%1$d", with: "%1$lld"), level)).font(.caption) }

@@ -92,7 +92,7 @@ struct NativeRichTextView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
             ForEach(nodes.indices, id: \.self) { index in
                 NativeRichBlock(node: nodes[index], actions: actions)
             }
@@ -118,15 +118,15 @@ private struct NativeRichBlock: View {
             NativeRichImage(url: url, alt: alt, actions: actions)
                 .frame(maxWidth: .infinity)
         case .vote(let voteId):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
                 Label("Poll", systemImage: "chart.bar.xaxis")
                 Text("#\(String(voteId))").font(.caption).foregroundStyle(.secondary)
                 Button("View poll") { actions.onVote?(voteId) }
                     .disabled(actions.onVote == nil)
             }
-            .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: NativeUI.Radius.block))
         case .stardust(let receive):
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
                 Label("Stardust request", systemImage: "sparkles")
                 Text("\(receive.amount) Stardust").font(role == .signature ? .footnote.bold() : .headline)
                 if !receive.description.isEmpty { Text(receive.description).textSelection(.enabled) }
@@ -136,7 +136,7 @@ private struct NativeRichBlock: View {
                 Button("Review payment") { actions.onStardust?(receive) }
                     .disabled(actions.onStardust == nil)
             }
-            .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: NativeUI.Radius.block))
         case .code(let code):
             if let codeContent = actions.codeContent {
                 codeContent(code, actions)
@@ -144,7 +144,7 @@ private struct NativeRichBlock: View {
                 NativeCodeBlock(code: code, actions: actions)
             }
         case .quote(let children):
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: NativeUI.Gap.row) {
                 Rectangle().fill(.secondary.opacity(0.4)).frame(width: 3)
                 AnyView(NativeRichTextView(nodes: children, actions: actions))
             }
@@ -154,9 +154,9 @@ private struct NativeRichBlock: View {
         case let .fold(title, children, open):
             NativeRichFold(title: title, children: children, initiallyOpen: open, actions: actions)
         case let .list(ordered, items):
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                 ForEach(items.indices, id: \.self) { index in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: NativeUI.Gap.item) {
                         Text(ordered ? "\(index + 1)." : "•").foregroundStyle(.secondary)
                         AnyView(NativeRichTextView(nodes: items[index], actions: actions))
                     }
@@ -289,7 +289,7 @@ private struct NativeRichTabStrip: View {
     let actions: NativeRichTextActions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             ScrollView(.horizontal) {
                 HStack {
                     ForEach(tabs.indices, id: \.self) { index in

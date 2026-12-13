@@ -74,7 +74,7 @@ struct LibraryBookmarksScreen: View {
                 NativeEmptyView(libraryL(!query.isEmpty ? "emptySearch" : filter != "all" ? "emptyFilter" : "empty"))
             }
             ForEach(visible.compactMap(LibraryIdentifiedRow.init)) { item in
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                     HStack {
                         if selecting {
                             Button {

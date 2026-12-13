@@ -28,9 +28,9 @@ struct EditorMessageThread: View {
     /// Peer identity and the two thread actions read as one conversation header
     /// instead of a row of equal-weight text buttons.
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: NativeUI.Gap.row) {
             Button { app.open("UserSpace", ["uid": .integer(uid)]) } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: NativeUI.Gap.item) {
                     ChatAvatar(name: peerName, size: 26)
                     Text(peerName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 }
@@ -154,11 +154,11 @@ private struct EditorMessageHistory: View {
         GeometryReader { viewport in
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
+                    LazyVStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                         ForEach(items) { item in
                             if let day = item.dayLabel {
                                 Text(day)
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(.system(size: NativeUI.TypeSize.day, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 12).padding(.vertical, 5)
                                     .background(ChatPalette.dayPill(colorScheme), in: Capsule())
@@ -260,9 +260,10 @@ struct ChatAvatar: View {
 
     var body: some View {
         Circle()
-            .fill(Color.accentColor.opacity(0.18))
+            .fill(NativeUI.accent.opacity(0.18))
+            // Scale the monogram with its avatar, independent of body text.
             .overlay(Text(initial).font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundStyle(Color.accentColor))
+                .foregroundStyle(NativeUI.accent))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
@@ -286,7 +287,7 @@ private struct EditorMessageBubble: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        HStack(alignment: .bottom, spacing: NativeUI.Gap.item) {
             // Telegram only shows a face beside the last bubble of a run; an
             // empty slot keeps the column aligned for the rest.
             if mine {
@@ -294,7 +295,7 @@ private struct EditorMessageBubble: View {
             } else {
                 if runEnd { ChatAvatar(name: peer, size: 28) } else { Color.clear.frame(width: 28, height: 1) }
             }
-            VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
+            VStack(alignment: mine ? .trailing : .leading, spacing: NativeUI.Gap.micro) {
                 bubble
                     .frame(maxWidth: maxWidth, alignment: mine ? .trailing : .leading)
                 if let failure { Text(failure.message).font(.caption2).foregroundStyle(.secondary) }
@@ -323,8 +324,8 @@ private struct EditorMessageBubble: View {
                     Text(clock)
                     if mine { Image(systemName: "checkmark") }
                 }
-                .font(.system(size: 10))
-                .foregroundStyle(usesSolidFill ? Color.white.opacity(0.85) : Color.secondary)
+                .font(.system(size: NativeUI.TypeSize.clock))
+                .foregroundStyle(usesSolidFill ? Color.white.opacity(0.85) : NativeUI.secondary)
             }
         }
         .padding(.horizontal, 13)
@@ -334,7 +335,7 @@ private struct EditorMessageBubble: View {
             ChatBubbleShape(mine: mine, tail: runEnd)
                 // Rich bodies keep the light tint: their own text colours are not
                 // ours to invert, so a solid fill would make them unreadable.
-                .fill(mine ? AnyShapeStyle(usesSolidFill ? Color.accentColor : ChatPalette.ownRichTint(colorScheme))
+                .fill(mine ? AnyShapeStyle(usesSolidFill ? NativeUI.accent : ChatPalette.ownRichTint(colorScheme))
                       : AnyShapeStyle(ChatPalette.incoming(colorScheme)))
         }
         .contentShape(ChatBubbleShape(mine: mine, tail: runEnd))

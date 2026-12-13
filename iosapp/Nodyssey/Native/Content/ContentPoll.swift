@@ -21,7 +21,7 @@ struct ContentPollView: View {
         return app.isSignedIn && owner == uid
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
             if deleted { Text(String(localized: "content.pollDeleted", table: "Content")) }
             else {
                 ContentStoreStatus(store: store) { retry += 1 }

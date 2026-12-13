@@ -11,7 +11,7 @@ struct NativeEmptyView: View {
     let title: String
     init(_ title: String) { self.title = title }
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: NativeUI.Gap.group) {
             Image(systemName: "tray").font(.largeTitle).accessibilityHidden(true)
             Text(LocalizedStringKey(title)).multilineTextAlignment(.center)
         }.foregroundStyle(.secondary).frame(maxWidth: .infinity).padding()
@@ -24,7 +24,7 @@ struct NativeFailureView: View {
     @EnvironmentObject private var app: NativeAppModel
     private var presentation: NativeFailurePresentation { NativeFailurePresentation(code: failure.code) }
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: NativeUI.Gap.group) {
             Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
             Text(LocalizedStringKey(presentation.titleKey), tableName: presentation.titleKey.hasPrefix("native_foundation_") ? "Foundation" : nil).font(.headline).multilineTextAlignment(.center)
             // Never render failure.message: arbitrary NSError/server text can contain secrets.

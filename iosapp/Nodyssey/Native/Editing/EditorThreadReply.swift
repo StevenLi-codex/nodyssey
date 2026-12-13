@@ -89,8 +89,8 @@ private struct EditorInlineReply: View {
         VStack(spacing: 0) {
             Divider()
             if session.replyContext["replyToFloor"]?.int != nil {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: NativeUI.Gap.item) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                         Text("@" + (session.replyContext["replyToAuthor"]?.string ?? "")).font(.caption.weight(.medium))
                         Text(session.replyContext["replyToText"]?.string ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }.frame(maxWidth: .infinity, alignment: .leading)

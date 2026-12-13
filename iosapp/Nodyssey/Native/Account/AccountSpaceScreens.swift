@@ -85,7 +85,7 @@ struct AccountSpaceScreen: View {
                     spaceTab("space_tab_comments", value: "comments")
                     if isSelf { spaceTab("space_tab_collections", value: "collections") }
                 }.padding(.horizontal, 16)
-            }.background(NativePageSurface())
+            }.background(NativeUI.reading)
             Divider()
             if tab == "general" {
                 List {
@@ -100,8 +100,8 @@ struct AccountSpaceScreen: View {
                                 .buttonStyle(.bordered).frame(minHeight: 44)
                         } else {
                           ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12) { socialActions }
-                            VStack(alignment: .leading, spacing: 8) { socialActions }
+                            HStack(spacing: NativeUI.Gap.group) { socialActions }
+                            VStack(alignment: .leading, spacing: NativeUI.Gap.item) { socialActions }
                           }
                         }
                         if !isSelf && app.isSignedIn { DisclosureGroup {
@@ -165,7 +165,7 @@ struct AccountSpaceScreen: View {
     private func spaceTab(_ title: LocalizedStringKey, value: String) -> some View {
         Button { tab = value } label: {
             Text(title).font(.subheadline.weight(tab == value ? .semibold : .regular))
-                .foregroundStyle(tab == value ? Color.primary : Color.secondary)
+                .foregroundStyle(tab == value ? Color.primary : NativeUI.secondary)
                 .frame(minWidth: 44, minHeight: 48)
                 .overlay(alignment: .bottom) {
                     if tab == value { Capsule().fill(.tint).frame(width: 22, height: 3) }
@@ -296,7 +296,7 @@ struct AccountPostRow: Identifiable { let id: String; let value: JSONValue }
 struct AccountSpacePostCard: View {
     let value: JSONValue
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
             if let date = value.nativeString("createdAtText") { Text(date).font(.caption).foregroundStyle(.secondary) }
             Text(value.nativeString("title") ?? value.nativeString("postTitle") ?? value.nativeInt("postId").map { "#\($0)" } ?? "")
                 .font(.body.weight(.medium)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
@@ -306,14 +306,14 @@ struct AccountSpacePostCard: View {
             Divider().opacity(0.45)
             ViewThatFits(in: .horizontal) {
                 HStack { metadata }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                     if let board = value.nativeString("categoryTitle") { Text(board).foregroundStyle(.tint) }
                     if let count = value.nativeInt("commentCount") { Label(String(count), systemImage: "bubble.right") }
                 }
             }.font(.caption).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading).background(NativePageSurface())
+        .frame(maxWidth: .infinity, alignment: .leading).background(NativeUI.reading)
         .padding(.bottom, 8).background(NativePageSurface(canvas: true)).contentShape(Rectangle())
     }
     @ViewBuilder private var metadata: some View {

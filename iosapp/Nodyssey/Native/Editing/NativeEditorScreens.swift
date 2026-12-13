@@ -182,7 +182,7 @@ private struct EditorHost: View {
                 }
             } else {
                 if isMessage {
-                    HStack(alignment: .bottom, spacing: 8) {
+                    HStack(alignment: .bottom, spacing: NativeUI.Gap.item) {
                         Button {
                             showMessageAttachments = true
                         } label: {
@@ -214,7 +214,7 @@ private struct EditorHost: View {
                                 ProgressView().frame(width: 44, height: 44)
                             } else {
                                 Image(systemName: "arrow.up.circle.fill")
-                                    .font(.system(size: 32))
+                                    .font(.system(size: NativeUI.TypeSize.sendIcon))
                                     .frame(width: 44, height: 44)
                             }
                         }
@@ -265,7 +265,7 @@ private struct EditorHost: View {
                     Button {
                         model.focus.handoff { confirmPublish = true }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: NativeUI.Gap.compact) {
                             if session.busy { ProgressView().controlSize(.small) }
                             Text(submitTitle)
                         }.frame(minHeight: 44)
@@ -330,9 +330,9 @@ private struct EditorHost: View {
     }
 
     private var metadata: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
+                HStack(spacing: NativeUI.Gap.group) {
                     if session.mode == .post {
                         Menu {
                             let rows = boards.value.array ?? []
@@ -424,7 +424,7 @@ private struct MessageInputSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         content.background {
-            if enabled { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.quaternary) }
+            if enabled { RoundedRectangle(cornerRadius: NativeUI.Radius.panel, style: .continuous).fill(.quaternary) }
         }
     }
 }

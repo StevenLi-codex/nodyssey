@@ -24,7 +24,7 @@ struct NativeStickerManageScreen: View {
                 ForEach(groups) { group in
                     HStack {
                         Button { app.open("StickerGroup", ["key": .string(group.id)]) } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: NativeUI.Gap.group) {
                                 if let first = group.entries.first {
                                     if let url = first.url {
                                         NativeRemoteImage(url: url, aspectFit: true).frame(width: 44, height: 44).allowsHitTesting(false)

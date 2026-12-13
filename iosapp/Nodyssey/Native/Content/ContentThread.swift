@@ -246,7 +246,7 @@ struct ContentPostDetail: View {
         let body = thread.value["body"].flatMap { $0 == .null ? nil : $0 }
         let summary = preview?["summary"] ?? preview
         return VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.row) {
                 HStack {
                     if let category = body?.nativeString("categoryTitle") ?? summary?.nativeString("categoryTitle") { Text(category).foregroundStyle(.tint) }
                     if thread.value.nativeBool("isAwarded") == true { Label(CT("awarded"), systemImage: "diamond") }
@@ -257,18 +257,18 @@ struct ContentPostDetail: View {
             if let body {
                 if blocked(body, opening: true) { reveal(body, opening: true).padding(14) }
                 else {
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: NativeUI.Gap.item) {
                         authorButton(body, size: 28)
                         metadata(body).frame(maxWidth: .infinity, alignment: .leading)
                     }.onLongPressGesture { selectedFloor = .init(id: "#0", opening: true) }
                         .modifier(ContentThreadOpeningBand())
                     // Opaque reading plane: only the surrounding title/author bands carry tint.
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.row) {
                         richBody(body, opening: true)
                         floorActions(body, page: 1, opening: true)
                     }.padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(NativePageSurface())
+                        .background(NativeUI.reading)
                 }
             } else if thread.value != .null {
                 Button(CT("openOriginal")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, 14)
@@ -280,17 +280,17 @@ struct ContentPostDetail: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
-            .background(NativePageSurface())
-            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .background(NativeUI.reading)
+            .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.panel))
             .padding(.horizontal, 8).padding(.top, 8)
     }
     private func commentRow(_ row: CommentRow) -> some View {
         VStack(spacing: 0) {
             if blocked(row.value, opening: false) { reveal(row.value, opening: false).padding(18).frame(maxWidth: .infinity, alignment: .leading) }
             else {
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: NativeUI.Gap.item) {
                     authorButton(row.value, size: 30)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                         metadata(row.value).onLongPressGesture { selectedFloor = .init(id: row.id, opening: false) }
                         richBody(row.value, opening: false)
                         floorActions(row.value, page: row.page, opening: false)
@@ -311,7 +311,7 @@ struct ContentPostDetail: View {
             jump: { jump(.init(floor: $0, page: nil)) })
             .id("\(postID)|\(identity(value, opening: opening))|body")
         if !value.nativeArray("signatureNodes").isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                 Divider()
                 ContentRichBody(value: value["signatureNodes"] ?? .array([]), postID: postID, threadTitle: title,
                     floor: floor, role: .signature, jump: { jump(.init(floor: $0, page: nil)) })
@@ -326,9 +326,9 @@ struct ContentPostDetail: View {
             .accessibilityLabel(value.nativeString("authorName") ?? "")
     }
     private func metadata(_ value: JSONValue) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+        HStack(alignment: .top, spacing: NativeUI.Gap.compact) {
             Button { if let uid = value.nativeInt("authorUid"), uid > 0 { author = .init(id: uid) } } label: {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                     (Text(value.nativeString("authorName") ?? "").fontWeight(.semibold) + Text(badgeText(value)).foregroundColor(.secondary))
                         .font(.subheadline)
                     if let time = value.nativeString("createdAtText") { Text(time).font(.caption).foregroundStyle(.secondary) }
@@ -345,7 +345,7 @@ struct ContentPostDetail: View {
         return badges.isEmpty ? "" : " · " + badges.joined(separator: " · ")
     }
     private func floorActions(_ value: JSONValue, page: Int64, opening: Bool) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NativeUI.Gap.item) {
             if let id = value.nativeInt("commentId") {
                 reactionButton("Upvote", field: "upvoted", count: "upvoteCount", symbol: "hand.thumbsup", value: value, commentID: id, page: page, opening: opening)
                 reactionButton("ChickenLeg", field: "liked", count: "likeCount", symbol: "gift", value: value, commentID: id, page: page, opening: opening)
@@ -381,10 +381,10 @@ struct ContentPostDetail: View {
         let value = selection.opening ? thread.value["body"] : row?.value
         if let value, value != .null, !blocked(value, opening: selection.opening) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
+                    HStack(alignment: .top, spacing: NativeUI.Gap.item) {
                         ContentAvatar(value: value, size: 24)
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                             Text((value.nativeString("authorName") ?? "") + " · " + (value.nativeString("floor") ?? "#0")).font(.subheadline.weight(.semibold))
                             Text(ContentQuoteContext.text(value["nodes"] ?? .array([]))).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                         }
@@ -410,7 +410,7 @@ struct ContentPostDetail: View {
         } else { NativeEmptyView(CT("unavailableFloor")) }
     }
     private func reactionTile(_ action: String, field: String, count: String, symbol: String, value: JSONValue, id: Int64, page: Int64, opening: Bool, price: String) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: NativeUI.Gap.tight) {
             reactionButton(action, field: field, count: count, symbol: symbol, value: value, commentID: id, page: page, opening: opening, fromSheet: true)
             Text(CT(action)).font(.caption.weight(.medium))
             Text(price).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)

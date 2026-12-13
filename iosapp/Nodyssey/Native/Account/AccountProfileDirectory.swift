@@ -1,43 +1,13 @@
 import SwiftUI
 import NodysseyNativeCore
 
-/// One surface per My-page group, never per tile or nested inside another glass card.
-struct AccountProfileGroupSurface: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-
-    var body: some View {
-        if reduceTransparency || contrast == .increased {
-            NativePageSurface()
-                .overlay { shape.fill(.tint).opacity(0.04) }
-                .clipShape(shape)
-                .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: 0.5) }
-        } else {
-            #if os(iOS) && compiler(>=6.2)
-            Color.clear
-                .overlay { shape.fill(.tint).opacity(0.035) }
-                .glassEffect(.regular, in: shape)
-            #else
-            materialSurface
-            #endif
-        }
-    }
-
-    private var materialSurface: some View {
-        shape.fill(.regularMaterial)
-            .overlay { shape.fill(.tint).opacity(0.035) }
-            .overlay { shape.strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
-    }
-}
-
 /// Shared horizontal inset for every My-page group, including the attendance row.
 struct AccountProfileGroupRow: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 12).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AccountProfileGroupSurface())
+            .background(NativeGlassSurface(role: .profile))
     }
 }
 
@@ -62,7 +32,7 @@ struct AccountProfileDirectory: View {
     var body: some View {
         // Original ProfileScreen uses four tracks, including a short final row.
         // Only accessibility categories change the column count, not phone width.
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4), spacing: 4) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: NativeUI.Gap.tight), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4), spacing: NativeUI.Gap.tight) {
             ForEach(entries) { entry in
                 Button { app.open(entry.route, entry.arguments) } label: {
                     VStack(spacing: 7) {
@@ -84,13 +54,13 @@ struct AccountProfileIdentity: View {
     @Environment(\.locale) private var locale
     let profile: JSONValue
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: NativeUI.Gap.row) {
             ZStack {
                 Circle().fill(.secondary.opacity(0.10))
                 if let url = profile.nativeString("avatarUrl"), !url.isEmpty { NativeRemoteImage(url: url) }
                 else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
             }.frame(width: 44, height: 44).clipShape(Circle()).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                 Text(profile.nativeString("name") ?? "").font(.headline).lineLimit(1)
                 if let uid = profile.nativeInt("uid") {
                     if let raw = profile.nativeString("createdAt"), let month = AccountProfileDate.registrationMonth(raw) {
@@ -109,10 +79,11 @@ struct AccountProfileIdentity: View {
 struct AccountProfileWelcome: View {
     @EnvironmentObject private var app: NativeAppModel
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: NativeUI.Gap.item) {
+            // Fixed avatar silhouette and mask match the guest image slot.
             Image(systemName: "person.fill").font(.system(size: 40))
                 .foregroundStyle(.tint).frame(width: 96, height: 96)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 32))
+                .background(NativeUI.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 32))
                 .accessibilityHidden(true)
             Text(String(format: String(localized: "profile_signed_out_title"), app.siteName ?? ""))
                 .font(.title3.bold()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
@@ -131,9 +102,9 @@ struct AccountProfileBenefit: View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
                 .frame(width: 40, height: 40)
-                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                .background(NativeUI.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                 Text(title).font(.subheadline.weight(.medium))
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }.fixedSize(horizontal: false, vertical: true)
@@ -161,11 +132,11 @@ struct AccountProfileAttendance: View {
         return attendance.presentation(status: status.value, isSignedIn: app.isSignedIn, scope: attendanceScope, now: attendanceNow)
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             if app.isSignedIn {
                 AccountStoreStatus(store: status) { Task { await status.load(app, "attendance.status") } }
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center, spacing: NativeUI.Gap.group) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                         if case let .reward(gain) = presentation {
                             Text(String(format: String(localized: "native.account.attendance_reward", table: "Account"), String(gain)))
                                 .font(.subheadline.weight(.semibold))
@@ -182,7 +153,7 @@ struct AccountProfileAttendance: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Button { app.open("Assets") } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: NativeUI.Gap.tight) {
                             Text(String(localized: "native.account.attendance_view_board", table: "Account"))
                             Image(systemName: "chevron.right").accessibilityHidden(true)
                         }.font(.caption).fixedSize(horizontal: false, vertical: true)
@@ -254,7 +225,8 @@ struct AccountProfileBalances: View {
     @EnvironmentObject private var app: NativeAppModel
     let profile: JSONValue
     var body: some View {
-        HStack(spacing: 2) { balances }
+        HStack(spacing: NativeUI.Gap.micro) { balances }
+            // The joined balance strip has its own outer mask.
             .clipShape(RoundedRectangle(cornerRadius: 14))
     }
     private var balances: some View {

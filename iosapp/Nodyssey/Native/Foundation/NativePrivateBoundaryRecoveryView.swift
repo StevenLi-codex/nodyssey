@@ -4,7 +4,7 @@ import SwiftUI
 struct NativePrivateBoundaryRecoveryView: View {
     @EnvironmentObject private var app: NativeAppModel
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: NativeUI.Gap.section) {
             ProgressView()
             if let failure = app.privateBoundaryFailure {
                 NativeFailureView(failure: failure, retry: {
