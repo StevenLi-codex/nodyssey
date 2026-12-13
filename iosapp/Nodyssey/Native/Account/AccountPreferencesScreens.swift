@@ -9,7 +9,7 @@ struct AccountPreferencesScreen: View {
     var body: some View {
         Form {
             if app.isSignedIn {
-                AccountStoreStatus(store: store) { reload() }
+                NativeStoreStatus(style: .account, store: store) { reload() }
                 if let holiday = store.value.nativeBool("holidayTheme") {
                     Section("account_group_preference") {
                         Toggle("account_holiday_theme", isOn: Binding(get: { holiday }, set: {
@@ -80,7 +80,7 @@ struct AccountBlockScreen: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                 Button("keywords_add_action") { pending = draft.add() }
                     .disabled(action.blocked || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                AccountStoreStatus(store: keywords) { reloadKeywords() }
+                NativeStoreStatus(style: .account, store: keywords) { reloadKeywords() }
                 let rules = (keywords.value.array ?? []).compactMap(\.string).filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
                 if rules.isEmpty && !keywords.isLoading && keywords.failure == nil {
                     Text(query.isEmpty ? "native.account.empty_rules" : "native.account.no_matches", tableName: "Account")
@@ -99,7 +99,7 @@ struct AccountBlockScreen: View {
                 TextField("account_block_add_placeholder", text: $name).textInputAutocapitalization(.never)
                 Button("account_block_add_action") { pending = AccountPendingWrite("social.block", ["name": .string(name), "confirmed": .bool(true)]) }
                     .disabled(action.blocked || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                AccountStoreStatus(store: users) { Task { await users.load(app, "account.blockedUsers") } }
+                NativeStoreStatus(style: .account, store: users) { Task { await users.load(app, "account.blockedUsers") } }
                 let rows = AccountUserRow.rows(users.value, query: query)
                 if rows.isEmpty && !users.isLoading && users.failure == nil {
                     Text(query.isEmpty ? "native.account.empty_blocked" : "native.account.no_matches", tableName: "Account")

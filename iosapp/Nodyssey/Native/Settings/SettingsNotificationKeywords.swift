@@ -57,8 +57,8 @@ struct SettingsKeywordsScreen: View {
 
     var body: some View {
         Form {
-            SettingsStoreStatus(store: store) { revision += 1 }
-            SettingsActionStatus(action: action)
+            NativeStoreStatus(style: .plain, store: store) { revision += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure)
             if alerts { settingsText("native_settings_notification_limit").font(.footnote) }
             else { Text("keywords_block_footer").font(.footnote) }
             Section {

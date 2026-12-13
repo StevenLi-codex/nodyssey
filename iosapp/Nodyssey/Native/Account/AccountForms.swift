@@ -21,7 +21,7 @@ struct AccountProfileFieldsScreen: View {
     var body: some View {
         Form {
             if app.isSignedIn {
-                AccountStoreStatus(store: store) { Task { await load() } }
+                NativeStoreStatus(style: .account, store: store) { Task { await load() } }
                 if store.value != .null {
                     Section("account_avatar") {
                         PhotosPicker(selection: $photo, matching: .images) { Text("account_avatar_pick") }
@@ -163,7 +163,7 @@ struct AccountSecurityScreen: View {
                         .disabled(action.blocked || !AccountInputState.validPassword(current: current, new: password, confirmation: confirmationPassword))
                 }
                 Section("account_two_factor_section") {
-                    AccountStoreStatus(store: store) { reload() }
+                    NativeStoreStatus(style: .account, store: store) { reload() }
                     if let enabled = store.value.nativeBool("enabled") {
                         Text(LocalizedStringKey(enabled ? "account_two_factor_on_hint" : "account_two_factor_off_hint"))
                         SecureField("account_password_current", text: $enrolPassword).textContentType(.password)
@@ -225,7 +225,7 @@ struct AccountContactScreen: View {
         Form {
             if app.isSignedIn {
                 Section("account_email_section") {
-                    AccountStoreStatus(store: contact) { reload() }
+                    NativeStoreStatus(style: .account, store: contact) { reload() }
                     if let email = contact.value.nativeString("email") { LabeledContent("account_email_current", value: email).textSelection(.enabled) }
                     if let verified = contact.value.nativeBool("emailVerified") {
                         if verified { Text("account_email_verified") }
@@ -234,7 +234,7 @@ struct AccountContactScreen: View {
                     Button("account_email_change") { browser = AccountBrowserChoice(url: "/setting#contact", goal: .manage) }
                 }
                 Section("account_telegram_section") {
-                    AccountStoreStatus(store: telegram) { reload() }
+                    NativeStoreStatus(style: .account, store: telegram) { reload() }
                     if let bound = telegram.value.nativeBool("bound") {
                         Text(LocalizedStringKey(bound ? "account_telegram_bound" : "account_telegram_unbound"))
                         if let name = telegram.value.nativeString("displayName") { Text(name) }

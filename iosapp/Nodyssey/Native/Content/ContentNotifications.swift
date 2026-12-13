@@ -26,18 +26,18 @@ struct ContentNotifications: View {
                         Text(groupLabel("messages")).tag("MESSAGES")
                     }.pickerStyle(.segmented).padding(.horizontal)
                     List {
-                        ContentCommandStatus(command: command)
+                        nativeCommandStatus(busy: command.busy, failure: command.failure)
                         if let failure = counts.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
                         if selection == "MESSAGES" {
-                            ContentStoreStatus(store: messages, initialLoading: true, silentRefresh: true) { retry += 1 }
+                            NativeStoreStatus(style: .content, store: messages, initialLoading: true, silentRefresh: true) { retry += 1 }
                             ForEach(conversations(system: true)) { row in conversationButton(row) }
                             if !conversations(system: true).isEmpty, !conversations(system: false).isEmpty {
                                 Section { ForEach(conversations(system: false)) { row in conversationButton(row) } }
                                 header: { Text("messages_section_all") }
                             } else { ForEach(conversations(system: false)) { row in conversationButton(row) } }
-                            if messages.value.array?.isEmpty == true { NativeEmptyView(String(localized: "content.empty", table: "Content")) }
+                            nativeEmptyArray(messages, String(localized: "content.empty", table: "Content"))
                         } else {
-                            ContentStoreStatus(store: interactions, initialLoading: true, silentRefresh: true) { retry += 1 }
+                            NativeStoreStatus(style: .content, store: interactions, initialLoading: true, silentRefresh: true) { retry += 1 }
                             ForEach(notificationGroups) { group in
                                 Section {
                                     ForEach(group.rows) { row in
@@ -47,7 +47,7 @@ struct ContentNotifications: View {
                                     }
                                 } header: { Text(LocalizedStringKey(group.id)) }
                             }
-                            if interactions.value.array?.isEmpty == true { NativeEmptyView(String(localized: "content.empty", table: "Content")) }
+                            nativeEmptyArray(interactions, String(localized: "content.empty", table: "Content"))
                         }
                     }
                     .scrollContentBackground(.hidden)
@@ -255,14 +255,14 @@ private struct ContentNewConversation: View {
     @State private var retry = 0
     var body: some View {
         List {
-            ContentStoreStatus(store: store) { retry += 1 }
+            NativeStoreStatus(style: .content, store: store) { retry += 1 }
             ForEach(ContentIdentityRow.rows(store.value.array ?? [], key: "uid")) { row in
                 Button {
                     dismiss()
                     app.open("MessageThread", ["uid": .integer(row.id), "userName": .string(row.value.nativeString("name") ?? "")])
                 } label: { HStack { ContentAvatar(value: row.value); Text(row.value.nativeString("name") ?? "") } }
             }
-            if store.value.array?.isEmpty == true { NativeEmptyView(String(localized: "content.empty", table: "Content")) }
+            nativeEmptyArray(store, String(localized: "content.empty", table: "Content"))
         }
         .navigationTitle(Text(String(localized: "content.newMessage", table: "Content")))
         .searchable(text: $query)

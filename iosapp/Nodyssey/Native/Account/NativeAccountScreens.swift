@@ -55,16 +55,6 @@ struct AccountActionStatus: View {
     }
 }
 
-struct AccountStoreStatus: View {
-    @ObservedObject var store: NativeStore
-    var retry: () -> Void
-    var body: some View {
-        if store.isLoading { ProgressView() }
-        else if store.isRefreshing { ProgressView().controlSize(.small) }
-        if let failure = store.failure { NativeFailureView(failure: failure, retry: retry) }
-    }
-}
-
 struct AccountRequireSignIn: View {
     @EnvironmentObject private var app: NativeAppModel
     var body: some View {
@@ -268,7 +258,7 @@ struct AccountSettingsScreen: View {
         Form {
             if app.isSignedIn {
                 AccountProfileHeader(profile: profile.value)
-                AccountStoreStatus(store: profile) { reload() }
+                NativeStoreStatus(style: .account, store: profile) { reload() }
                 Text("account_storage_legend").font(.footnote).foregroundStyle(.secondary)
                 row("account_profile_title", "AccountProfileFields")
                 row("account_security_title", "AccountSecurity")
@@ -298,7 +288,7 @@ struct AccountSettingsScreen: View {
     private func reload() { Task { await profile.load(app, "profile.self", ["refresh": .bool(true)]) } }
     private func row(_ title: String, _ route: String) -> some View {
         Button { app.open(route) } label: {
-            HStack { Text(LocalizedStringKey(title)); Spacer(); Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary) }
+            nativeRowLabel(Text(LocalizedStringKey(title)))
         }
     }
 }

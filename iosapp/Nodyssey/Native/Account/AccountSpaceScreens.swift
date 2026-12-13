@@ -14,7 +14,7 @@ struct AccountFollowScreen: View {
                 Picker("follow_title", selection: $followers) {
                     Text("follow_tab_following").tag(false); Text("follow_tab_followers").tag(true)
                 }.pickerStyle(.segmented)
-                AccountStoreStatus(store: store) { Task { await store.load(app, operation) } }
+                NativeStoreStatus(style: .account, store: store) { Task { await store.load(app, operation) } }
                 let rows = AccountUserRow.rows(store.value, query: query)
                 if rows.isEmpty && !store.isLoading && store.failure == nil {
                     if query.isEmpty { Text(LocalizedStringKey(followers ? "follow_empty_followers_title" : "follow_empty_following_title")) }
@@ -89,7 +89,7 @@ struct AccountSpaceScreen: View {
             Divider()
             if tab == "general" {
                 List {
-                    AccountStoreStatus(store: profile) { reload() }
+                    NativeStoreStatus(style: .account, store: profile) { reload() }
                     if profile.value != .null {
                         HStack(spacing: 36) {
                             if let topics = profile.value.nativeInt("topicCount") { AccountProfileStat(title: "space_stat_topics", value: topics) }
@@ -105,7 +105,7 @@ struct AccountSpaceScreen: View {
                           }
                         }
                         if !isSelf && app.isSignedIn { DisclosureGroup {
-                            AccountStoreStatus(store: notes) { Task { await loadNotes() } }
+                            NativeStoreStatus(style: .account, store: notes) { Task { await loadNotes() } }
                             TextField(String(localized: "native.account.note", table: "Account"), text: $note, axis: .vertical)
                             Button("account_action_save") { pending = AccountPendingWrite("notes.set", ["uid": .integer(uid), "note": .string(note)]) }
                                 .disabled(action.blocked || !noteLoaded)

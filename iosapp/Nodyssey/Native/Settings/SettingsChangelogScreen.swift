@@ -16,7 +16,7 @@ struct SettingsChangelogScreen: View {
                 settingsText("native_settings_release_scope").font(.footnote).foregroundStyle(.secondary)
                 Toggle(isOn: $previewReleases) { settingsText("native_settings_release_include_preview") }
             }
-            SettingsStoreStatus(store: store) { revision += 1 }
+            NativeStoreStatus(style: .plain, store: store) { revision += 1 }
             if let parseFailure { NativeFailureView(failure: parseFailure, retry: { revision += 1 }) }
             if let releases {
                 if releases.isEmpty { Text("changelog_empty").foregroundStyle(.secondary) }

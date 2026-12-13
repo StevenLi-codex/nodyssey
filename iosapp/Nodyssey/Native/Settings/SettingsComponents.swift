@@ -80,14 +80,6 @@ final class SettingsAction: ObservableObject {
     }
 }
 
-struct SettingsActionStatus: View {
-    @ObservedObject var action: SettingsAction
-    var body: some View {
-        if action.busy { ProgressView() }
-        if let failure = action.failure { NativeFailureView(failure: failure) }
-    }
-}
-
 struct SettingsLifecycle: ViewModifier {
     @EnvironmentObject private var app: NativeAppModel
     @ObservedObject var action: SettingsAction
@@ -107,11 +99,7 @@ struct SettingsRouteRow: View {
     var arguments: [String: JSONValue] = [:]
     var body: some View {
         Button { app.open(route, arguments) } label: {
-            HStack {
-                settingsText(title)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-            }.foregroundStyle(.primary)
+            nativeRowLabel(settingsText(title)).foregroundStyle(.primary)
         }
     }
 }
@@ -179,14 +167,5 @@ struct SettingsToggle: View {
             Toggle(isOn: Binding(get: { value }, set: { action.setting(app, key, .bool($0)) })) { settingsText(title) }
                 .disabled(action.busy)
         }
-    }
-}
-
-struct SettingsStoreStatus: View {
-    @ObservedObject var store: NativeStore
-    let retry: () -> Void
-    var body: some View {
-        if store.isLoading { ProgressView() }
-        if let failure = store.failure { NativeFailureView(failure: failure, retry: retry) }
     }
 }

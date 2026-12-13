@@ -18,7 +18,7 @@ outer = ["ssh", "-p", "18323", "-i", "/home/hermes/.ssh/n100_london_ed25519", "-
 inner = ["ssh", "-o", "Hostname=StevendeMacBook-Pro.local", "-o", "HostKeyAlias=192.168.31.128", "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "macbook"]
 archive = io.BytesIO()
 with tarfile.open(fileobj=archive, mode="w") as tar:
-    for relative in ["iosapp/NativeSettingsUITests", "iosapp/Nodyssey/Native/Settings", "iosapp/NativeCore/Sources"]:
+    for relative in ["iosapp/Nodyssey/Native/Foundation/NativeStatus.swift", "iosapp/NativeSettingsUITests", "iosapp/Nodyssey/Native/Settings", "iosapp/NativeCore/Sources"]:
         path = repo / relative
         if path.exists():
             tar.add(path, arcname=relative, filter=lambda item: None if any(s in item.name for s in ["/.build", "__pycache__", "/Evidence/"]) else item)
@@ -34,7 +34,7 @@ with tarfile.open(fileobj=archive, mode="w") as tar:
     tar.addfile(info, io.BytesIO(data))
 base = f"mkdir -p {stage}/scratch && tar xf - -C {stage} && cd {stage} && shasum -a 256 -c sources.sha256 && export TMPDIR={stage}/scratch && swift --version && "
 if "--typecheck-ui" in sys.argv:
-    command = base + "swiftc -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk -target arm64-apple-macos13.0 -emit-library -emit-module -module-name NodysseyNativeCore -o scratch/libNodysseyNativeCore.dylib -emit-module-path scratch/NodysseyNativeCore.swiftmodule iosapp/NativeCore/Sources/NodysseyNativeCore/*.swift && swiftc -typecheck -swift-version 6 -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk -target arm64-apple-macos13.0 -I scratch -module-cache-path scratch/module-cache iosapp/Nodyssey/Native/Settings/*.swift iosapp/NativeSettingsUITests/Typecheck/*.swift"
+    command = base + "swiftc -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk -target arm64-apple-macos13.0 -emit-library -emit-module -module-name NodysseyNativeCore -o scratch/libNodysseyNativeCore.dylib -emit-module-path scratch/NodysseyNativeCore.swiftmodule iosapp/NativeCore/Sources/NodysseyNativeCore/*.swift && swiftc -typecheck -swift-version 6 -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk -target arm64-apple-macos13.0 -I scratch -module-cache-path scratch/module-cache iosapp/Nodyssey/Native/Foundation/NativeStatus.swift iosapp/Nodyssey/Native/Settings/*.swift iosapp/NativeSettingsUITests/Typecheck/*.swift"
 else:
     # Use the same base + production-action suites as CI, including SDK selection.
     command = base + "sh iosapp/NativeSettingsUITests/run-tests.sh"

@@ -20,7 +20,7 @@ struct SettingsThemeScreen: View {
 
     var body: some View {
         Form {
-            SettingsActionStatus(action: action)
+            nativeCommandStatus(busy: action.busy, failure: action.failure)
             Section("settings_theme_mode") {
                 SettingsChoice(action: action, key: "themeMode", title: "settings_theme_mode", choices: [
                     ("SYSTEM", "settings_theme_system"), ("LIGHT", "settings_theme_light"), ("DARK", "settings_theme_dark")

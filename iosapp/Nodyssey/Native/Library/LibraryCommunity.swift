@@ -7,7 +7,7 @@ struct LibraryCommunityMenu: View {
     @State private var attempt = 0
     var body: some View {
         List {
-            LibraryStoreStatus(store: site) { attempt += 1 }
+            NativeStoreStatus(style: .plain, store: site) { attempt += 1 }
             Section(libraryL("browse")) {
                 entry("Award", "award")
                 webEntry("providers", path: "/providers")
@@ -51,7 +51,7 @@ struct LibraryCommunityPage: View {
     @State private var attempt = 0
     var body: some View {
         List {
-            LibraryStoreStatus(store: store) { attempt += 1 }
+            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
             if let rows = store.value["items"]?.array {
                 if rows.isEmpty { NativeEmptyView(libraryL("empty")) }
                 if ruling {
@@ -124,7 +124,7 @@ struct LibraryLuckyScreen: View {
     @State private var generated: String?
     var body: some View {
         Form {
-            LibraryActionStatus(action: action)
+            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             Text(libraryL("luckyHint")).font(.footnote)
             TextField(libraryL("postID"), text: $post)
             DatePicker(libraryL("drawAt"), selection: $date)
@@ -161,7 +161,7 @@ struct LibraryInviteScreen: View {
     @State private var attempt = 0
     var body: some View {
         Form {
-            LibraryStoreStatus(store: store) { attempt += 1 }
+            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
             LibraryField(label: "chickenCount", value: store.value["chickenCount"])
             Text(libraryL("inviteHint"))
             if store.value["purchaseRequiresWeb"]?.bool == true, store.value["url"]?.string != nil {
@@ -195,12 +195,12 @@ struct LibraryAboutScreen: View {
     var body: some View {
         List {
             Section(currentSite?["displayName"]?.string ?? libraryL("aboutCommunity")) {
-                LibraryStoreStatus(store: site)
+                NativeStoreStatus(style: .plain, store: site)
                 Text(libraryL("communityIntro"))
                 if let url = LibraryRows.communityURL(site.value, path: "/about") {
                     Button(libraryL("aboutCommunity")) { app.openLink(url) }
                 }
-                LibraryStoreStatus(store: stats) { attempt += 1 }
+                NativeStoreStatus(style: .plain, store: stats) { attempt += 1 }
                 LibraryField(label: "memberCount", value: stats.value["memberCount"])
                 Button(libraryL("refresh")) { attempt += 1 }
             }

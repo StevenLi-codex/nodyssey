@@ -30,8 +30,8 @@ struct ContentPostList: View {
             homeChrome
             #endif
 
-            ContentStoreStatus(store: categories) { retry += 1 }
-            ContentCommandStatus(command: command)
+            NativeStoreStatus(style: .content, store: categories) { retry += 1 }
+            nativeCommandStatus(busy: command.busy, failure: command.failure)
             if app.site.nativeBool("requiresRestart") == true {
                 Text("native_settings_site_pending", tableName: "Settings").font(.caption).foregroundStyle(.secondary)
             }
@@ -646,8 +646,8 @@ struct ContentPagedList: View {
             List {
               // Status, empty and pagination rows share the same canvas as post gaps.
               Group {
-                ContentStoreStatus(store: store, initialLoading: true, silentRefresh: true) { retry += 1 }
-                ContentCommandStatus(command: command)
+                NativeStoreStatus(style: .content, store: store, initialLoading: true, silentRefresh: true) { retry += 1 }
+                nativeCommandStatus(busy: command.busy, failure: command.failure)
                 loadState("prepend", proxy: proxy)
                 switch window {
                 case .failure(let error): NativeFailureView(failure: error as? NativeFailure ?? .init(code: "INVALID_DATA", message: "Invalid paging window"))
@@ -1128,10 +1128,10 @@ struct ContentSearch: View {
                 } label: { Label("search_advanced", systemImage: "line.3.horizontal.decrease") }
                 .padding(.horizontal)
             }
-            ContentCommandStatus(command: historyCommand)
+            nativeCommandStatus(busy: historyCommand.busy, failure: historyCommand.failure)
             if submitted.isEmpty {
                 List {
-                    ContentStoreStatus(store: history) { retry += 1 }
+                    NativeStoreStatus(style: .content, store: history) { retry += 1 }
                     let entries = (history.value.array ?? []).filter { $0.nativeString("target") == target }
                     ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                         Button {
@@ -1162,7 +1162,7 @@ struct ContentSearch: View {
             } else {
                 List {
                     if target == "USERS" {
-                        ContentStoreStatus(store: users) { retry += 1 }
+                        NativeStoreStatus(style: .content, store: users) { retry += 1 }
                         ForEach(userRows) { row in
                             Button { app.open("UserSpace", ["uid": .integer(row.id)]) } label: {
                                 ContentSearchUserRow(value: row.value, query: submitted)
@@ -1170,7 +1170,7 @@ struct ContentSearch: View {
                         }
                         if users.value.array?.isEmpty == true { noResults }
                     } else {
-                        ContentStoreStatus(store: local) { retry += 1 }
+                        NativeStoreStatus(style: .content, store: local) { retry += 1 }
                         ForEach(localRows) { row in
                             Button { app.open("PostDetail", ["postId": .integer(row.id), "preview": row.value["summary"] ?? .null]) } label: { ContentSearchPostRow(value: row.value, query: submitted) }
                         }

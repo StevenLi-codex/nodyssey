@@ -17,11 +17,11 @@ struct LibraryReportsScreen: View {
     private var entries: [JSONValue] { basket.value.array ?? [] }
     var body: some View {
         List {
-            LibraryStoreStatus(store: basket) { attempt += 1 }
-            LibraryActionStatus(action: action)
+            NativeStoreStatus(style: .plain, store: basket) { attempt += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             if arguments["code"]?.string != nil {
                 Section(libraryL("sourceReport")) {
-                    LibraryStoreStatus(store: parsed) { action.run { await parseSource() } }
+                    NativeStoreStatus(style: .plain, store: parsed) { action.run { await parseSource() } }
                     if let entry = parsedEntry {
                         NativeLibraryReportView(report: parsed.value)
                         Button(libraryL("addReport")) {
@@ -83,7 +83,7 @@ struct LibraryReportsScreen: View {
                                 }
                             }
                             ForEach(Array((comparison["sections"]?.array ?? []).enumerated()), id: \.offset) { _, section in
-                                Text(section["title"]?.string ?? "").font(.headline)
+                                nativeSectionTitle(section["title"]?.string ?? "")
                                 ForEach(Array((section["rows"]?.array ?? []).enumerated()), id: \.offset) { _, row in
                                     let cells = row["cells"]?.array ?? []
                                     if !differencesOnly || cells.dropFirst().contains(where: { $0 != cells.first }) {
@@ -146,7 +146,7 @@ struct NativeLibraryReportView: View {
     let report: JSONValue
     var body: some View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
-            Text(report["title"]?.string ?? libraryL("report")).font(.headline)
+            nativeSectionTitle(report["title"]?.string ?? libraryL("report"))
             ForEach(["target", "generatedAt", "scriptVersion"], id: \.self) { key in
                 if let value = report[key]?.string { LibraryField(label: key, value: .string(value)) }
             }

@@ -13,6 +13,8 @@ struct NativeDestination {
     func open(_ route: String, _ arguments: [String: JSONValue] = [:]) { fatalError("Signature only") }
 }
 @MainActor final class NativeStore: ObservableObject {
+    var hasValue: Bool { fatalError("Signature only") }
+    var isRefreshing: Bool { fatalError("Signature only") }
     @Published var value: JSONValue = .null
     @Published var failure: NativeFailure?
     @Published var isLoading = false
@@ -20,6 +22,8 @@ struct NativeDestination {
     func observe(_ app: NativeAppModel, _ operation: String, _ arguments: [String: JSONValue] = [:]) async { fatalError("Signature only") }
     func invalidate() { fatalError("Signature only") }
 }
+struct NativeBusyView: View { var body: some View { EmptyView() } }
+struct NativeEmptyView: View { init(_ title: String) {}; var body: some View { EmptyView() } }
 struct NativeFailureView: View {
     let failure: NativeFailure
     var retry: (() -> Void)? = nil

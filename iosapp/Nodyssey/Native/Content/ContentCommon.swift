@@ -19,26 +19,6 @@ import NodysseyNativeCore
 
 extension NativeAppModel: ContentCommandContext {}
 
-struct ContentCommandStatus: View {
-    @ObservedObject var command: ContentCommand
-    var body: some View {
-        if command.busy { ProgressView() }
-        if let failure = command.failure { NativeFailureView(failure: failure) }
-    }
-}
-
-struct ContentStoreStatus: View {
-    @ObservedObject var store: NativeStore
-    var initialLoading = false
-    var silentRefresh = false
-    var retry: () -> Void
-    var body: some View {
-        if store.isLoading || (initialLoading && !store.hasValue && store.value == .null && store.failure == nil) { NativeBusyView() }
-        else if store.isRefreshing && !silentRefresh { ProgressView().controlSize(.small) }
-        if let failure = store.failure { NativeFailureView(failure: failure, retry: retry) }
-    }
-}
-
 struct ContentAvatar: View {
     let value: JSONValue
     var size: CGFloat = 40

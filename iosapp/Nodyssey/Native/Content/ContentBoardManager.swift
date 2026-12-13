@@ -12,7 +12,7 @@ struct ContentBoardManager: View {
     @State private var disabled = Set<String>()
     var body: some View {
         List {
-            ContentCommandStatus(command: command)
+            nativeCommandStatus(busy: command.busy, failure: command.failure)
             if !arranging {
                 Button { selection = ""; dismiss() } label: { boardLabel("", title: String(localized: "content.all", table: "Content")) }
                 ForEach(order, id: \.self) { slug in

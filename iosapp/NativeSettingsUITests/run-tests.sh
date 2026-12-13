@@ -16,6 +16,6 @@ DYLD_LIBRARY_PATH="$STAGE" "$STAGE/settings-tests"
 # Compile the unchanged production action and gate, not a test reimplementation.
 # SETTINGS_ACTION_TESTS in main.swift supplies ONLY a synthetic async app boundary
 # and unused UI dependency signatures. Do not link Typecheck/ into this executable.
-swiftc -sdk "$SDK" -target arm64-apple-macos13.0 -I "$STAGE" -L "$STAGE" -lNodysseyNativeCore -D SETTINGS_ACTION_TESTS "$ROOT/iosapp/Nodyssey/Native/Settings/SettingsBehavior.swift" "$ROOT/iosapp/Nodyssey/Native/Settings/SettingsComponents.swift" "$HERE/main.swift" -o "$STAGE/settings-action-tests"
+swiftc -sdk "$SDK" -target arm64-apple-macos13.0 -I "$STAGE" -L "$STAGE" -lNodysseyNativeCore -D SETTINGS_ACTION_TESTS "$ROOT/iosapp/Nodyssey/Native/Foundation/NativeStatus.swift" "$ROOT/iosapp/Nodyssey/Native/Settings/SettingsBehavior.swift" "$ROOT/iosapp/Nodyssey/Native/Settings/SettingsComponents.swift" "$HERE/main.swift" -o "$STAGE/settings-action-tests"
 printf '%s\n' 'SettingsAction integration (includes base suite; test-only app/UI dependencies, not UI automation)'
 DYLD_LIBRARY_PATH="$STAGE" "$STAGE/settings-action-tests"

@@ -22,7 +22,7 @@ struct SettingsSupportScreen: View {
     }
     var body: some View {
         Form {
-            SettingsStoreStatus(store: store) { revision += 1 }
+            NativeStoreStatus(style: .plain, store: store) { revision += 1 }
             switch route {
             case "Privacy": privacy
 
@@ -62,7 +62,7 @@ struct SettingsSupportScreen: View {
 
     @ViewBuilder private var privacy: some View {
         Section {
-            SettingsStoreStatus(store: metadata) { revision += 1 }
+            NativeStoreStatus(style: .plain, store: metadata) { revision += 1 }
             if let raw = metadata.value["terms"]?.string, let url = URL(string: raw),
                url.scheme == "https", url.user == nil, url.password == nil {
                 Link(destination: url) { Text("privacy_open_original") }
@@ -159,7 +159,7 @@ private struct SettingsGuideScreen: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 24) {
-                SettingsActionStatus(action: action)
+                nativeCommandStatus(busy: action.busy, failure: action.failure)
                 Spacer()
                 settingsText(titles[page]).font(.title).multilineTextAlignment(.center)
                 settingsText(bodies[page]).multilineTextAlignment(.center)

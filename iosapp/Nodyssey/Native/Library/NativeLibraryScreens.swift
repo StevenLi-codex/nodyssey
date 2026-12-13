@@ -57,24 +57,6 @@ func libraryL(_ key: String) -> String {
     }, fail: { store.failure = $0 })
 }
 
-struct LibraryActionStatus: View {
-    @ObservedObject var action: LibraryAction
-    var body: some View {
-        if action.busy { ProgressView() }
-        if let failure = action.failure { NativeFailureView(failure: failure) }
-        if let notice = action.notice { Text(notice).font(.footnote).foregroundStyle(.secondary) }
-    }
-}
-
-struct LibraryStoreStatus: View {
-    @ObservedObject var store: NativeStore
-    var retry: (() -> Void)? = nil
-    var body: some View {
-        if store.isLoading { ProgressView() }
-        if let failure = store.failure { NativeFailureView(failure: failure, retry: retry) }
-    }
-}
-
 struct LibraryField: View {
     let label: String
     let value: JSONValue?

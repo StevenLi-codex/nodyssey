@@ -17,8 +17,8 @@ struct SettingsProxyScreen: View {
 
     var body: some View {
         Form {
-            SettingsStoreStatus(store: store) { revision += 1 }
-            SettingsActionStatus(action: action)
+            NativeStoreStatus(style: .plain, store: store) { revision += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure)
             if loaded {
                 Section {
                     Toggle(isOn: Binding(get: { store.value["enabled"]?.bool == true }, set: { enabled in
@@ -115,8 +115,8 @@ struct SettingsDohScreen: View {
 
     var body: some View {
         Form {
-            SettingsStoreStatus(store: store) { revision += 1 }
-            SettingsActionStatus(action: action)
+            NativeStoreStatus(style: .plain, store: store) { revision += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure)
             if config.object != nil {
                 Section {
                     Toggle("doh_master_title", isOn: Binding(get: { enabled }, set: {

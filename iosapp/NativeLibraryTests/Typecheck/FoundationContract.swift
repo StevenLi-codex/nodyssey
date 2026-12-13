@@ -16,6 +16,8 @@ import NodysseyNativeCore
     func request(_ op: String, _ args: [String: JSONValue] = [:]) async throws -> JSONValue { fatalError("signature only") }
 }
 @MainActor final class NativeStore: ObservableObject {
+    var hasValue: Bool { fatalError("Signature only") }
+    var isRefreshing: Bool { fatalError("Signature only") }
     @Published var value: JSONValue = .null
     @Published var failure: NativeFailure?
     @Published var isLoading = false
@@ -30,6 +32,7 @@ extension EnvironmentValues {
         set { self[NativeDestinationIDKey.self] = newValue }
     }
 }
+struct NativeBusyView: View { var body: some View { EmptyView() } }
 struct NativeFailureView: View {
     let failure: NativeFailure
     var retry: (() -> Void)? = nil

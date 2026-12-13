@@ -20,6 +20,7 @@ struct NativeDestination { var route: String; var arguments: [String: JSONValue]
     func registerRetainedOwner(_ owner: AnyObject, invalidate: @escaping () -> Void, mutation: ((String) -> Void)? = nil) { fatalError() }
 }
 @MainActor final class NativeStore: ObservableObject {
+    var hasValue: Bool { fatalError("Signature only") }
     @Published var value: JSONValue = .null
     @Published var failure: NativeFailure?
     @Published var isLoading = false
@@ -36,6 +37,8 @@ extension JSONValue {
     func nativeArray(_ key: String) -> [JSONValue] { self[key]?.array ?? [] }
     func nativeEncoded() throws -> Data { try JSONEncoder().encode(self) }
 }
+struct NativeBusyView: View { var body: some View { EmptyView() } }
+struct NativeEmptyView: View { init(_ title: String) {}; var body: some View { EmptyView() } }
 struct NativeFailureView: View {
     let failure: NativeFailure
     var retry: (() -> Void)? = nil

@@ -134,7 +134,7 @@ struct AccountProfileAttendance: View {
     var body: some View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             if app.isSignedIn {
-                AccountStoreStatus(store: status) { Task { await status.load(app, "attendance.status") } }
+                NativeStoreStatus(style: .account, store: status) { Task { await status.load(app, "attendance.status") } }
                 HStack(alignment: .center, spacing: NativeUI.Gap.group) {
                     VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                         if case let .reward(gain) = presentation {

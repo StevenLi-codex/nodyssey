@@ -158,7 +158,7 @@ struct ContentReportView: View {
             // Ordinary code is not a report. Keep its real source visible while parsing,
             // and do not offer an adapted/source picker unless Kotlin recognized a report.
             NativeCodeBlock(code: code, actions: actions)
-            ContentStoreStatus(store: store) { retry += 1 }
+            NativeStoreStatus(style: .content, store: store) { retry += 1 }
         } else {
             reportDetails
         }
@@ -168,10 +168,10 @@ struct ContentReportView: View {
             Text(String(localized: "content.adapted", table: "Content")).tag(false)
             Text(String(localized: "content.source", table: "Content")).tag(true)
         }.pickerStyle(.segmented)
-        ContentCommandStatus(command: command)
+        nativeCommandStatus(busy: command.busy, failure: command.failure)
         if source { NativeCodeBlock(code: code, actions: actions) }
         else {
-            ContentStoreStatus(store: store) { retry += 1 }
+            NativeStoreStatus(style: .content, store: store) { retry += 1 }
             if store.value != .null {
                 Text(store.value.nativeString("title") ?? "").font(role == .signature ? .footnote.bold() : .title2)
                 ForEach(["target", "generatedAt", "scriptVersion"], id: \.self) { key in
@@ -201,15 +201,10 @@ struct ContentReportView: View {
     }
     @ViewBuilder private func reportBlock(_ block: JSONValue) -> some View {
         switch block.nativeString("type") {
-        case "field":
+        case "field", "badges":
             VStack(alignment: .leading) {
-                Text(block.nativeString("label") ?? "").font(.headline)
-                values(block.nativeArray("values"))
-            }
-        case "badges":
-            VStack(alignment: .leading) {
-                Text(block.nativeString("label") ?? "").font(.headline)
-                values(block.nativeArray("items"))
+                nativeSectionTitle(block.nativeString("label") ?? "")
+                values(block.nativeArray(block.nativeString("type") == "field" ? "values" : "items"))
             }
         case "table":
             ScrollView(.horizontal) {

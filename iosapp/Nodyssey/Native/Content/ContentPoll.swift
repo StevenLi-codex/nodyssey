@@ -24,8 +24,8 @@ struct ContentPollView: View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
             if deleted { Text(String(localized: "content.pollDeleted", table: "Content")) }
             else {
-                ContentStoreStatus(store: store) { retry += 1 }
-                ContentCommandStatus(command: command)
+                NativeStoreStatus(style: .content, store: store) { retry += 1 }
+                nativeCommandStatus(busy: command.busy, failure: command.failure)
                 if store.value != .null {
                     Text(store.value.nativeString("title") ?? "").font(.headline)
                     HStack {
@@ -114,11 +114,11 @@ private struct ContentPollVoters: View {
     private var ids: [Int64] { store.value.array?.compactMap(\.int) ?? [] }
     var body: some View {
         List {
-            ContentStoreStatus(store: store) { retry += 1 }
+            NativeStoreStatus(style: .content, store: store) { retry += 1 }
             ForEach(Array(Set(ids)).sorted(), id: \.self) { id in
                 Button("\(id)") { dismiss(); app.open("UserSpace", ["uid": .integer(id)]) }
             }
-            if store.value.array?.isEmpty == true { NativeEmptyView(String(localized: "content.empty", table: "Content")) }
+            nativeEmptyArray(store, String(localized: "content.empty", table: "Content"))
             HStack {
                 Button(String(localized: "content.previous", table: "Content")) { page -= 1 }.disabled(page <= 1 || store.isLoading)
                 Text("\(page)")

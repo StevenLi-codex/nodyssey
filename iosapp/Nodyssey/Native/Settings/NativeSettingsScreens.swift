@@ -33,10 +33,10 @@ private struct SettingsHomeScreen: View {
 
     var body: some View {
         Form {
-            SettingsActionStatus(action: action)
-            SettingsStoreStatus(store: capability) { revision += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure)
+            NativeStoreStatus(style: .plain, store: capability) { revision += 1 }
             Section {
-                SettingsStoreStatus(store: site) { revision += 1 }
+                NativeStoreStatus(style: .plain, store: site) { revision += 1 }
                 if let selected = site.value["selected"]?.string {
                     Picker(selection: Binding(get: { selected }, set: { value in
                         action.run(app, "site.select", ["site": .string(value)]) { site.value = $0 }
@@ -90,7 +90,7 @@ private struct SettingsHomeScreen: View {
                     .disabled(action.busy)
                     Text("history_limit_body").font(.footnote).foregroundStyle(.secondary)
                 }
-                SettingsStoreStatus(store: cache) { revision += 1 }
+                NativeStoreStatus(style: .plain, store: cache) { revision += 1 }
                 if let bytes = cache.value["sizeBytes"]?.int {
                     LabeledContent { Text(verbatim: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) } label: { Text("settings_clear_cache") }
                 }

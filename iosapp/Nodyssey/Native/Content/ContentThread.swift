@@ -63,8 +63,8 @@ struct ContentPostDetail: View {
             GeometryReader { viewport in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ContentStoreStatus(store: thread) { retry += 1 }
-                        ContentCommandStatus(command: command)
+                        NativeStoreStatus(style: .content, store: thread) { retry += 1 }
+                        nativeCommandStatus(busy: command.busy, failure: command.failure)
                         if command.reactionsBlocked {
                             Button(CT("reload")) { command.run(app) { await command.reconcileReactions(app, postID: postID) } }
                                 .disabled(loadingPage || command.busy).padding()

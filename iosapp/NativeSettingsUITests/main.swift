@@ -112,9 +112,14 @@ import SwiftUI
     func open(_ route: String, _ arguments: [String: JSONValue] = [:]) { fatalError("Not exercised") }
 }
 @MainActor final class NativeStore: ObservableObject {
+    var hasValue: Bool { fatalError("Signature only") }
+    var isRefreshing: Bool { fatalError("Signature only") }
+    var value: JSONValue { fatalError("Signature only") }
     @Published var isLoading = false
     @Published var failure: NativeFailure?
 }
+struct NativeBusyView: View { var body: some View { EmptyView() } }
+struct NativeEmptyView: View { init(_ title: String) {}; var body: some View { EmptyView() } }
 struct NativeFailureView: View {
     let failure: NativeFailure
     var retry: (() -> Void)? = nil

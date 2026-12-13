@@ -29,8 +29,8 @@ struct LibraryBookmarksScreen: View {
 
     var body: some View {
         List {
-            LibraryStoreStatus(store: snapshot) { watchAttempt += 1 }
-            LibraryActionStatus(action: action)
+            NativeStoreStatus(style: .plain, store: snapshot) { watchAttempt += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             if truncated { Text(libraryL("truncated")).font(.footnote) }
             Section {
                 Picker(libraryL("filter"), selection: $filter) {
@@ -153,7 +153,7 @@ struct LibraryBookmarksScreen: View {
         .onDisappear { refreshRead.cancel(); action.cancel() }
         .sheet(isPresented: $managingOffline) {
             NavigationStack {
-                List { LibraryActionStatus(action: action); offlineManagement }
+                List { nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice); offlineManagement }
                     .navigationTitle(libraryL("offline"))
                     .toolbar { Button(libraryL("done")) { managingOffline = false }.disabled(action.busy) }
         .confirmationDialog(libraryL("clearOfflineConfirm"), isPresented: $confirmClear, titleVisibility: .visible) {
@@ -189,7 +189,7 @@ struct LibraryBookmarksScreen: View {
 
     private var offlineManagement: some View {
         Section(libraryL("offline")) {
-            LibraryStoreStatus(store: offline)
+            NativeStoreStatus(style: .plain, store: offline)
             if available {
                 ForEach(["posts", "textBytes", "imageBytes", "freeBytes", "totalBytes"], id: \.self) { key in
                     LibraryField(label: key, value: offline.value["usage"]?[key])
@@ -273,8 +273,8 @@ struct LibraryHistoryScreen: View {
     }
     var body: some View {
         List {
-            LibraryStoreStatus(store: store) { attempt += 1 }
-            LibraryActionStatus(action: action)
+            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             if undo.latest != nil {
                 Button(libraryL("undo")) {
                     action.run {
@@ -282,7 +282,7 @@ struct LibraryHistoryScreen: View {
                     }
                 }.disabled(action.busy)
             }
-            if store.value.array?.isEmpty == true { NativeEmptyView(libraryL("empty")) }
+            nativeEmptyArray(store, libraryL("empty"))
             ForEach(groups, id: \.0) { day, entries in
                 Section(libraryL(["today", "yesterday", "week", "earlier"][day])) {
                     ForEach(entries.compactMap(LibraryIdentifiedRow.init)) { item in
@@ -303,14 +303,14 @@ struct LibraryHistoryScreen: View {
         .sheet(isPresented: $managing) {
             NavigationStack { Form {
             Section(libraryL("retention")) {
-                LibraryStoreStatus(store: settings)
+                NativeStoreStatus(style: .plain, store: settings)
                 Picker(libraryL("historyLimit"), selection: Binding(get: { settings.value["readHistoryLimit"]?.int ?? 300 }, set: { value in
                     action.run { settings.value = try await app.request("settings.set", ["key": .string("readHistoryLimit"), "value": .integer(value)]) }
                 })) {
                     ForEach(historyLimits, id: \.self) { value in Text(value == Int64(Int32.max) ? libraryL("forever") : String(value)).tag(value) }
                 }.disabled(action.busy || settings.value == .null)
             }
-            LibraryActionStatus(action: action)
+            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             }.navigationTitle(libraryL("retention"))
                 .toolbar { Button(libraryL("done")) { managing = false }.disabled(action.busy) }
             }.interactiveDismissDisabled(action.busy)
@@ -353,9 +353,9 @@ struct LibraryTrackedScreen: View {
     @State private var attempt = 0
     var body: some View {
         List {
-            LibraryStoreStatus(store: store) { attempt += 1 }
-            LibraryActionStatus(action: action)
-            if store.value.array?.isEmpty == true { NativeEmptyView(libraryL("empty")) }
+            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
+            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
+            nativeEmptyArray(store, libraryL("empty"))
             ForEach((store.value.array ?? []).compactMap(LibraryIdentifiedRow.init)) { item in
                 LibraryPostRow(row: item.value, countKey: "lastKnownCount").swipeActions {
                     Button(libraryL("untrack"), role: .destructive) { removing = item.id }
