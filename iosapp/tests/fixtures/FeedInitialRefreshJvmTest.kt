@@ -228,6 +228,10 @@ fun main(args: Array<String>) = runBlocking {
         var defaultsNow = 500_000L
         var listCalls = 0
         var searchCalls = 0
+        val pages = mutableListOf<Int>()
+        var size = 1
+        var more = false
+        var fail = false
         val searchArguments = mutableListOf<Triple<String, String?, FeedSort>>()
         val defaultsClock = object : AppClock { override fun nowMillis() = defaultsNow }
         val defaultsRemote = object : PostRemoteDataSource {
@@ -237,8 +241,10 @@ fun main(args: Array<String>) = runBlocking {
             }
             override suspend fun loadSearch(query: String, page: Int, categorySlug: String?, sort: FeedSort): PostListPage {
                 searchCalls++
+                pages += page
                 searchArguments += Triple(query, categorySlug, sort)
-                return PostListPage(listOf(PostSummary(900, "search", "fixture", null, null, null, categorySlug, null, 0, null, null)), page, false)
+                if (fail) error("search unavailable")
+                return PostListPage(List(size) { PostSummary(900L + it + (page - 1) * size, "search", "fixture", null, null, null, categorySlug, null, 0, null, null) }, page, more && page == 1)
             }
             override suspend fun loadDetail(postId: Long, page: Int): PostDetail = error("unused")
         }
@@ -278,6 +284,67 @@ fun main(args: Array<String>) = runBlocking {
             ordinaryWindow(defaultsRepository.searchFeed("android", "tech", FeedSort.POST_TIME), 900)
             check(searchCalls == 2 && listCalls == 2) { "search stale cache refresh/count changed" }
             println("PASS original default/search paths stay non-receipt, fresh TTL skips and expired TTL fetches exactly once with original query/board/sort")
+            val handle = buildJsonObject { put("pagerId", "retained") }
+            val search = NativeContext(Graph(defaultsRepository)).fixtureObserve("search.feed", buildJsonObject {
+                put("pagerId", "retained"); put("query", "android"); put("categorySlug", "tech"); put("sort", "POST_TIME")
+            })!!
+            val events = mutableListOf<JsonObject>()
+            val job = launch { search.collect { events += it.jsonObject } }
+            fun JsonObject.status() = getValue("refresh").jsonObject.getValue("status").jsonPrimitive.content
+            suspend fun until(predicate: () -> Boolean) {
+                if (withTimeoutOrNull(5000) { while (!predicate()) yield(); true } != true) {
+                    error("Search timeout: $pages ${events.map { it.status() to it["itemCount"] }}")
+                }
+            }
+            try {
+                until { events.lastOrNull()?.let { it.status() == "NotLoading" && it["itemCount"] == JsonPrimitive(1) } == true }
+                check(searchCalls == 2 && events.last()["remoteRefreshComplete"] == JsonPrimitive(false))
+                check(events.last()["refreshReceiptVersion"] == JsonPrimitive(1))
+                println("SEARCH cached observation: ${events.last()} extra requests=0")
+                pages.clear()
+                suspend fun pull(count: Int, retry: Boolean = false) {
+                    val start = events.size
+                    val before = pages.size
+                    val token = "search-$before"
+                    if (retry) fixtureCommand("paging.retry", handle) else fixtureCommand("paging.refresh", buildJsonObject {
+                        put("pagerId", "retained"); put("refreshToken", token)
+                    })
+                    val end = if (fail) "Error" else "NotLoading"
+                    val field = if (fail) "refreshFailure" else "refreshReceipt"
+                    until {
+                        pages.size > before && events.size > start && events.last().status() == end &&
+                            (retry || events.last()[field] == JsonPrimitive(token)) && events.last()["itemCount"] == JsonPrimitive(count)
+                    }
+                    val states = events.drop(start).map { it.status() }
+                    println("SEARCH retry=$retry count=$count states=$states requests=${pages.drop(before)}")
+                    check(pages.drop(before) == listOf(1))
+                    if (!retry) check(events.drop(start).first { it[field] == JsonPrimitive(token) }["itemCount"] == JsonPrimitive(count))
+                    check(events.all { it["refreshReceiptVersion"] == JsonPrimitive(1) })
+                }
+                pull(1)
+                // Keep one more Room source page beyond the initial 50-row window.
+                // Otherwise Paging may prefetch the next remote page immediately.
+                size = 100
+                pull(100)
+                more = true
+                pull(100)
+                fixtureCommand("paging.access", buildJsonObject { put("pagerId", "retained"); put("index", 49) })
+                until { events.last().getValue("items").jsonArray.size >= 100 }
+                fixtureCommand("paging.access", buildJsonObject { put("pagerId", "retained"); put("index", 99) })
+                until { events.last()["itemCount"] == JsonPrimitive(200) }
+                check(pages == listOf(1, 1, 1, 2))
+                fail = true
+                pull(200)
+                fail = false
+                more = false
+                size = 1
+                pull(1, retry = true)
+                size = 0
+                pull(0)
+                pull(0)
+                check(pages == listOf(1, 1, 1, 2, 1, 1, 1, 1))
+                println("PASS retained search identical, changed, append, failure, retry, empty and empty again: $pages")
+            } finally { job.cancelAndJoin() }
         } finally { defaultsDb.close() }
     } finally { db.close() }
 }

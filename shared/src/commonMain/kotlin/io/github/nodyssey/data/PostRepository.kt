@@ -209,6 +209,10 @@ interface PostRepository {
         sort: FeedSort,
     ): Flow<PagingData<FeedPost>>
 
+    /** Retained clients may request presentation receipts; ordinary search keeps its existing Pager. */
+    fun searchFeedWithRefreshReceipts(query: String, categorySlug: String?, sort: FeedSort): Flow<PagingData<FeedPost>> =
+        searchFeed(query, categorySlug, sort)
+
     /** Searches the local feed cache by title or author. */
     fun search(query: String): Flow<List<FeedPost>>
 
@@ -487,11 +491,16 @@ class OfflineFirstPostRepository(
         query: String,
         categorySlug: String?,
         sort: FeedSort,
-    ): Flow<PagingData<FeedPost>> {
+    ): Flow<PagingData<FeedPost>> = searchPager(query, categorySlug, sort, refreshReceipts = false)
+
+    override fun searchFeedWithRefreshReceipts(query: String, categorySlug: String?, sort: FeedSort): Flow<PagingData<FeedPost>> =
+        searchPager(query, categorySlug, sort, refreshReceipts = true)
+
+    private fun searchPager(query: String, categorySlug: String?, sort: FeedSort, refreshReceipts: Boolean): Flow<PagingData<FeedPost>> {
         val normalized = query.trim()
         if (normalized.isEmpty()) return flowOf(emptyLoadedPagingData())
         val feedKey = searchFeedKeyFor(normalized, categorySlug, sort)
-        return pagedFeed(feedKey) { page ->
+        return pagedFeed(feedKey, refreshReceipts = refreshReceipts) { page ->
             // Swept on the first page only, which is where a refresh always starts: appends have
             // nothing to sweep, and doing it here rather than at submit time keeps it on the
             // mediator's dispatcher, inside the load that is about to write the replacement.
@@ -516,7 +525,7 @@ class OfflineFirstPostRepository(
         refreshReceipts: Boolean = false,
         loadPage: suspend (page: Int) -> PostListPage,
     ): Flow<PagingData<FeedPost>> {
-        // Keep ordinary/search paging unchanged; only explicit observation refreshes need receipts.
+        // Keep ordinary paging unchanged; only opt-in observations need receipts.
         if (!forceInitialRefresh && !refreshReceipts) {
             return showBlockedContent.distinctUntilChanged().flatMapLatest { includeBlocked ->
                 Pager(

@@ -337,7 +337,7 @@ internal fun NativeContext.contentObserve(operation: String, args: JsonObject): 
         nativePagingFlow(args.nativeText("pagerId"), graph.postRepository.feedWithRefreshReceipts(slug, sort, page, forceInitialRefresh), graph.postRepository.feedTotalPages(slug, sort), page)
     }
 
-    "search.feed" -> nativePagingFlow(args.nativeText("pagerId"), graph.postRepository.searchFeed(args.nativeText("query"), args.nativeOptionalText("categorySlug"), args.nativeEnum("sort", FeedSort.LAST_REPLY)), null, 1)
+    "search.feed" -> nativePagingFlow(args.nativeText("pagerId"), graph.postRepository.searchFeedWithRefreshReceipts(args.nativeText("query"), args.nativeOptionalText("categorySlug"), args.nativeEnum("sort", FeedSort.LAST_REPLY)), null, 1)
 
     "search.local" -> graph.postRepository.search(args.nativeText("query")).map { nativeContentArray(it, ::nativeContentJson) }
 

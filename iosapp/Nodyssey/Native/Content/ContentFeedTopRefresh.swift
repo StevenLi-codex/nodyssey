@@ -1,6 +1,31 @@
 import Foundation
 import NodysseyNativeCore
 
+enum ContentFeedPull: String {
+    case home, board, search
+
+    init(operation: String, home: Bool) {
+        self = operation == "search.feed" ? .search : (home ? .home : .board)
+    }
+
+    var suppressesHints: Bool { self == .home }
+
+    func scope(_ args: [String: JSONValue]) -> String {
+        let parts = [rawValue, args["categorySlug"]?.string ?? "", args["sort"]?.string ?? "", args["query"]?.string ?? ""]
+        return String(decoding: (try? JSONEncoder().encode(parts)) ?? Data(), as: UTF8.self)
+    }
+
+    func replaces(_ snapshot: JSONValue) -> Bool {
+        switch self {
+        case .board: return true
+        case .home: return (try? ContentFeedTopRefresh.plan(snapshot, atTop: true)) == .replace
+        // Search always starts at one. Reopening can hit TTL; let NativeStore
+        // negotiate per-command receipts on the live presenter instead.
+        case .search: return false
+        }
+    }
+}
+
 /// Page identity belongs to the pager, not its viewport or earliest cached row.
 enum ContentFeedTopRefresh {
     enum Plan: Equatable {

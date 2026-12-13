@@ -240,6 +240,12 @@ import NodysseyNativeCore
             case "Error":
                 if let token = flight.receiptToken, snapshot["refreshFailure"]?.string != token { return }
                 let detail = snapshot["refresh"]?["error"]
+                // Search already renders this error with paging.retry. A second
+                // Store retry would reopen the query and can hit the fresh TTL.
+                if key?.operation == "search.feed", detail?.nativeString("code") != nil {
+                    finishRetainedRefresh(false)
+                    return
+                }
                 finishRetainedRefresh(false, failure: .init(code: detail?.nativeString("code") ?? "PAGING_REFRESH",
                     message: detail?.nativeString("message") ?? "Refresh failed"))
                 return

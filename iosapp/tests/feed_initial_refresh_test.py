@@ -36,7 +36,8 @@ jars.append(bundled)
 cp = ':'.join(map(str, jars))
 main = root / 'iosapp/src/iosMain/kotlin/io/github/nodyssey/ios/native'
 source = (main / 'NativeContent.kt').read_text()
-observer = source[source.index('    "feed" -> {', source.index('internal fun NativeContext.contentObserve')):source.index('    "search.feed" ->')]
+observer = source[source.index('    "feed" -> {', source.index('internal fun NativeContext.contentObserve')):source.index('    "search.local" ->', source.index('    "search.feed" ->'))]
+paging = source[source.index('        "paging.access",'):source.index('        "search.local" ->')]
 sessions = source[source.index('/** Main-confined handles'):]
 bridge = (main / 'NativeBridge.kt').read_text()
 helpers = bridge[bridge.index('internal fun JsonObject.nativeText'):]
@@ -52,6 +53,9 @@ internal class NativeFailure(val code: String): RuntimeException(code)
 internal class Graph(val postRepository: PostRepository)
 internal class NativeContext(val graph: Graph)
 private val nativePagingSessions = NativePagingSessions()
+internal fun fixtureCommand(op: String, a: JsonObject): JsonElement = when (op) {
+''' + paging + '''else -> error(op)
+}
 internal fun NativeContext.fixtureObserve(operation: String, args: JsonObject): Flow<JsonElement>? = when(operation) {
 ''' + observer + '''else -> null
 }

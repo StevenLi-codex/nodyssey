@@ -33,6 +33,14 @@ class PrivatePostRepository(private val delegate: PostRepository, private val bo
     override fun feedTotalPages(categorySlug: String?, sort: FeedSort): Flow<Int> = boundary.protect(delegate.feedTotalPages(categorySlug, sort))
     override suspend fun feedRowIndexOfPage(categorySlug: String?, sort: FeedSort, page: Int): Int? = boundary.protect { delegate.feedRowIndexOfPage(categorySlug, sort, page) }
     override fun searchFeed(query: String, categorySlug: String?, sort: FeedSort): Flow<PagingData<FeedPost>> = boundary.protect(delegate.searchFeed(query, categorySlug, sort))
+    override fun searchFeedWithRefreshReceipts(query: String, categorySlug: String?, sort: FeedSort): Flow<PagingData<FeedPost>> {
+        val flow = delegate.searchFeedWithRefreshReceipts(query, categorySlug, sort)
+        return if (flow is FeedPagingFlow) {
+            FeedPagingFlow(boundary.protect(flow.generations), flow.refreshRequests)
+        } else {
+            boundary.protect(flow)
+        }
+    }
     override fun search(query: String): Flow<List<FeedPost>> = boundary.protect(delegate.search(query))
     override suspend fun invalidateCaches(): Unit = boundary.protect { delegate.invalidateCaches() }
     override suspend fun clearSessionData(): Unit = boundary.protect { delegate.clearSessionData() }

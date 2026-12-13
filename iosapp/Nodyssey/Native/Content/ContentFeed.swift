@@ -604,6 +604,7 @@ struct ContentPagedList: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nativeCardMotionDisabled) private var motionDisabled
     private var isHome: Bool { operation == "feed" && replacePage != nil }
+    private var pull: ContentFeedPull { .init(operation: operation, home: isHome) }
     private var pageJumpScope: ContentHomePageJumpScope {
         .init(generation: app.generation, board: arguments["categorySlug"]?.string ?? "",
               sort: arguments["sort"]?.string ?? "")
@@ -626,6 +627,7 @@ struct ContentPagedList: View {
     private var animateBoardSwipe: Bool { !reduceMotion && !motionDisabled }
     private func owns(_ ticket: ContentFeedTicket) -> Bool {
         owner == ticket && ticket.generation == app.generation &&
+            observedArguments?["query"] == arguments["query"] &&
             ticket.board == (arguments["categorySlug"]?.string ?? "") && ticket.sort == (arguments["sort"]?.string ?? "")
     }
     @StateObject private var windowProjection = NativeRenderingMemo<NativeRenderingInput<JSONValue>, Result<ContentPagingWindow, Error>>()
@@ -856,28 +858,15 @@ struct ContentPagedList: View {
           }
         }
         .nativeRefreshable(generation: app.generation,
-                           scope: String(data: (try? JSONEncoder().encode([operation, arguments["categorySlug"]?.string ?? "", arguments["sort"]?.string ?? ""])) ?? Data(), encoding: .utf8) ?? "",
+                           scope: pull.scope(arguments),
                            requestID: homeRefreshRequest, failure: { store.failure != nil }, completion: {
             guard let ticket = owner, owns(ticket), isVisible else { return false }
             jump.cancel()
-            if isHome {
-                // Both entries choose the same destination before dispatch; a
-                // pull racing a tab pair cannot first refresh page N then page 1.
-                if case .replace = try? ContentFeedTopRefresh.plan(store.value, atTop: true) {
-                    return await refreshFromPageOne(ticket)
-                }
-            } else {
-                // A board keeps its own pager id, so paging.refresh only re-reads
-                // the window this client already holds: the list redraws without
-                // fetching anything newer. Refreshing a board means the same
-                // forced page-one read the combined feed uses, against that
-                // board's own arguments.
-                return await refreshFromPageOne(ticket)
-            }
+            if pull.replaces(store.value) { return await refreshFromPageOne(ticket) }
             guard !store.isReplacingPagingWindow, let id = store.value.nativeString("pagerId") else { return false }
             // Pull and programmatic entry share the retained Store single-flight.
             let succeeded = await store.refreshRetained(app, "paging.refresh", ["pagerId": .string(id)], mode: .paging)
-            guard succeeded, owns(ticket), !Task.isCancelled else { return false }
+            guard succeeded, owns(ticket), isVisible, !Task.isCancelled else { return false }
             if isHome { homeRefreshCompletedOwner = ticket; homeRefreshCompleted &+= 1 }
             return true
         }, action: {})
@@ -887,6 +876,7 @@ struct ContentPagedList: View {
             // List subtree. A repeated appearance keeps every presentation owner.
             let requestChanged = observedArguments != arguments
             let identityChanged = owner?.generation != app.generation ||
+                observedArguments?["query"] != arguments["query"] ||
                 owner?.board != (arguments["categorySlug"]?.string ?? "") || owner?.sort != (arguments["sort"]?.string ?? "")
             if requestChanged || identityChanged {
                 topRefreshFlight.cancel()
@@ -958,10 +948,10 @@ struct ContentPagedList: View {
     }
     #endif
     private func refreshFromPageOne(_ ticket: ContentFeedTicket) async -> Bool {
-        guard owns(ticket), isVisible else { return false }
+        guard owns(ticket), isVisible, pull != .search else { return false }
         command.cancel(); jump.cancel(); pageSheet.cancel()
         restored = true; restoreID = nil; visiblePage = 1
-        homeTopHintSuppression = ticket
+        homeTopHintSuppression = pull.suppressesHints ? ticket : nil
         var args = arguments
         args["page"] = .integer(1)
         args["forceInitialRefresh"] = .bool(true)
