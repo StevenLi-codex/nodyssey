@@ -145,7 +145,7 @@ write('NodysseyShell.swift','''public struct NativePlatform {
     public func isExternalBrowserUrl(url: String) -> Bool { false }
 }
 ''')
-write('Probe.app/Info.plist',plistlib.dumps({'CFBundleIdentifier':'invalid.nodyssey.union-owned-dismiss','CFBundleExecutable':'OwnedDismiss','CFBundleName':'OwnedDismiss','CFBundlePackageType':'APPL','CFBundleVersion':'1','MinimumOSVersion':'16.0','UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False,'UISceneConfigurations':{}}}))
+write('Probe.app/Info.plist',plistlib.dumps({'CFBundleIdentifier':'invalid.nodyssey.union-owned-dismiss','CFBundleExecutable':'OwnedDismiss','CFBundleName':'OwnedDismiss','CFBundlePackageType':'APPL','CFBundleVersion':'1','MinimumOSVersion':'26.0','UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False,'UISceneConfigurations':{}}}))
 for name, paths in {'core':core,'device':common+[nav,image,'ExactMediaRoute.swift','ImageScope.swift','Boundaries.swift','DeviceFixtureSignatures.swift'], 'sim':common+['ProbeOwned.swift','ProbeImage.swift','ProbeMediaRoute.swift','ImageScope.swift','Boundaries.swift','Probe.swift']}.items():
     write(name+'.rsp','\n'.join(paths)+'\n')
 # Device-only typecheck sees unmodified gallery/viewer, representable and original route branch.
@@ -160,13 +160,13 @@ SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
 xcrun --sdk iphoneos --show-sdk-version
 xcrun --sdk iphonesimulator --show-sdk-version
 mkdir -p device-modules sim-modules
-xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -sdk "$DEVICE_SDK" -swift-version 5 -emit-module -module-name NodysseyNativeCore @core.rsp -emit-module-path device-modules/NodysseyNativeCore.swiftmodule
-xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -sdk "$DEVICE_SDK" -swift-version 5 -emit-module -module-name NodysseyShell NodysseyShell.swift -emit-module-path device-modules/NodysseyShell.swiftmodule
-xcrun --sdk iphoneos swiftc -target arm64-apple-ios16.0 -sdk "$DEVICE_SDK" -swift-version 5 -I device-modules -typecheck @device.rsp
+xcrun --sdk iphoneos swiftc -target arm64-apple-ios26.0 -sdk "$DEVICE_SDK" -swift-version 5 -emit-module -module-name NodysseyNativeCore @core.rsp -emit-module-path device-modules/NodysseyNativeCore.swiftmodule
+xcrun --sdk iphoneos swiftc -target arm64-apple-ios26.0 -sdk "$DEVICE_SDK" -swift-version 5 -emit-module -module-name NodysseyShell NodysseyShell.swift -emit-module-path device-modules/NodysseyShell.swiftmodule
+xcrun --sdk iphoneos swiftc -target arm64-apple-ios26.0 -sdk "$DEVICE_SDK" -swift-version 5 -I device-modules -typecheck @device.rsp
 printf '%s\n' DEVICE_IOS16_TYPECHECK_PASS
-xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios16.0-simulator -sdk "$SIM_SDK" -swift-version 5 -emit-module -emit-library -static -module-name NodysseyNativeCore @core.rsp -emit-module-path sim-modules/NodysseyNativeCore.swiftmodule -o sim-modules/libNodysseyNativeCore.a
-xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios16.0-simulator -sdk "$SIM_SDK" -swift-version 5 -emit-module -emit-library -static -module-name NodysseyShell NodysseyShell.swift -emit-module-path sim-modules/NodysseyShell.swiftmodule -o sim-modules/libNodysseyShell.a
-xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios16.0-simulator -sdk "$SIM_SDK" -swift-version 5 -parse-as-library -I sim-modules -L sim-modules -lNodysseyNativeCore -lNodysseyShell @sim.rsp -o Probe.app/OwnedDismiss
+xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios26.0-simulator -sdk "$SIM_SDK" -swift-version 5 -emit-module -emit-library -static -module-name NodysseyNativeCore @core.rsp -emit-module-path sim-modules/NodysseyNativeCore.swiftmodule -o sim-modules/libNodysseyNativeCore.a
+xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios26.0-simulator -sdk "$SIM_SDK" -swift-version 5 -emit-module -emit-library -static -module-name NodysseyShell NodysseyShell.swift -emit-module-path sim-modules/NodysseyShell.swiftmodule -o sim-modules/libNodysseyShell.a
+xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios26.0-simulator -sdk "$SIM_SDK" -swift-version 5 -parse-as-library -I sim-modules -L sim-modules -lNodysseyNativeCore -lNodysseyShell @sim.rsp -o Probe.app/OwnedDismiss
 codesign --force --sign - Probe.app
 shasum -a 256 Probe.app/OwnedDismiss
 RUNTIME=$(xcrun simctl list runtimes available -j | python3 -c 'import sys,json; print(next(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and r["version"]=="26.5"))')

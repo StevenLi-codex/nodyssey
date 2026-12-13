@@ -20,7 +20,6 @@ enum NativeFeedLayout {
 }
 
 /// Decorative chrome only: keep controls and their state outside this view.
-/// iOS 16–25 use system material, not a hand-drawn Liquid Glass imitation.
 struct NativeGlassSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -45,19 +44,15 @@ struct NativeGlassSurface: View {
                 .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.3 : 0.12), lineWidth: 0.5) }
         } else {
             #if os(iOS) && compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                if role == .homeSearch {
-                    // Clear glass has no public blur/brightness tuning. This role
-                    // stays over the opaque neutral feed canvas (never moving rows),
-                    // with adaptive label foregrounds and no added tint or rim.
-                    Color.clear.glassEffect(.clear, in: shape)
-                } else {
-                    Color.clear
-                        .overlay { shape.fill(.tint).opacity(0.035) }
-                        .glassEffect(.regular, in: shape)
-                }
+            if role == .homeSearch {
+                // Clear glass has no public blur/brightness tuning. This role
+                // stays over the opaque neutral feed canvas (never moving rows),
+                // with adaptive label foregrounds and no added tint or rim.
+                Color.clear.glassEffect(.clear, in: shape)
             } else {
-                materialSurface
+                Color.clear
+                    .overlay { shape.fill(.tint).opacity(0.035) }
+                    .glassEffect(.regular, in: shape)
             }
             #else
             materialSurface

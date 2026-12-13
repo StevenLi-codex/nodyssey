@@ -60,7 +60,7 @@ struct NativeRootView: View {
         }
         // Keep the native tab bar. Only the Home root's scroll surface needs
         // to reach behind it; destinations and sheet keyboard layout do not.
-        let scrollEdges: Edge.Set = if #available(iOS 26.0, *), stack == .home, app.homePath.isEmpty, app.sheet == nil {
+        let scrollEdges: Edge.Set = if stack == .home, app.homePath.isEmpty, app.sheet == nil {
             [.top, .bottom]
         } else { [] }
         NativeOwnedNavigation(app: app, stack: stack, rootID: rootID, path: app.path(for: stack),
@@ -152,7 +152,7 @@ private struct NativeTabTapObserver: UIViewControllerRepresentable {
                     if proxy.tabs !== tabs { detach() }
                     proxy.tabs = tabs
                     proxy.home = child
-                    if #available(iOS 18.0, *), tabs.selectedViewController === child {
+                    if tabs.selectedViewController === child {
                         proxy.homeTab = tabs.selectedTab
                     }
                     proxy.isHomeRoot = { [weak self] in self?.isHomeRoot() ?? false }
@@ -169,18 +169,14 @@ private struct NativeTabTapObserver: UIViewControllerRepresentable {
         func detach() {
             if let tabs = proxy.tabs, tabs.delegate === proxy { tabs.delegate = proxy.original }
             proxy.tabs = nil; proxy.home = nil; proxy.original = nil
-            if #available(iOS 18.0, *) { proxy.homeTab = nil }
+            proxy.homeTab = nil
         }
     }
 
     final class DelegateProxy: NSObject, UITabBarControllerDelegate {
         weak var tabs: UITabBarController?
         weak var home: UIViewController?
-        private weak var homeTabObject: NSObject?
-        @available(iOS 18.0, *) var homeTab: UITab? {
-            get { homeTabObject as? UITab }
-            set { homeTabObject = newValue }
-        }
+        weak var homeTab: UITab?
         // NSObject forwarding is nonisolated; UIKit owns all delegate access on
         // the main thread. Store the weak reference without crossing Any through
         // assumeIsolated's Sendable return requirement.
@@ -191,14 +187,12 @@ private struct NativeTabTapObserver: UIViewControllerRepresentable {
 
         // SwiftUI uses UITab on iOS 18+: forwarding these selectors directly to
         // SwiftUI bypassed our legacy UIViewController callbacks entirely.
-        @available(iOS 18.0, *)
         func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
             before = (homeTab != nil && tabBarController.selectedTab === homeTab, isHomeRoot())
             let allowed = original?.tabBarController?(tabBarController, shouldSelectTab: tab) ?? true
             if !allowed { before = nil }
             return allowed
         }
-        @available(iOS 18.0, *)
         func tabBarController(_ tabBarController: UITabBarController, didSelectTab tab: UITab, previousTab: UITab?) {
             // previousTab is authoritative even when shouldSelect is omitted for
             // reselect; capture root before forwarding a possible pop-to-root.

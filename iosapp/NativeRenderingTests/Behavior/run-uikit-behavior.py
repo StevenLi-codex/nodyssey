@@ -119,13 +119,13 @@ def execute(args):
         device_sdk = run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], "device-sdk")
         simulator_sdk = run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"], "simulator-sdk")
         original_sources = sorted((inputs / "originals").glob("*.swift"))
-        run(["xcrun", "swiftc", "-typecheck", "-swift-version", "5", "-sdk", device_sdk, "-target", "arm64-apple-ios16.0", *original_sources, inputs / "Boundaries.swift", inputs / "SDKProbe.swift"], "unmodified-production-sdk")
+        run(["xcrun", "swiftc", "-typecheck", "-swift-version", "5", "-sdk", device_sdk, "-target", "arm64-apple-ios26.0", *original_sources, inputs / "Boundaries.swift", inputs / "SDKProbe.swift"], "unmodified-production-sdk")
         app = output / "Behavior.app"
         app.mkdir()
         identifier = "invalid.nodyssey.formal-media-selection"
         (app / "Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier=identifier, CFBundleExecutable="Behavior", CFBundleName="Behavior", CFBundlePackageType="APPL", CFBundleVersion="1", CFBundleShortVersionString="1", LSRequiresIPhoneOS=True, UILaunchScreen={})))
         sources = [path for path in sorted(inputs.glob("*.swift")) if path.name != "SDKProbe.swift"]
-        run(["xcrun", "swiftc", "-swift-version", "5", "-sdk", simulator_sdk, "-target", "arm64-apple-ios16.0-simulator", "-o", app / "Behavior", *sources], "compile-ios-simulator")
+        run(["xcrun", "swiftc", "-swift-version", "5", "-sdk", simulator_sdk, "-target", "arm64-apple-ios26.0-simulator", "-o", app / "Behavior", *sources], "compile-ios-simulator")
         run(["codesign", "--force", "--sign", "-", app], "codesign")
         device_set = args.device_set.resolve() if args.device_set else output / "sim-devices"
         device_set.mkdir(parents=True, exist_ok=True)

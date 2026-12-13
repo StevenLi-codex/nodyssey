@@ -26,7 +26,9 @@ struct ContentPostList: View {
         let ownerSort = sort
         let ownerGeneration = app.generation
         VStack(spacing: 0) {
-            if !usesHomeSafeAreaBar { homeChrome }
+            #if !os(iOS)
+            homeChrome
+            #endif
 
             ContentStoreStatus(store: categories) { retry += 1 }
             ContentCommandStatus(command: command)
@@ -87,19 +89,9 @@ struct ContentPostList: View {
         .task(id: app.generation) { await refreshCategories() }
         .onDisappear { command.cancel(); pageJumpRequest = nil }
     }
-    private var usesHomeSafeAreaBar: Bool {
-        #if os(iOS)
-        if #available(iOS 26.0, *) { return true }
-        #endif
-        return false
-    }
     @ViewBuilder private func feedWithHomeChrome<Feed: View>(@ViewBuilder _ feed: () -> Feed) -> some View {
         #if os(iOS)
-        if #available(iOS 26.0, *) {
-            feed().safeAreaBar(edge: .top, spacing: 0) { homeChrome }
-        } else {
-            feed()
-        }
+        feed().safeAreaBar(edge: .top, spacing: 0) { homeChrome }
         #else
         feed()
         #endif

@@ -269,7 +269,6 @@ final class NativeSelectableTextView: UITextView {
         if interaction == .invokeDefaultAction { activate(URL) }
         return false
     }
-    @available(iOS 17.0, *)
     func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
         guard isActive, case let .link(url) = textItem.content else { return nil }
         let token = revision

@@ -1,4 +1,6 @@
-name: Unsigned iPhone IPA only (no tests)
+# Historical workflow, frozen at its original settings. Do not dispatch.
+# Use ios-swiftui.yml for all new iOS builds.
+name: Historical (frozen) - Unsigned iPhone IPA only (no tests)
 
 on:
   workflow_dispatch:

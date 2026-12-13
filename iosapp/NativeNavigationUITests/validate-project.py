@@ -68,7 +68,7 @@ assert {objects[key]["name"] for key in config_ids} == {"Debug", "Release"}
 for key in config_ids:
     settings = objects[key]["buildSettings"]
     assert settings["TEST_TARGET_NAME"] == "Nodyssey"
-    assert str(settings["IPHONEOS_DEPLOYMENT_TARGET"]) == "16.0"
+    assert str(settings["IPHONEOS_DEPLOYMENT_TARGET"]) == "26.0"
     assert settings["GENERATE_INFOPLIST_FILE"] == "YES"
     assert settings["CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]"] == "NO"
     assert settings["CODE_SIGNING_REQUIRED[sdk=iphonesimulator*]"] == "NO"

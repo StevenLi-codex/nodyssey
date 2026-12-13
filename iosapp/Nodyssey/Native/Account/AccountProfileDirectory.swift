@@ -2,7 +2,6 @@ import SwiftUI
 import NodysseyNativeCore
 
 /// One surface per My-page group, never per tile or nested inside another glass card.
-/// The pre-iOS 26 material is deliberately a fallback, not simulated Liquid Glass.
 struct AccountProfileGroupSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -16,13 +15,9 @@ struct AccountProfileGroupSurface: View {
                 .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: 0.5) }
         } else {
             #if os(iOS) && compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                Color.clear
-                    .overlay { shape.fill(.tint).opacity(0.035) }
-                    .glassEffect(.regular, in: shape)
-            } else {
-                materialSurface
-            }
+            Color.clear
+                .overlay { shape.fill(.tint).opacity(0.035) }
+                .glassEffect(.regular, in: shape)
             #else
             materialSurface
             #endif
