@@ -1,6 +1,14 @@
 # iOS 版本与交付记录
 
-**1.2.36 build93 已预留**（2026-12-14，iOS 26+）。下一可用编号：1.2.37 build94。
+**1.2.36 build93 已预留 → 已归档（回归未全通过）**（2026-12-14，iOS 26+）。下一可用编号为 1.2.37 build94。
+
+## 2026-12-14 · 1.2.36 build93 已归档，未签名
+
+- 构建提交 `9f7157e4538883e121826c36b1a3a3046abf2e88`，annotated tag `ios-v1.2.36-build93`。Mac 本地 Xcode 27.2 Release `-O` 归档，未使用 Actions。
+- 原包 `Nodyssey-1.2.36-build93-unsigned.ipa`，23,968,268 字节。安装前需自行签名。
+- SHA-256 `beb383cecd875daeec19772aaeb3fcec078d991df173fd857f06a6cfd395a16e`。
+- `Info.plist` 为 1.2.36 / 93，MinimumOSVersion 26.0。Mach-O 为 arm64、iPhoneOS、minos 26.0。
+- iOS 27.2 模拟器上 Kotlin iosTest 75/76，独立 WebKit SVG 捕获在 8,009 ms 超时。App 内 SVG 1/1，导航 UITest 0/3，引导及首页标签识别超时。未在 iOS 26 运行验证。
 
 ## 历史核对
 
