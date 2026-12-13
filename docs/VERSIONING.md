@@ -1,6 +1,6 @@
 # iOS 版本与交付记录
 
-**下一次归档：1.2.35 build92。** 截至 2026-12-13，历史最高营销版本为 1.2.34，最高构建号为 91。最新交付与历史最高编号不是同一包。
+**1.2.35 build92 已预留**（2026-12-13，iOS 26+）。下一可用编号：1.2.36 build93。
 
 ## 历史核对
 
@@ -21,6 +21,6 @@
 
 1. 所有 iOS 分支、本地归档和 CI 共用一份编号台账，以 `main` 上本文为准。归档前核对台账、Git 历史、标签、工作流覆盖值及既有产物。按整数三元组比较营销版本，按整数比较构建号；两者都必须严格大于各自历史最高值。通常补丁号和构建号各加一，跨大版本也不重置构建号。
 2. 先在台账登记版本、构建号、日期和“已预留”，同步开发分支后再归档。串行分配；并发冲突须刷新台账重新取号。失败、取消、撤回和重打均保留记录，不复用编号。原包按相同摘要重新分发不算重打。
-3. 构建前核对 Xcode 的 `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION` 和 CI 命令行覆盖值。当前工程仍为 1.2.33/76，`ios-swiftui.yml` 仍覆盖为 1.2.34/91；两处未统一到新编号前不得启动归档。构建后核对 IPA 内 `Info.plist` 的 `CFBundleShortVersionString` 与 `CFBundleVersion`，不一致则停止交付。
+3. 构建前核对 Xcode 的 `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION` 和 CI 命令行覆盖值。工程与 `ios-swiftui.yml` 均须与预留编号一致，否则不得启动归档。构建后核对 IPA 内 `Info.plist` 的 `CFBundleShortVersionString` 与 `CFBundleVersion`，不一致则停止交付。
 4. 文件名为 `Nodyssey-X.Y.Z-buildN-unsigned.ipa`。对未签名原包执行 `shasum -a 256 文件名`，在台账追加日期、状态、版本、构建号、源码完整 SHA、tag、文件名、字节数、SHA-256、签名状态及适用的 Actions run。接收方在签名前复算；摘要不符不得安装。签名后的文件另记摘要，不能覆盖原包记录。
-5. 在实际构建的源码提交上创建 annotated tag `ios-vX.Y.Z-buildN`（下次为 `ios-v1.2.35-build92`），注释写明版本、构建号、IPA SHA-256 和签名状态。推送后核验标签对象及目标提交；禁止移动或覆盖标签。更新两分支的交付记录和下一编号。标签不等于 GitHub Release。
+5. 在实际构建的源码提交上创建 annotated tag `ios-vX.Y.Z-buildN`，注释写明版本、构建号、IPA SHA-256 和签名状态。推送后核验标签对象及目标提交；禁止移动或覆盖标签。更新两分支的交付记录和下一编号。标签不等于 GitHub Release。
