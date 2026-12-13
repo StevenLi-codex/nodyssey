@@ -1,6 +1,6 @@
 # iOS 版本与交付记录
 
-**1.2.35 build92 已预留**（2026-12-13，iOS 26+）。下一可用编号：1.2.36 build93。
+**1.2.35 build92 已预留 → 已归档（回归未全通过）**（2026-12-13，iOS 26+）。下一可用编号：1.2.36 build93。
 
 ## 历史核对
 
@@ -9,9 +9,17 @@
 | 2026-11-20 | 1.2.33 build75 | 构建分支 `6940c94` |
 | 2026-11-21 至 22 | 1.2.34 build76–91 | Git 构建分支及 Actions 工作流覆盖值；76、77 分别指向 `8ad25e2`、`e8b640c`。包括失败或取消的编号，不代表每个编号都有交付包。 |
 | 2026-11-22 | 1.2.34 build91 | [Actions 45006419617](https://github.com/StevenLi-codex/nodyssey/actions/runs/45006419617) 成功，源码 `717785b`。历史交接记录中的未签名 IPA 为 21,088,510 字节，SHA-256 `60186130e0f0481328e86e38f7fec236979ffca2d554aef10d6b0168e5efa098`。 |
-| 2026-12 | 1.2.33 build76 | 最新交付，回退并复用了 76；原包实测见下。仅补记，不重编号。 |
+| 2026-12 | 1.2.33 build76 | 当时交付，回退并复用了 76；原包实测见下。仅补记，不重编号。 |
 
-## 最新交付：2026-12
+## 2026-12-13：1.2.35 build92 已归档，未签名
+
+- 源码：`9e800d3da14f416e73190e39b8c1d727e37944c1`，annotated tag：`ios-v1.2.35-build92`。Mac 本地 Release 归档，未使用 Actions。
+- 原包：`Nodyssey-1.2.35-build92-unsigned.ipa`，23,954,303 字节。安装前需自行签名。
+- SHA-256：`a16d039b9938e414112140d1868eb96e3afdcc1a622b2125e547ca1865a8a9f2`。
+- `Info.plist`：1.2.35 / 92，MinimumOSVersion 26.0；Mach-O：arm64、iPhoneOS、minos 26.0。
+- iOS 27.2 模拟器：Kotlin iosTest 75/76（独立 WebKit SVG 捕获超时），App 内 SVG 1/1，导航 UITest 0/3（引导或首页标签识别超时）。未在 iOS 26 运行验证，不能视为全量验收通过。
+
+## 历史交付：2026-12（build76）
 
 - 文件：`Nodyssey-1.2.33-build76-unsigned.ipa`，23,965,750 字节，未签名，安装前需自行签名。
 - 源码：`89cf3f5eb9d1680e6f7ea9c36bc1bfe456f4acf8`，annotated tag：`ios-v1.2.33-build76`。
