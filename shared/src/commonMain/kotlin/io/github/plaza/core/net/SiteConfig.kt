@@ -71,6 +71,8 @@ data class SiteConfig(
      * deposit one whenever it opens a list page.
      */
     val unreplayableCookies: Set<String> = emptySet(),
+    /** A signed-out page can redirect to a successful external page with no login markers. */
+    val isLoginRedirect: (path: String, finalUrl: String) -> Boolean = { _, _ -> false },
 )
 
 /**

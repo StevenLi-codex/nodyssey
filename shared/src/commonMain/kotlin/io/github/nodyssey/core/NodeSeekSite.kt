@@ -95,6 +95,10 @@ object NodeSeekSite {
             // debug install to find. The URL parameter alone selects the order — see [listPath] —
             // so the app loses nothing by never sending it.
             unreplayableCookies = setOf("sortBy"),
+            isLoginRedirect = { path, finalUrl ->
+                site == Site.NODESEEK && path.startsWith("/search?") &&
+                    finalUrl.substringBefore('?') == "https://www.google.com/search"
+            },
             markers =
             PageMarkers(
                 usablePage = Selectors.USABLE_PAGE_MARKERS,

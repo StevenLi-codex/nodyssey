@@ -34,6 +34,9 @@ class SiteHtmlClient(
         val response = transport.execute(pageRequest(path))
         val url = absoluteUrl(path) ?: error("Invalid path: $path")
         challengeDetector.detect(response.body, response.code, response.headers, url)?.let { failure ->
+            if (failure == SiteError.Unparsable && config.isLoginRedirect(path, response.url)) {
+                throw SiteException(SiteError.LoginRequired)
+            }
             throw SiteException(failure)
         }
         response.body
