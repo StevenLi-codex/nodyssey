@@ -20,6 +20,7 @@ struct ContentRichBody: View {
     var jump: (String) -> Void
     @State private var poll: ContentRichPoll?
     @State private var report: ContentRichReport?
+    @State private var mountedBlocks = NativeRichBodyMountPlan.initialBlocks
     @StateObject private var projection = NativeRenderingMemo<ContentRichProjectionKey, Result<[NativeRichNode], Error>>()
     private var decoded: Result<[NativeRichNode], Error> {
         projection.value(for: ContentRichProjectionKey(
@@ -36,7 +37,7 @@ struct ContentRichBody: View {
                 NativeFailureView(failure: .init(code: "INVALID_DATA", message: "Unable to decode rich content"))
             case .success(let nodes):
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(nodes.indices, id: \.self) { index in
+                    ForEach(nodes.indices.prefix(min(mountedBlocks, nodes.count)), id: \.self) { index in
                         if case .vote(let voteID) = nodes[index] {
                             ContentPollView(voteID: voteID).id(voteID)
                         } else {
@@ -44,6 +45,9 @@ struct ContentRichBody: View {
                         }
                     }
                 }
+                // Long posts mount a leading window before the first frame, then the rest in
+                // bounded steps: the first frame never builds every block of a long body.
+                .task(id: nodes.count) { await mountRemainingBlocks(total: nodes.count) }
             }
         }
         .id(ContentRichSelectionIdentity(app: ObjectIdentifier(app), generation: app.generation,
@@ -54,6 +58,16 @@ struct ContentRichBody: View {
         .sheet(item: $poll) { poll in NavigationStack { ScrollView { ContentPollView(voteID: poll.id).padding() }.toolbar { Button(String(localized: "content.close", table: "Content")) { self.poll = nil } } } }
         .sheet(item: $report) { report in NavigationStack { ContentReportView(code: report.code, postID: postID, sourceOverride: report.sourceOverride, threadTitle: threadTitle, floor: floor) } }
         .onChange(of: app.generation) { _ in poll = nil; report = nil }
+    }
+    /// Mounts the remainder of a long body after the first frame, in cost-bounded steps.
+    private func mountRemainingBlocks(total: Int) async {
+        let initial = NativeRichBodyMountPlan.initial(total: total)
+        if mountedBlocks != initial { mountedBlocks = initial }
+        while mountedBlocks < total {
+            try? await Task.sleep(for: .milliseconds(8))
+            guard !Task.isCancelled, mountedBlocks < total else { return }
+            mountedBlocks = NativeRichBodyMountPlan.next(after: mountedBlocks, total: total)
+        }
     }
     private var actions: NativeRichTextActions {
         NativeRichTextActions(

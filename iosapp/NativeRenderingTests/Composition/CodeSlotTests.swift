@@ -7,8 +7,9 @@ import Testing
 /// container loses a code slot here. No source-string or parallel tree-walker assertions.
 @Suite(.serialized) @MainActor
 struct CodeSlotTests {
-    @Test func nestedCodeUsesOwnerSlotWithoutChangingPayloadOrActions() throws {
+    @Test func nestedCodeUsesOwnerSlotWithoutChangingPayloadOrActions() async throws {
         let nodes = try JSONDecoder().decode([NativeRichNode].self, from: Data(Self.fixture.utf8))
+        let plan = NativeRichTabMountPlan()
         var rendered: [String: NativeCode] = [:]
         var events: [String] = []
         let actions = NativeRichTextActions(
@@ -30,10 +31,20 @@ struct CodeSlotTests {
                 return AnyView(Text(code.code))
             }
         )
-        let host = NSHostingView(rootView: NativeRichTextView(nodes: nodes, actions: actions))
+        let host = NSHostingView(rootView: NativeRichTextView(nodes: nodes, actions: actions).environment(\.nativeRichTabPlan, plan))
         host.frame = NSRect(x: 0, y: 0, width: 600, height: 1200)
-        host.layoutSubtreeIfNeeded()
-        _ = host.fittingSize
+        func settle() async throws {
+            for _ in 0..<8 {
+                host.layoutSubtreeIfNeeded()
+                _ = host.fittingSize
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        try await settle()
+        // The second tab is built only when it is first activated.
+        #expect(Set(rendered.keys) == ["root", "quote", "fold", "tabA"])
+        #expect(plan.activate(1, count: 2))
+        try await settle()
         #expect(Set(rendered.keys) == ["root", "quote", "fold", "tabA", "tabB", "list"])
         #expect(rendered["list"]?.language == "ansi")
         #expect(rendered["list"]?.columns == 83)
@@ -65,4 +76,46 @@ struct CodeSlotTests {
       ]}
     ]
     """#
+}
+
+/// Tabs build an inactive tab only when it is first activated, and keep it mounted afterwards.
+/// The assertions drive the same activation entry point the tab buttons call and observe real
+/// SwiftUI `onAppear`/`onDisappear`; they do not press system controls (no headless AX tree).
+@Suite(.serialized) @MainActor
+struct TabMountTests {
+    @Test func inactiveTabIsBuiltOnFirstActivationThenRetained() async throws {
+        let tabs = try JSONDecoder().decode([NativeRichTab].self, from: Data(#"""
+        [{"title":"A","children":[{"type":"code","code":"tabA","language":null}]},
+         {"title":"B","children":[{"type":"fold","title":"Nested","open":true,"children":[
+            {"type":"code","code":"tabB","language":null}]}]}]
+        """#.utf8))
+        var live: Set<String> = []
+        let actions = NativeRichTextActions(codeContent: { code, _ in
+            AnyView(Text(code.code).onAppear { live.insert(code.code) }.onDisappear { live.remove(code.code) })
+        })
+        let plan = NativeRichTabMountPlan()
+        let host = NSHostingView(rootView: NativeRichTextView(nodes: [.tabs(tabs)], actions: actions)
+            .environment(\.nativeRichTabPlan, plan))
+        host.frame = NSRect(x: 0, y: 0, width: 600, height: 600)
+        func settle() async throws {
+            for _ in 0..<8 {
+                host.layoutSubtreeIfNeeded()
+                _ = host.fittingSize
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        try await settle()
+        #expect(live == ["tabA"], "An inactive tab must not build its subtree before first activation")
+        #expect(plan.activate(1, count: tabs.count))
+        try await settle()
+        #expect(live.contains("tabB"), "First activation must build the tab's nested content")
+        // Leaving a built tab hides it but must not tear it down: nested fold state lives there.
+        #expect(plan.activate(0, count: tabs.count))
+        try await settle()
+        #expect(live.contains("tabB"), "Switching away must not unmount the previously active tab")
+        #expect(live.contains("tabA"), "Switching back must not unmount the other built tab")
+        #expect(plan.activate(1, count: tabs.count))
+        try await settle()
+        #expect(live.contains("tabB"), "Returning to a tab must not rebuild it from scratch")
+    }
 }

@@ -214,13 +214,79 @@ private struct NativeRichFold: View {
     }
 }
 
+private struct NativeRichTabPlanKey: EnvironmentKey { static let defaultValue: NativeRichTabMountPlan? = nil }
+extension EnvironmentValues {
+    /// Test owners can inject the plan to drive the real activation entry point.
+    var nativeRichTabPlan: NativeRichTabMountPlan? {
+        get { self[NativeRichTabPlanKey.self] }
+        set { self[NativeRichTabPlanKey.self] = newValue }
+    }
+}
+
+/// Which tab subtrees have been built. A tab is built on first activation and then kept, so its
+/// scroll position and nested fold state survive switching away. Only ever built when selected.
+@MainActor final class NativeRichTabMountPlan: ObservableObject {
+    @Published private(set) var selected: Int
+    @Published private(set) var built: [Int]
+
+    init(selected: Int = 0, built: [Int] = [0]) {
+        self.selected = selected
+        self.built = built
+    }
+
+    /// Returns whether the selection changed (the caller must revoke selection when it did).
+    @discardableResult
+    func activate(_ index: Int, count: Int) -> Bool {
+        guard index >= 0, index < count, index != selected else { return false }
+        selected = index
+        if !built.contains(index) { built.append(index); built.sort() }
+        return true
+    }
+
+    /// A shrinking tab list must not keep a removed tab mounted, and a lost selection resets.
+    @discardableResult
+    func reconcile(count: Int) -> Bool {
+        guard count > 0 else {
+            let changed = selected != 0 || !built.isEmpty
+            selected = 0; built = []
+            return changed
+        }
+        built = built.filter { $0 < count }
+        if built.isEmpty { built = [0] }
+        guard selected >= count else { return false }
+        selected = 0
+        return true
+    }
+}
+
+/// Leading blocks mounted before a long body's first frame, and the bounded steps that follow.
+enum NativeRichBodyMountPlan {
+    static let initialBlocks = 12
+    static let batchBlocks = 24
+
+    static func defers(total: Int) -> Bool { total > initialBlocks }
+    static func initial(total: Int) -> Int { min(total, initialBlocks) }
+    static func next(after mounted: Int, total: Int) -> Int { min(total, max(mounted, 0) + batchBlocks) }
+}
+
 private struct NativeRichTabs: View {
+    @Environment(\.nativeRichTabPlan) private var injectedPlan
+    @StateObject private var ownPlan = NativeRichTabMountPlan()
+    let tabs: [NativeRichTab]
+    let actions: NativeRichTextActions
+
+    var body: some View {
+        NativeRichTabStrip(plan: injectedPlan ?? ownPlan, tabs: tabs, actions: actions)
+    }
+}
+
+private struct NativeRichTabStrip: View {
+    @ObservedObject var plan: NativeRichTabMountPlan
     @Environment(\.nativeRichSelectionActive) private var parentActive
     @Environment(\.nativeRichSelectionLifetimes) private var parentLifetimes
     @StateObject private var selection = NativeRichSelectionLifetime()
     let tabs: [NativeRichTab]
     let actions: NativeRichTextActions
-    @State private var selected = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -228,36 +294,35 @@ private struct NativeRichTabs: View {
                 HStack {
                     ForEach(tabs.indices, id: \.self) { index in
                         Button {
-                            guard selected != index else { return }
+                            guard plan.activate(index, count: tabs.count) else { return }
                             selection.revoke()
-                            selected = index
                         } label: {
                             Text(tabs[index].title)
-                                .fontWeight(selected == index ? .semibold : .regular)
+                                .fontWeight(plan.selected == index ? .semibold : .regular)
                                 .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(selected == index ? Color.accentColor.opacity(0.15) : Color.clear, in: Capsule())
+                                .background(plan.selected == index ? Color.accentColor.opacity(0.15) : Color.clear, in: Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected == index ? [.isSelected] : [])
+                        .accessibilityAddTraits(plan.selected == index ? [.isSelected] : [])
                     }
                 }
             }
-            // Keep each tab subtree mounted so independent nested folds retain their state.
+            // Keep each built tab subtree mounted so independent nested folds retain their state.
             ZStack(alignment: .topLeading) {
-                ForEach(tabs.indices, id: \.self) { index in
+                ForEach(plan.built.filter { $0 < tabs.count }, id: \.self) { index in
                     AnyView(NativeRichTextView(nodes: tabs[index].children, actions: actions))
-                        .environment(\.nativeRichSelectionActive, parentActive && selected == index)
+                        .environment(\.nativeRichSelectionActive, parentActive && plan.selected == index)
                         .environment(\.nativeRichSelectionLifetimes, parentLifetimes + [selection])
-                        .frame(height: selected == index ? nil : 0, alignment: .top)
+                        .frame(height: plan.selected == index ? nil : 0, alignment: .top)
                         .clipped()
-                        .opacity(selected == index ? 1 : 0)
-                        .allowsHitTesting(selected == index)
-                        .accessibilityHidden(selected != index)
+                        .opacity(plan.selected == index ? 1 : 0)
+                        .allowsHitTesting(plan.selected == index)
+                        .accessibilityHidden(plan.selected != index)
                 }
             }
         }
         .onChange(of: tabs.count) { count in
-            if selected >= count { selection.revoke(); selected = 0 }
+            if plan.reconcile(count: count) { selection.revoke() }
         }
     }
 }

@@ -13,10 +13,13 @@ struct ReportCompositionTests {
         app.settings = .object(["reportFormat": .string("SOURCE")])
         let value = try JSONDecoder().decode(JSONValue.self, from: Data(Self.fixture.utf8))
         var jumps: [String] = []
+        // An inactive tab is built on first activation, so the collapsed tab is activated the way
+        // its button does it before the nested report assertions below.
+        let tabs = NativeRichTabMountPlan()
         let host = NSHostingView(rootView: ContentRichBody(
             value: value, postID: 9_007_199_254_740_993,
             threadTitle: "Thread", floor: "#7", jump: { jumps.append($0) }
-        ).environmentObject(app))
+        ).environmentObject(app).environment(\.nativeRichTabPlan, tabs))
         host.frame = NSRect(x: 0, y: 0, width: 600, height: 1600)
         func settle() async throws {
             for _ in 0..<20 {
@@ -27,6 +30,10 @@ struct ReportCompositionTests {
         }
         try await settle()
         let expected: Set<String> = ["root", "quote", "fold", "tabA", "tabB", "list", "ordinary"]
+        #expect(Set(app.parseCalls.compactMap { $0["code"]?.string }) == ["root", "quote", "fold", "tabA"])
+        #expect(Set(app.sourceLeaves.values.map { $0.code.code }) == ["root", "quote", "fold", "tabA"])
+        #expect(tabs.activate(1, count: 2))
+        try await settle()
         #expect(Set(app.parseCalls.compactMap { $0["code"]?.string }) == expected)
         #expect(Set(app.sourceLeaves.values.map { $0.code.code }) == expected)
         let nested = try #require(app.sourceLeaves.values.first { $0.code.code == "list" })
