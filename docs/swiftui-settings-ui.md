@@ -2,7 +2,7 @@
 
 ## Integration surface
 
-`NativeSettingsScreens.make(destination:)` owns all 13 assigned routes and returns native Form/List/NavigationStack screens, never Compose or a generic website wrapper. Sources: `iosapp/Nodyssey/Native/Settings/`. Add every Swift source to the application target and add the three `Resources/{zh-Hans,zh-Hant,en}.lproj/Settings.strings` files as a localized **Settings.strings** resource. Existing shared keys stay in Localizable.strings. `SettingsLicenseText.swift` embeds the repository's complete GPL v3 text verbatim; original project/author attribution and original dependency catalogue remain visible. No third-party Swift runtime dependency was added.
+`NativeSettingsScreens.make(destination:)` owns all 13 assigned routes and returns native Form/List/NavigationStack screens, never Compose or a generic website wrapper. Sources: `iosapp/Nodyssey/Native/Settings/`. Add every Swift source to the application target and add the three `Resources/{zh-Hans,zh-Hant,en}.lproj/Settings.strings` files as a localized **Settings.strings** resource. Existing shared keys stay in Localizable.strings. The app bundles the repository-root `LICENSE` verbatim for offline display; original project/author attribution and the dependency catalogue remain visible. No third-party Swift runtime dependency was added.
 
 Depends on the Foundation integration contract, unchanged. `site.get/site.select` and Wi-Fi-image setter/capabilities use the completed supplement contract. Changelog uses the separate real release-notes contract, not the earlier unsupported baseline.
 
