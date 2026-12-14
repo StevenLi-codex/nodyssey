@@ -1,6 +1,14 @@
 # iOS 版本与交付记录
 
-**1.2.40 build97 已归档，未签名**（2026-12-14，iOS 26+）。下一可用编号为 1.2.41 build98。
+**1.2.41 build98 已归档，未签名**（2026-12-14，iOS 26+）。下一可用编号为 1.2.42 build99。
+
+## 2026-12-14 · 1.2.41 build98 已归档，未签名
+
+- 构建提交 `a679cc67aa780b42692b6b8eecf687855f30e253`，annotated tag `ios-v1.2.41-build98`。Mac 本地 Xcode 27.2 Release `-O`，归档前后 1,579 个文件校验一致。
+- `Nodyssey-1.2.41-build98-unsigned.ipa`，23,977,132 字节，arm64 iPhoneOS，最低 26.0，安装前需签名。
+- SHA-256 `41b04aefcdcb8441a2e3f3a4d9b09c5a10518d9674119ce47aa14bb302dce541`。
+- 统一主按钮、间距、圆角、字体和玻璃背景。Swift 491/491，Settings 94/94（含基础 26 项），Kotlin JVM 427/427。
+- iOS 27.2 模拟器：Kotlin Native 75/76（独立 WebKit SVG 捕获 8,017 ms 超时），App 内 SVG 1/1，导航 0/3（均等待首页标签或引导按钮超时，与既有基线一致）。未改断言，未做真机验收。
 
 ## 2026-12-14 · 1.2.40 build97 已归档，未签名
 
