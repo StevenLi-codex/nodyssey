@@ -96,8 +96,10 @@ object NodeSeekSite {
             // so the app loses nothing by never sending it.
             unreplayableCookies = setOf("sortBy"),
             isLoginRedirect = { path, finalUrl ->
-                site == Site.NODESEEK && path.startsWith("/search?") &&
-                    finalUrl.substringBefore('?') == "https://www.google.com/search"
+                val target = finalUrl.substringBefore('?').substringBefore('#')
+                (path == "/" && site.sessionUrls.any { target == it + SIGN_IN_PATH }) ||
+                    (site == Site.NODESEEK && path.startsWith("/search?") &&
+                        finalUrl.substringBefore('?') == "https://www.google.com/search")
             },
             markers =
             PageMarkers(
