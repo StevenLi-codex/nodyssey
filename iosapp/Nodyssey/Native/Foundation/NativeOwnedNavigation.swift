@@ -39,7 +39,8 @@ struct NativeOwnedNavigation: UIViewControllerRepresentable {
                                 .accessibilityIdentifier("BackButton")
                         }
                     }
-                    if stack == .sheet, !["PostComposer", "MessageThread"].contains(destination?.route ?? "") {
+                    if stack == .sheet, destination != nil || app.sheet?.route != "SignIn",
+                       !["PostComposer", "MessageThread"].contains(destination?.route ?? "") {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("action_close") { Task { await app.dismissSheet() } }.disabled(app.departureRunning)
                         }
@@ -240,6 +241,17 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         view.bringSubviewToFront(page.surface)
         visible = page
         for case let other as Page in children where other !== page { detach(other) }
+        restoreHomeBarIfNeeded()
+    }
+
+    // An outgoing hosting controller can finish after TabView reads the new
+    // preference. Reconcile only the committed Home root, never a tracked pop.
+    private func restoreHomeBarIfNeeded() {
+        guard stack == .home, active, !identityRevoked, motion == nil, projection == nil,
+              app.selectedTab == .home, app.homePath.isEmpty, app.sheet == nil,
+              pages.count == 1, visible === pages.first, view.window != nil,
+              let tabs = tabBarController, tabs.isTabBarHidden else { return }
+        tabs.setTabBarHidden(false, animated: false)
     }
 
     private func project(to next: Page?, forward: Bool, animated: Bool) {
@@ -310,6 +322,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         visible?.setSelectionActive(active && !identityRevoked)
+        restoreHomeBarIfNeeded()
     }
 
     private func deactivateSelections() {

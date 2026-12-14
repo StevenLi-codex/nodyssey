@@ -12,40 +12,76 @@ struct AccountSignInScreen: View {
     @State private var oneTapAvailable = false
     @State private var platformRequest: NativeRequest?
 
+    // Section order inspired by iNod SignInView (MIT, © 2026 chentyke).
     var body: some View {
-        Form {
-            if auth.form.challenge == nil {
-                Text("sign_in_subtitle")
-                TextField("sign_in_account", text: $auth.form.account)
-                    .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .accessibilityIdentifier("native.signin.account").disabled(auth.form.busy)
-                SecureField("sign_in_password", text: $auth.form.password).textContentType(.password)
-                    .accessibilityIdentifier("native.signin.password").disabled(auth.form.busy)
-                NativeTurnstile(darkTheme: colorScheme == .dark, resetSignal: auth.resetSignal,
-                    onToken: { auth.form.token = $0 }, onExpired: { auth.form.token = "" },
-                    onUnavailable: { auth.form.token = ""; auth.failure = NativeFailure(code: "CHALLENGE", message: "") })
-                    .frame(minHeight: 85)
-                Button("sign_in_submit") { submit() }.disabled(!auth.form.canSubmit)
-            } else {
-                Text("sign_in_2fa_title").font(.headline)
-                Text(auth.form.account)
-                TextField("account_two_factor_totp", text: $auth.form.code)
-                    .textContentType(.oneTimeCode).keyboardType(.numberPad).disabled(auth.form.busy)
-                Button("sign_in_2fa_submit") { submit() }.disabled(!auth.form.canSubmit)
-                Button("action_cancel") { cancelAuth() }
-            }
-            if auth.form.busy { ProgressView() }
-            if let failure = auth.failure { NativeFailureView(failure: failure) }
-            Section {
-                Button("sign_in_use_web") { openBrowser(.login) }
-                Button("sign_in_forgot") { openBrowser(.login) }
-                Button("sign_in_register_hint") { openBrowser(.login) }
-                if oneTapAvailable {
-                    Button { openBrowser(.oneTapLogin) } label: { Text("native.account.one_tap", tableName: "Account") }
+        ScrollView {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
+                if auth.form.challenge == nil {
+                    Text("sign_in_subtitle").font(.subheadline).foregroundStyle(NativeUI.secondary)
+                    panel {
+                        HStack(spacing: NativeUI.Gap.group) {
+                            Image(systemName: "person").foregroundStyle(.secondary).accessibilityHidden(true)
+                            TextField("sign_in_account", text: $auth.form.account)
+                                .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .accessibilityIdentifier("native.signin.account").disabled(auth.form.busy)
+                        }.frame(minHeight: 44)
+                        Divider()
+                        HStack(spacing: NativeUI.Gap.group) {
+                            Image(systemName: "lock").foregroundStyle(.secondary).accessibilityHidden(true)
+                            SecureField("sign_in_password", text: $auth.form.password).textContentType(.password)
+                                .accessibilityIdentifier("native.signin.password").disabled(auth.form.busy)
+                        }.frame(minHeight: 44)
+                    }
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
+                        Label("sign_in_verify_brand", systemImage: "checkmark.shield")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        NativeTurnstile(darkTheme: colorScheme == .dark, resetSignal: auth.resetSignal,
+                            onToken: { auth.form.token = $0 }, onExpired: { auth.form.token = "" },
+                            onUnavailable: { auth.form.token = ""; auth.failure = NativeFailure(code: "CHALLENGE", message: "") })
+                            .frame(minHeight: 85)
+                            .background(NativeUI.surface(colorScheme), in: RoundedRectangle(cornerRadius: NativeUI.Radius.panel))
+                    }
+                } else {
+                    panel {
+                        Text("sign_in_2fa_title").font(.headline)
+                        Text(auth.form.account).foregroundStyle(.secondary)
+                        Divider()
+                        TextField("account_two_factor_totp", text: $auth.form.code)
+                            .textContentType(.oneTimeCode).keyboardType(.numberPad).disabled(auth.form.busy)
+                            .frame(minHeight: 44)
+                    }
                 }
+                if let failure = auth.failure { NativeFailureView(failure: failure) }
+                Button(action: submit) {
+                    HStack(spacing: NativeUI.Gap.item) {
+                        if auth.form.busy { ProgressView() }
+                        if auth.form.challenge == nil { Text("sign_in_submit") }
+                        else { Text("sign_in_2fa_submit") }
+                    }.font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                .accessibilityIdentifier("native.signin.submit").disabled(!auth.form.canSubmit)
+                if auth.form.challenge != nil { Button("action_cancel") { cancelAuth() } }
+                panel {
+                    Button { openBrowser(.login) } label: { Label("sign_in_use_web", systemImage: "safari") }
+                        .frame(minHeight: 44)
+                    if oneTapAvailable {
+                        Divider()
+                        Button { openBrowser(.oneTapLogin) } label: { Text("native.account.one_tap", tableName: "Account") }
+                            .frame(minHeight: 44)
+                    }
+                    Divider()
+                    Button("sign_in_forgot") { openBrowser(.login) }.frame(minHeight: 44)
+                    Divider()
+                    Button("sign_in_register_hint") { openBrowser(.login) }.frame(minHeight: 44)
+                }.disabled(auth.form.busy)
                 Button("sign_in_terms") { app.open("Privacy") }
-            }.disabled(auth.form.busy)
+                    .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
+                    .disabled(auth.form.busy)
+            }.padding(NativeUI.Gap.section)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .nativePageCanvas()
         .navigationTitle("action_sign_in")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action_cancel") { cancelAuth(); dismiss() }.accessibilityIdentifier("native.signin.cancel") } }
         .sheet(item: $browser) { choice in
@@ -64,6 +100,14 @@ struct AccountSignInScreen: View {
         }
         .onDisappear { platformRequest?.cancel(); cancelAuth() }
     }
+    private func panel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.tight, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, NativeUI.Gap.section)
+            .padding(.vertical, NativeUI.Gap.item)
+            .background { NativeGlassSurface(role: .profile) }
+    }
+
     private func submit() {
         auth.submit(app: app, onSigned: { dismiss() })
     }

@@ -95,7 +95,8 @@ struct ContentPostDetail: View {
                             NativeEmptyView(CT("noCachedThread"))
                             Button(CT("reload")) { loadRetry += 1 }.padding()
                         }
-                        Color.clear.frame(height: 24).id("thread.bottom")
+                        // The reply inset already reserves the composer. Keep only a scroll target.
+                        Color.clear.frame(height: NativeUI.hairline).id("thread.bottom")
                     }
                 }
                 .coordinateSpace(name: "thread.viewport")
@@ -114,7 +115,6 @@ struct ContentPostDetail: View {
         .navigationTitle(titleOffscreen ? title : CT("thread"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {

@@ -58,10 +58,12 @@ struct NativeRootView: View {
         case .profile: app.selectedTab == .profile && app.sheet == nil
         case .sheet: app.sheet?.id == rootID
         }
-        // Keep the native tab bar. Only the Home root's scroll surface needs
-        // to reach behind it; destinations and sheet keyboard layout do not.
+        // Let the mounted page consume the bottom container safe area once.
+        // A clipped outer host plus a child hosting controller can reserve it twice.
         let scrollEdges: Edge.Set = if stack == .home, app.homePath.isEmpty, app.sheet == nil {
             [.top, .bottom]
+        } else if stack != .sheet, app.path(for: stack).last?.route == "PostDetail" {
+            [.bottom]
         } else { [] }
         NativeOwnedNavigation(app: app, stack: stack, rootID: rootID, path: app.path(for: stack),
                               isActive: active, root: AnyView(root()))

@@ -97,6 +97,9 @@ final class NativeNavigationUITests: XCTestCase {
         assertScreen("SignIn")
         assertHittable("native.signin.account")
         assertHittable("native.signin.password")
+        let submit = element("native.signin.submit")
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertFalse(submit.isEnabled, "An empty guest form must not submit")
         // Do not type credentials or submit; only navigate and cancel.
     }
 
