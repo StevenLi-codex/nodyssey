@@ -22,7 +22,7 @@ struct NativeGlassSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
-    enum Role { case profile, homeSearch, overlay }
+    enum Role { case profile, homeSearch, overlay, reply }
 
     var opaque = false
     let role: Role
@@ -35,7 +35,7 @@ struct NativeGlassSurface: View {
         switch role {
         case .profile: return NativeUI.Radius.card
         case .overlay: return NativeUI.Radius.panel
-        case .homeSearch: return NativeUI.Radius.chrome
+        case .homeSearch, .reply: return NativeUI.Radius.chrome
         }
     }
 

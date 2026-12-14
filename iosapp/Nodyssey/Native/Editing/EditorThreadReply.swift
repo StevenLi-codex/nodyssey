@@ -15,22 +15,22 @@ struct EditorThreadReplyPresentation: ViewModifier {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !covered {
-                    Group {
-                        if let model = owner.model {
-                            EditorInlineReply(model: model, owner: owner, onPublished: onPublished)
-                        } else {
-                            Button(action: onOpen) {
-                                HStack {
-                                    Image(systemName: "square.and.pencil")
-                                    Text(EL("reply")).foregroundStyle(.secondary)
-                                    Spacer(minLength: 0)
-                                }.frame(minHeight: 44).contentShape(Rectangle())
-                            }.buttonStyle(.plain).padding(.horizontal, 22).padding(.vertical, 4)
-                        }
+                    if let model = owner.model {
+                        EditorInlineReply(model: model, owner: owner, onPublished: onPublished)
+                    } else {
+                        Button(action: onOpen) {
+                            EditorReplyBar(empty: true, loading: false) {
+                                EditorReplyIcon("plus.circle")
+                                EditorReplyIcon("face.smiling")
+                            } field: {
+                                Color.clear.frame(height: 44)
+                            } send: {
+                                // Match the plain button's disabled dimming without nesting buttons.
+                                EditorReplyIcon("arrow.up.circle.fill").disabled(true).opacity(0.5)
+                            }
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel(EL("reply"))
                     }
-                    // The inset sits above the home indicator; continue its own
-                    // surface behind it instead of leaving a strip of page canvas.
-                    .background { Rectangle().fill(.background).ignoresSafeArea(edges: .bottom) }
                 }
             }
             #if os(iOS)
@@ -72,6 +72,47 @@ private struct EditorReplyPreview: View {
     }
 }
 
+// Proportions inspired by iNod ThreadActionBar (MIT, Copyright (c) 2026 chentyke).
+// Keep keyboard travel in the system inset transaction, independent of draft loading.
+private struct EditorReplyBar<Actions: View, Field: View, Send: View>: View {
+    @EnvironmentObject private var app: NativeAppModel
+    let empty: Bool
+    let loading: Bool
+    @ViewBuilder let actions: () -> Actions
+    @ViewBuilder let field: () -> Field
+    @ViewBuilder let send: () -> Send
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            actions()
+            field().frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .leading) {
+                    if empty {
+                        Text(EL("reply")).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                            .padding(.leading, 9).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+            if loading { ProgressView().frame(width: 44, height: 44) }
+            else { send() }
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
+        .background { NativeGlassSurface(opaque: app.settings.nativeBool("einkMode") == true, role: .reply) }
+        .padding(.horizontal, 12).padding(.vertical, 4)
+    }
+}
+
+private struct EditorReplyIcon: View {
+    @Environment(\.isEnabled) private var enabled
+    let name: String
+    init(_ name: String) { self.name = name }
+    var body: some View {
+        Image(systemName: name).font(.title2)
+            .foregroundStyle(enabled ? Color.accentColor : Color.secondary)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+}
+
 private struct EditorInlineReply: View {
     @EnvironmentObject private var app: NativeAppModel
     @ObservedObject var model: EditorViewModel
@@ -87,7 +128,7 @@ private struct EditorInlineReply: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            Divider()
+
             if session.replyContext["replyToFloor"]?.int != nil {
                 HStack(spacing: NativeUI.Gap.item) {
                     VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
@@ -110,9 +151,9 @@ private struct EditorInlineReply: View {
                     NativeFailureView(failure: failure, retry: {
                         if case .reply(let postID) = session.mode { Task { await owner.open(postID: postID, transport: app.transport, generation: app.generation) } }
                     })
-                } else { ProgressView() }
+                }
             }
-            HStack(alignment: .bottom, spacing: 0) {
+            EditorReplyBar(empty: session.body.text.isEmpty, loading: !model.ready && model.failure == nil) {
                 Menu {
                     Button(EL("IMAGE")) { model.setReplyInputMode(.hidden); photos = true }
                     Button(EL("preview")) { model.setReplyInputMode(.hidden); owner.previewVisible = true; Task { await model.showPreview() } }
@@ -120,10 +161,12 @@ private struct EditorInlineReply: View {
                     Button(EL(expanded ? "collapse" : "expand")) { expanded.toggle() }
                     Button(EL("toolbar")) { tools.toggle() }
                     Button(EL("close")) { close() }
-                } label: { Image(systemName: "plus.circle").frame(minWidth: 44, minHeight: 44) }
+                } label: { EditorReplyIcon("plus.circle") }
+                .menuIndicator(.hidden)
                 .accessibilityLabel(EL("IMAGE"))
-                Button { model.toggleReplyInput() } label: { Image(systemName: model.replyInputMode == .emoji ? "keyboard" : "face.smiling").frame(minWidth: 44, minHeight: 44) }
+                Button { model.toggleReplyInput() } label: { EditorReplyIcon(model.replyInputMode == .emoji ? "keyboard" : "face.smiling") }
                     .accessibilityLabel(EL(model.replyInputMode == .emoji ? "keyboard" : "EMOJI"))
+            } field: {
                 MarkedTextEditor(buffer: Binding(get: { session.body }, set: session.changeBody), focus: model.focus,
                                  accessibilityLabel: EL("body"), autofocus: model.ready && owner.initialFocusAllowed,
                                  maximumVisibleLines: expanded ? 8 : 4,
@@ -131,11 +174,15 @@ private struct EditorInlineReply: View {
                                  onReplyInputMode: { [weak model] mode in model?.observedReplyInputMode(mode) })
                     .fixedSize(horizontal: false, vertical: true)
                     .simultaneousGesture(TapGesture().onEnded { model.setReplyInputMode(.keyboard); owner.visible = true })
+            } send: {
                 Button {
                     model.focus.handoff { Task { if let result = await owner.publish() { onPublished(result) } } }
-                } label: { Image(systemName: "arrow.up.circle.fill").frame(minWidth: 44, minHeight: 44) }
+                } label: {
+                    if session.busy { ProgressView().frame(width: 44, height: 44) }
+                    else { EditorReplyIcon("arrow.up.circle.fill") }
+                }
                     .accessibilityLabel(EL("publishReply")).disabled(!canPublish)
-            }.padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 4)
+            }
             if tools {
                 EditorToolbar(model: model, onPanel: { selected in
                     if selected == .stickers { model.toggleReplyInput() }
@@ -145,7 +192,12 @@ private struct EditorInlineReply: View {
             attachments
             if let failure = model.failure, model.ready { NativeFailureView(failure: failure) }
         }
-        .background(.background)
+        .background {
+            if tools || !model.attachments.isEmpty || session.pendingRestore != nil ||
+                session.replyContext["replyToFloor"]?.int != nil || model.failure != nil {
+                Rectangle().fill(.background)
+            }
+        }
         .disabled(owner.closing || app.departureRunning || session.busy)
         .sheet(item: $panel) { panel in NavigationStack { EditorPanelView(panel: panel, model: model) } }
         .sheet(isPresented: $photos) { EditorPhotoPicker(model: model) }

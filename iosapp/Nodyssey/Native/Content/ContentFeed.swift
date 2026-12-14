@@ -14,6 +14,7 @@ struct ContentPostList: View {
     @StateObject private var command = ContentCommand()
     @State private var manageBoards = false
     @State private var category = ""
+    @State private var retainedBoards: [String]?
     @State private var boardMotion = ContentFeedBoardMotion()
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -75,6 +76,7 @@ struct ContentPostList: View {
 
             }
         }
+        .onReceive(boardMotion.settleEnded) { retainedBoards = nil }
         .onChange(of: homeBoardSlugs) { boards in
             if categories.hasValue, !boards.contains(category) { selectBoard("") }
         }
@@ -180,6 +182,13 @@ struct ContentPostList: View {
         // Restore the saved page in the same transaction as the selected tab.
         // Do not transiently open the next board with the previous board's page.
         page = anchors.memory.position(board: slug, sort: sort)?.page ?? 1
+        // Keep the two live panes through release. Mounting a new far neighbor
+        // here starts its List and pager on the same run loop as the first tick.
+        let boards = homeBoardSlugs
+        if boardMotion.isSettling(on: slug), let origin = boards.firstIndex(of: category),
+           let next = boards.firstIndex(of: slug), abs(origin - next) == 1 {
+            retainedBoards = boards.enumerated().compactMap { abs($0.offset - origin) <= 1 ? $0.element : nil }
+        } else { retainedBoards = nil }
         category = slug
     }
     private func composePost() {
@@ -192,7 +201,8 @@ struct ContentPostList: View {
         let boards = homeBoardSlugs
         let selectedIndex = boards.firstIndex(of: category) ?? 0
         let adjacentBoards = boards.enumerated().filter { abs($0.offset - selectedIndex) <= 1 }.map(\.element)
-        let mountedBoards = adjacentBoards.contains(category) ? adjacentBoards : [category]
+        let retained = retainedBoards.flatMap { boardMotion.isSettling(on: category) && $0.contains(category) ? $0 : nil }
+        let mountedBoards = retained ?? (adjacentBoards.contains(category) ? adjacentBoards : [category])
         return GeometryReader { geometry in
             let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
             ZStack {
@@ -206,6 +216,15 @@ struct ContentPostList: View {
                                               selected: selectedIndex, stride: geometry.size.width * direction))
                 }
             }
+            // A List can extend into the horizontal safe area. Clip page seams
+            // only in X; rows still draw beneath both the header and tab bar.
+            .clipShape(BoardAperture())
+        }
+    }
+
+    private struct BoardAperture: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path(rect.insetBy(dx: 0, dy: -rect.height))
         }
     }
 
@@ -333,6 +352,7 @@ final class ContentFeedBoardMotion: ObservableObject {
     // Only page translations need display ticks. The rail observes gesture
     // changes and interpolates its own weights on release.
     let frames = ObservableObjectPublisher()
+    let settleEnded = PassthroughSubject<Void, Never>()
     #if os(iOS)
     private final class Driver: NSObject {
         weak var owner: ContentFeedBoardMotion?
@@ -361,6 +381,7 @@ final class ContentFeedBoardMotion: ObservableObject {
         if trace.visualChanged(from: visual) { visual = trace }
         let next = trace.settleID
         guard previous != next else { return }
+        if next == nil { settleEnded.send() }
         #if os(iOS)
         link?.invalidate()
         link = next.map { id in
@@ -574,6 +595,7 @@ struct ContentPagedList: View {
     @State private var restored = false
     @State private var isVisible = false
     @State private var owner: ContentFeedTicket?
+    @Namespace private var feedViewport
     @State private var visibleObservation = ContentFeedVisibleObservation()
     @State private var visiblePage: Int64
     @State private var jump = ContentFeedJump()
@@ -662,7 +684,7 @@ struct ContentPagedList: View {
                                 if let owner {
                                     GeometryReader { geometry in
                                         Color.clear.preference(key: ContentFeedRowsPreference.self, value: [
-                                            ContentFeedVisibleRow(ticket: owner, id: row.id, page: row.page, frame: geometry.frame(in: .global))
+                                            ContentFeedVisibleRow(ticket: owner, id: row.id, page: row.page, frame: geometry.frame(in: .named(feedViewport)))
                                         ])
                                     }.allowsHitTesting(false)
                                 }
@@ -722,9 +744,10 @@ struct ContentPagedList: View {
                 if pageJumpRequest?.scope != scope { pageJumpRequest = nil }
                 if let ticket = pageSheet.owner, !scope.contains(ticket) { pageSheet.cancel() }
             }
+            .coordinateSpace(name: feedViewport)
             .onPreferenceChange(ContentFeedRowsPreference.self) { rows in
                 let currentWindow = window
-                let viewportFrame = viewport.frame(in: .global)
+                let viewportFrame = CGRect(origin: .zero, size: viewport.size)
                 if operation == "feed", let ticket = owner, owns(ticket), case .success(let currentWindow) = currentWindow, let first = currentWindow.rows.first {
                     let frame = rows.first { $0.ticket == ticket && $0.id == first.id }?.frame
                     let atTop = NativeHomeTabInteraction.isAtTop(firstMinY: frame.map { Double($0.minY) },

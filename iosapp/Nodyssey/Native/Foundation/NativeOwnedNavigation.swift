@@ -178,6 +178,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         }
         let ids = [rootID] + path.map { Optional($0.id) }
         if ids != pages.map(\.id) {
+            if pages.count == 1, path.first?.route == "PostDetail" { rememberHomeEnd() }
             let oldPages = pages
             pages = ids.enumerated().map { index, id in
                 oldPages.first { $0.id == id } ?? Page(id: id, content: content(id, index == 0 ? nil : path[index - 1]))
@@ -233,6 +234,55 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         page.removeFromParent()
     }
 
+    // Hiding the tab bar can clamp a retained Home List to a smaller
+    // maximum. Restoring the inset does not undo that clamp. Only repair
+    // this exact displacement, never scroll changed data or a new owner.
+    private final class HomeEnd {
+        weak var list: UIScrollView?
+        let size: CGSize
+        let bounds: CGSize
+        let offset: CGPoint
+        let bottom: CGFloat
+        init(_ list: UIScrollView) {
+            self.list = list; size = list.contentSize; bounds = list.bounds.size
+            offset = list.contentOffset; bottom = list.adjustedContentInset.bottom
+        }
+    }
+    private var homeEnd: HomeEnd?
+
+    private func rememberHomeEnd() {
+        homeEnd = nil
+        guard stack == .home, active, pages.count == 1, let root = visible?.view,
+              root.window != nil else { return }
+        func owners(_ node: UIView) -> [UIScrollView] {
+            guard !node.isHidden, node.alpha > 0 else { return [] }
+            if let list = node as? UIScrollView, list.refreshControl != nil,
+               list.convert(list.bounds, to: root).contains(CGPoint(x: root.bounds.midX, y: root.bounds.midY)) {
+                return [list]
+            }
+            return node.subviews.flatMap { owners($0) }
+        }
+        let found = owners(root)
+        guard found.count == 1, let list = found.first, !list.isDragging, !list.isDecelerating,
+              list.contentSize.height > list.bounds.height,
+              abs(list.contentOffset.y - (list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom)) < 1 else { return }
+        homeEnd = HomeEnd(list)
+    }
+
+    private func reconcileHomeEnd() {
+        guard let end = homeEnd, stack == .home, active, !identityRevoked,
+              motion == nil, projection == nil, pages.count == 1, app.homePath.isEmpty,
+              app.sheet == nil, app.selectedTab == .home, let root = visible?.view,
+              let list = end.list, list.window != nil, list.isDescendant(of: root) else { return }
+        let drift = end.offset.y - list.contentOffset.y
+        guard !list.isTracking, !list.isDragging, !list.isDecelerating,
+              list.contentSize == end.size, list.bounds.size == end.bounds,
+              abs(list.adjustedContentInset.bottom - end.bottom) < 1,
+              drift > 1, drift <= end.bottom + 1 else { return }
+        homeEnd = nil
+        list.setContentOffset(end.offset, animated: false)
+    }
+
     private func showOnly(_ page: Page) {
         attach(page)
         page.surface.transform = .identity
@@ -242,6 +292,14 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         visible = page
         for case let other as Page in children where other !== page { detach(other) }
         restoreHomeBarIfNeeded()
+        guard stack == .home, pages.count == 1, let end = homeEnd else { return }
+        // A committed interactive pop can precede TabView's inset update.
+        // Limit the correction to this handoff, not a subsequent user scroll.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.homeEnd === end else { return }
+            self.reconcileHomeEnd()
+            self.homeEnd = nil
+        }
     }
 
     // An outgoing hosting controller can finish after TabView reads the new
@@ -332,6 +390,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     }
 
     private func revokeIdentity() {
+        homeEnd = nil
         guard isViewLoaded else { return }
         // A public authentication root keeps its WebKit owner through epoch
         // rotation. Never leave a pushed/private surface visible during revoke.
