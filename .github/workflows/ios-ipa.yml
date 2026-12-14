@@ -1,0 +1,197 @@
+# Historical workflow, frozen at its original settings. Do not dispatch.
+# Use ios-swiftui.yml for all new iOS builds.
+name: Historical (frozen) - Unsigned iPhone IPA only (no tests)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ios-swiftui-liquid-glass]
+    paths: ['.github/workflows/ios-ipa.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-only-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    # macos-26 arm64 had three pre-step hosted-capacity failures for this exact run.
+    # Keep Xcode 26.6/iPhoneOS 26.5 while using the published Intel capacity pool.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: ios-swiftui-konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: ios-swiftui-konan-${{ runner.os }}-${{ runner.arch }}-
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+      - name: Verify integrated shipping sources before device archive
+        run: |
+          xcodebuild -version
+          xcrun swift --version
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          pinned = {
+              "iosapp/Nodyssey/Native/Account/AccountSpaceScreens.swift": "3436788ddc6cc08e2345a249c5251c335b2324228a7944b4abb9c5b4972dffcc",
+              "iosapp/Nodyssey/Native/Account/NativeAccountScreens.swift": "40b2ecd2f3c734cabfaf15b35c08aa2beed7dd4404c126540c725514afa7aaaa",
+              "iosapp/Nodyssey/Native/Content/ContentCommon.swift": "eeed5364f356dce51ba3cdab1d68ddd0c20cb591ee7ad6703d3bb2d7b21a2638",
+              "iosapp/Nodyssey/Native/Content/ContentFeed.swift": "4a6129b7609db9a8c6342d158bd1b3204797a67beeef58b7520f69606e4b74d8",
+              "iosapp/Nodyssey/Native/Content/ContentNotifications.swift": "e4f109bbbfa9a0499c618f604532c7bd216af5818ef7be24dab8b7f2711f8e5d",
+              "iosapp/Nodyssey/Native/Content/ContentThread.swift": "d8ac4d3f9efc3d148b4a18401f814d9c932770f9063887e36d7243886c86af6c",
+              "iosapp/Nodyssey/Native/Foundation/NativeRootView.swift": "803ca1f5be842619f5877bdd15de91529e62c0ac88c5d5ca376a638a567f4459",
+              "iosapp/Nodyssey/Native/Foundation/NativeScreen.swift": "2bcf2ef2f425996922cc2372c7718ebbf4b2829c388f03b6386fa21f134cb3c5",
+              "iosapp/Nodyssey/Native/Foundation/NativePageCanvas.swift": "fc3ad8346371081ee77e493a135312096e376f48fe7b2dfe336169960a978141",
+              "iosapp/Nodyssey/Native/Foundation/NativeGlassSurface.swift": "345b35e4d8093b0547467f4f3d3698a82b8ef627069942788d8da5c9e4dea974",
+              "iosapp/Nodyssey/Native/Editing/EditorThreadReply.swift": "6a29dd2460f2bdc9c6eaaa61d17ad04e53fccc1730c7098cb7155fba1edeb03c",
+              "iosapp/Nodyssey/Native/Editing/Resources/Editor.xcstrings": "ccdbda37be1ca7bb0d44c290681c12f876e657b81433c905011b33bd161ef3e4"
+          }
+          sources = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(pathlib.Path('iosapp/Nodyssey/Native').rglob('*')) if p.is_file()}
+          for path, expected in pinned.items():
+              assert sources[path] == expected, path
+          subprocess.run(['git', 'diff', '--exit-code', 'HEAD', '--', 'iosapp/Nodyssey/Native'], check=True)
+          manifest = dict(commit=os.environ['GITHUB_SHA'], keyboard_source_pins=pinned, sources=sources)
+          (pathlib.Path(os.environ['RUNNER_TEMP']) / 'shipping-source-manifest.json').write_text(json.dumps(manifest, indent=2))
+          print(json.dumps(dict(commit=manifest['commit'], keyboard_source_pins=pinned, source_count=len(sources)), indent=2))
+          PY
+      - name: Archive full-feature unsigned iPhone application without tests
+        run: |
+          set -o pipefail
+          xcodebuild -project iosapp/Nodyssey.xcodeproj -scheme Nodyssey \
+            -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Nodyssey.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="1.2.30" CURRENT_PROJECT_VERSION="72" \
+            | tee "$RUNNER_TEMP/ipa-archive.log"
+      - name: Package actual device archive
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, plistlib, shutil, subprocess, zipfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          source = root / 'Nodyssey.xcarchive/Products/Applications/Nodyssey.app'
+          info = plistlib.loads((source / 'Info.plist').read_bytes())
+          executable = source / info['CFBundleExecutable']
+          subprocess.run(['xcrun', 'lipo', str(executable), '-verify_arch', 'arm64'], check=True)
+          subprocess.run(['xcrun', 'vtool', '-show-build', str(executable)], check=True)
+          assert info['CFBundleIdentifier'] == 'io.github.nodyssey', info['CFBundleIdentifier']
+          assert info['CFBundleShortVersionString'] == '1.2.30'
+          assert info['CFBundleVersion'] == '72'
+          assert info['MinimumOSVersion'] == '16.0'
+          assert info['CFBundleSupportedPlatforms'] == ['iPhoneOS']
+          payload = root / 'Payload'
+          if payload.exists():
+              shutil.rmtree(payload)
+          payload.mkdir()
+          shutil.copytree(source, payload / 'Nodyssey.app', symlinks=True)
+          ipa = root / 'Nodyssey-1.2.30-build72-unsigned.ipa'
+          subprocess.run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(payload), str(ipa)], check=True)
+
+          def macho_info(data):
+              # Return all (cputype, platform) pairs from thin/fat Mach-O files.
+              import struct
+              if len(data) < 4:
+                  return []
+              magic = struct.unpack_from('>I', data, 0)[0]
+              little = magic in (0xfeedface, 0xfeedfacf, 0xcafebabe, 0xcafebabf)
+              if magic in (0xcafebabe, 0xcafebabf):
+                  endian = '>'
+                  is64fat = magic == 0xcafebabf
+                  n = struct.unpack_from(endian + 'I', data, 4)[0]
+                  out = []
+                  off = 8
+                  for _ in range(n):
+                      cputype, cpusub, offset, size, align = struct.unpack_from(endian + 'IIIII', data, off)
+                      out += macho_info(data[offset:offset + size])
+                      off += 20
+                  return out
+              if magic == 0xbebafeca:
+                  endian = '<'
+                  n = struct.unpack_from(endian + 'I', data, 4)[0]
+                  out = []
+                  off = 8
+                  for _ in range(n):
+                      cputype, cpusub, offset, size, align = struct.unpack_from(endian + 'IIIII', data, off)
+                      out += macho_info(data[offset:offset + size])
+                      off += 20
+                  return out
+              if magic not in (0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe):
+                  return []
+              # The magic is read as big-endian.  Native little-endian Mach-O
+              # values (cefaedfe/cffaedfe) therefore need little-endian fields;
+              # the byte-swapped values (feedface/feedfacf) use big-endian.
+              endian = '>' if magic in (0xfeedface, 0xfeedfacf) else '<'
+              is64 = magic in (0xfeedfacf, 0xcffaedfe)
+              header = 32 if is64 else 28
+              cputype, cpusub, filetype, ncmds, sizeofcmds, flags = struct.unpack_from(endian + 'IIIIII', data, 4)
+              cursor = header
+              platforms = []
+              for _ in range(ncmds):
+                  cmd, cmdsize = struct.unpack_from(endian + 'II', data, cursor)
+                  if cmd == 0x32 and cmdsize >= 24:
+                      platform = struct.unpack_from(endian + 'I', data, cursor + 8)[0]
+                      platforms.append(platform)
+                  cursor += cmdsize
+              return [(cputype, p) for p in platforms]
+
+          members = []
+          with zipfile.ZipFile(ipa) as z:
+              assert z.testzip() is None
+              names = z.namelist()
+              assert 'Payload/Nodyssey.app/Info.plist' in names
+              assert all(not n.startswith(('/', '\\')) and '..' not in pathlib.PurePosixPath(n).parts for n in names)
+              assert not any(n.endswith('embedded.mobileprovision') for n in names)
+              assert not any('/_CodeSignature/' in n or n.endswith('/_CodeSignature') for n in names)
+              assert not any('/Frameworks/' in n or n.startswith('Payload/Nodyssey.app/Frameworks/') for n in names), 'embedded frameworks are not allowed'
+              for name in names:
+                  if name.endswith('/'):
+                      continue
+                  data = z.read(name)
+                  if data[:4] in (b'\xfe\xed\xfa\xce', b'\xfe\xed\xfa\xcf', b'\xce\xfa\xed\xfe', b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca'):
+                      macho = macho_info(data)
+                      assert macho, name
+                      assert all(cpu == 0x0100000c and platform == 2 for cpu, platform in macho), (name, macho)
+                      members.append(name)
+          assert members, 'no arm64 iPhoneOS Mach-O payload found'
+          archive_log = root / 'ipa-archive.log'
+          log_text = archive_log.read_text(errors='replace')
+          assert '** ARCHIVE SUCCEEDED **' in log_text
+          native_swift = sorted(str(p.relative_to('iosapp/Nodyssey')) for p in pathlib.Path('iosapp/Nodyssey/Native').rglob('*.swift'))
+          missing_sources = [name for name in native_swift if pathlib.Path(name).name not in log_text]
+          assert not missing_sources, f'shipping Swift sources absent from archive log: {missing_sources[:10]}'
+          manifest = dict(ipa_filename=ipa.name, ipa_path=ipa.name, commit=os.environ['GITHUB_SHA'], bundle_id=info['CFBundleIdentifier'], version=info['CFBundleShortVersionString'], build=info['CFBundleVersion'], minimum_os=info['MinimumOSVersion'], supported_platforms=info['CFBundleSupportedPlatforms'], bytes=ipa.stat().st_size, sha256=hashlib.sha256(ipa.read_bytes()).hexdigest(), configuration='Debug', tests_run=False, signed=False, embedded_provisioning_profile=False, embedded_framework_count=0, macho_members=members, archive_succeeded=True, shipping_swift_source_count=len(native_swift), shipping_swift_source_log_missing=missing_sources, storage_namespace='io.github.nodyssey.single-local-v1', acceptance='Internal archive only; device login, scrolling, overlay installation and full original-page parity unverified')
+          (root / 'ipa-manifest.json').write_text(json.dumps(manifest, indent=2))
+          print(json.dumps(manifest, indent=2))
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nodyssey-swiftui-full-unsigned
+          path: |
+            ${{ runner.temp }}/Nodyssey-1.2.30-build72-unsigned.ipa
+            ${{ runner.temp }}/ipa-manifest.json
+            ${{ runner.temp }}/shipping-source-manifest.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nodyssey-ipa-build-log
+          path: ${{ runner.temp }}/ipa-archive.log
+          if-no-files-found: ignore
+          retention-days: 14
+      - if: always()
+        run: ./gradlew --stop

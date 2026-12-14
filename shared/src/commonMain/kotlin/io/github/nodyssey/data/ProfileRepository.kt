@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -229,19 +230,24 @@ class NetworkProfileRepository(
         return raw.copy(uid = raw.uid ?: uid).toProfile()
     }
 
-    internal fun parseProfilePage(html: String): RawProfile =
-        parseProfileJson(SiteBootstrap.decode(html))
-            ?: throw SiteException(SiteError.Unparsable)
-
-    internal fun parseProfileJson(body: String): RawProfile? {
-        val root =
-            try {
-                json.parseToJsonElement(body)
-            } catch (exception: IllegalArgumentException) {
-                throw SiteException(SiteError.Unparsable, exception)
-            }
-        return root.findProfileObject()?.toRawProfile()
+    internal fun parseProfilePage(html: String): RawProfile {
+        val root = parseRoot(SiteBootstrap.decode(html))
+        // An explicit guest must win over any unrelated member embedded elsewhere on the page.
+        val user = (root as? JsonObject)?.get("user")
+        if (user == JsonNull || (user is JsonObject && user.isEmpty())) {
+            throw SiteException(SiteError.LoginRequired)
+        }
+        return root.findProfileObject()?.toRawProfile() ?: throw SiteException(SiteError.Unparsable)
     }
+
+    internal fun parseProfileJson(body: String): RawProfile? = parseRoot(body).findProfileObject()?.toRawProfile()
+
+    private fun parseRoot(body: String): JsonElement =
+        try {
+            json.parseToJsonElement(body)
+        } catch (exception: IllegalArgumentException) {
+            throw SiteException(SiteError.Unparsable, exception)
+        }
 
     private fun RawProfile.merge(newer: RawProfile?): RawProfile {
         if (newer == null) return this

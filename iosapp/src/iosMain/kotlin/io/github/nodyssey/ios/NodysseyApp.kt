@@ -1,9 +1,8 @@
 package io.github.nodyssey.ios
 
-import coil3.ImageLoader
-import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import io.github.nodyssey.core.NodeSeekSite
+import io.github.nodyssey.ios.native.supplementForeground
 import io.github.nodyssey.nativeShellViewController
 import io.github.nodyssey.ui.settings.IosActiveSite
 import io.github.plaza.core.net.resolveWebKitUserAgent
@@ -61,6 +60,7 @@ object NodysseyApp {
      * find a container. [ensureContainer] builds it for whichever gets here first.
      */
     private var container: IosAppContainer? = null
+    private var services: IosGlobalServices? = null
     private var containerBuild: Deferred<IosAppContainer>? = null
 
     private var root: UIViewController? = null
@@ -79,6 +79,25 @@ object NodysseyApp {
      * traps if a `BGTaskScheduler` handler is registered after launch completes.
      */
     fun registerBackgroundTasks() = offlineScheduler.register()
+
+    /** Public bootstrap only. Object initialization installs the real active site before this read. */
+    internal fun nativeSiteMetadata(): kotlinx.serialization.json.JsonObject =
+        io.github.nodyssey.ios.native.supplementSiteRequest(
+            "site.get",
+            kotlinx.serialization.json.JsonObject(emptyMap()),
+            io.github.nodyssey.core.ActiveSite.current,
+            { platform.Foundation.NSUserDefaults.standardUserDefaults.stringForKey("active_site") },
+            { error("Site metadata is read-only") },
+        )!!
+
+    /** Native scene activation: resume offline work without constructing any Compose controller. */
+    internal suspend fun nativeForeground() = supplementForeground(
+        ready = {
+            ensureContainer().privateBoundary.reconcile()
+            Unit
+        },
+        onLaunch = { offlineScheduler.onLaunch() },
+    )
 
     fun start(onReady: (UIViewController) -> Unit) {
         root?.let {
@@ -107,21 +126,27 @@ object NodysseyApp {
     suspend fun ensureContainer(): IosAppContainer {
         container?.let { return it }
         val pending = containerBuild ?: scope.async { buildContainer() }.also { containerBuild = it }
-        return pending.await()
+        return try {
+            pending.await()
+        } catch (failure: Throwable) {
+            if (containerBuild === pending) containerBuild = null
+            throw failure
+        }
     }
 
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
     private suspend fun buildContainer(): IosAppContainer {
-        // The `User-Agent` has to be the one WebKit sends, or a `cf_clearance` earned in the sign-in
-        // browser is rejected on the next API call, and WebKit will only say so asynchronously — so
-        // the graph is built after that answer rather than around a guess. See `resolveWebKitUserAgent`.
-        val graph =
-            IosAppContainer(
-                userAgent = resolveWebKitUserAgent(NodeSeekSite.CONFIG),
-                offlineScheduler = offlineScheduler,
-            )
-        // Set before the first composition asks for an image, and once: `setSafe` is a no-op if
-        // something already installed a loader, which is what makes a second call harmless.
-        SingletonImageLoader.setSafe { context -> imageLoader(context, graph) }
+        val globals = services ?: IosGlobalServices(
+            userAgent = resolveWebKitUserAgent(NodeSeekSite.CONFIG),
+            offlineScheduler = offlineScheduler,
+        ).also { services = it }
+        // Resolve the fixed versioned root before any local repository can open storage.
+        val graph = IosAppContainer(globals, singleLocalProfileDirectory())
+        globals.active = graph
+        graph.lifetime.start()
+        graph.privateBoundary.reconcile()
+        SingletonImageLoader.setUnsafe(graph.imageLoader)
+        offlineScheduler.attach(graph.privateBoundary)
         container = graph
         containerBuild = null
         return graph
@@ -146,7 +171,4 @@ object NodysseyApp {
         offlineScheduler.onLaunch()
         return controller
     }
-
-    private fun imageLoader(context: PlatformContext, container: IosAppContainer): ImageLoader =
-        nodysseyImageLoader(context) { container.urlSession }
 }

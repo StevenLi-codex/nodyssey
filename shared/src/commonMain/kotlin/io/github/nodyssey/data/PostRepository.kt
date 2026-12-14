@@ -6,6 +6,7 @@ import androidx.paging.LoadStates
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
+import androidx.paging.PagingSource
 import androidx.paging.map
 import io.github.nodyssey.data.local.CacheSessionEntity
 import io.github.nodyssey.data.local.CommentEntity
@@ -28,13 +29,22 @@ import io.github.plaza.core.AppClock
 import io.github.plaza.core.net.SiteError
 import io.github.plaza.core.net.SiteException
 import io.github.plaza.core.runCatchingExceptCancellation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * One row as the list renders it: the post, plus what the user has already seen of it.
@@ -53,6 +63,32 @@ data class FeedPost(
      */
     val page: Int? = null,
 )
+
+/** Observation-local provenance; a generation is eligible only after a successful Room commit. */
+class FeedPagingGeneration(
+    val data: PagingData<FeedPost>,
+    val afterRemoteRefresh: kotlinx.coroutines.flow.StateFlow<Boolean>,
+    val refreshToken: kotlinx.coroutines.flow.StateFlow<String?> = kotlinx.coroutines.flow.MutableStateFlow(null),
+)
+
+/** Transient command admission, never persisted. A second intention cannot cancel a held refresh. */
+class FeedRefreshRequests {
+    private val active = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val token: String? get() = active.value
+    fun begin(token: String): Boolean = token.isNotBlank() && active.compareAndSet(null, token)
+    fun presented(token: String) {
+        active.compareAndSet(token, null)
+    }
+    fun failed(token: String?) {
+        active.compareAndSet(token, null)
+    }
+}
+
+/** Preserved through the private boundary; no row IDs, clocks or load-state latches are receipts. */
+class FeedPagingFlow(
+    val generations: Flow<FeedPagingGeneration>,
+    val refreshRequests: FeedRefreshRequests? = null,
+) : Flow<PagingData<FeedPost>> by generations.map({ it.data })
 
 /**
  * One line of the browsing history.
@@ -109,12 +145,25 @@ interface PostRepository {
      * @param startPage where the window begins. Callers that simply want the feed leave it alone; it
      * is 首页翻页栏 that asks for anything else, and asking for a different one is what replaces the
      * stored window rather than appending to it.
+     * @param forceInitialRefresh explicit user intent to fetch even a fresh cached window. Applies
+     * only to the initial refresh in each collection; reveal changes retain that same mediator.
+     * Do not also issue a
+     * paging refresh; clear this one-shot argument before a later ordinary observation.
      */
     fun feed(
         categorySlug: String?,
         sort: FeedSort,
         startPage: Int = FeedRemoteMediator.FIRST_PAGE,
+        forceInitialRefresh: Boolean = false,
     ): Flow<PagingData<FeedPost>>
+
+    /** iOS-only explicit opt-in. Other implementations retain their ordinary feed semantics. */
+    fun feedWithRefreshReceipts(
+        categorySlug: String?,
+        sort: FeedSort,
+        startPage: Int = FeedRemoteMediator.FIRST_PAGE,
+        forceInitialRefresh: Boolean = false,
+    ): Flow<PagingData<FeedPost>> = feed(categorySlug, sort, startPage, forceInitialRefresh)
 
     /**
      * How many pages the site last said this feed has; 1 until a page has been stored.
@@ -159,6 +208,10 @@ interface PostRepository {
         categorySlug: String?,
         sort: FeedSort,
     ): Flow<PagingData<FeedPost>>
+
+    /** Retained clients may request presentation receipts; ordinary search keeps its existing Pager. */
+    fun searchFeedWithRefreshReceipts(query: String, categorySlug: String?, sort: FeedSort): Flow<PagingData<FeedPost>> =
+        searchFeed(query, categorySlug, sort)
 
     /** Searches the local feed cache by title or author. */
     fun search(query: String): Flow<List<FeedPost>>
@@ -223,6 +276,16 @@ interface PostRepository {
         postId: Long,
         page: Int,
     )
+
+    /**
+     * Performs a new network-only reaction read and awaits its cache write before returning coverage.
+     * Unsupported implementations fail closed; ordinary offline loads cannot supply this receipt.
+     * Session-bound wrappers must delegate under their existing session barrier.
+     */
+    suspend fun reconcileThreadReactions(
+        postId: Long,
+        page: Int,
+    ): ThreadReactionRead = throw UnsupportedOperationException("Network-only reaction reconciliation is not supported")
 
     /** True when the cached thread is recent enough that opening it need not hit the network. */
     suspend fun isThreadFresh(postId: Long): Boolean
@@ -329,6 +392,14 @@ interface PostRepository {
     suspend fun clearReadHistory()
 }
 
+/** Coverage from one successful network response, never from the merged cached thread. */
+data class ThreadReactionRead(
+    val postId: Long,
+    val page: Int,
+    val commentIds: List<Long>,
+    val openingCommentId: Long?,
+)
+
 @OptIn(ExperimentalPagingApi::class, ExperimentalCoroutinesApi::class)
 class OfflineFirstPostRepository(
     private val database: NodeSeekDatabase,
@@ -377,9 +448,19 @@ class OfflineFirstPostRepository(
         categorySlug: String?,
         sort: FeedSort,
         startPage: Int,
+        forceInitialRefresh: Boolean,
     ): Flow<PagingData<FeedPost>> {
         val feedKey = feedKeyFor(categorySlug, sort)
-        return pagedFeed(feedKey, startPage) { page -> remote.loadList(categorySlug, page, sort) }
+        return pagedFeed(feedKey, startPage, forceInitialRefresh) { page -> remote.loadList(categorySlug, page, sort) }
+    }
+
+    override fun feedWithRefreshReceipts(
+        categorySlug: String?,
+        sort: FeedSort,
+        startPage: Int,
+        forceInitialRefresh: Boolean,
+    ): Flow<PagingData<FeedPost>> = pagedFeed(feedKeyFor(categorySlug, sort), startPage, forceInitialRefresh, true) { page ->
+        remote.loadList(categorySlug, page, sort)
     }
 
     override fun feedTotalPages(
@@ -410,11 +491,16 @@ class OfflineFirstPostRepository(
         query: String,
         categorySlug: String?,
         sort: FeedSort,
-    ): Flow<PagingData<FeedPost>> {
+    ): Flow<PagingData<FeedPost>> = searchPager(query, categorySlug, sort, refreshReceipts = false)
+
+    override fun searchFeedWithRefreshReceipts(query: String, categorySlug: String?, sort: FeedSort): Flow<PagingData<FeedPost>> =
+        searchPager(query, categorySlug, sort, refreshReceipts = true)
+
+    private fun searchPager(query: String, categorySlug: String?, sort: FeedSort, refreshReceipts: Boolean): Flow<PagingData<FeedPost>> {
         val normalized = query.trim()
         if (normalized.isEmpty()) return flowOf(emptyLoadedPagingData())
         val feedKey = searchFeedKeyFor(normalized, categorySlug, sort)
-        return pagedFeed(feedKey) { page ->
+        return pagedFeed(feedKey, refreshReceipts = refreshReceipts) { page ->
             // Swept on the first page only, which is where a refresh always starts: appends have
             // nothing to sweep, and doing it here rather than at submit time keeps it on the
             // mediator's dispatcher, inside the load that is about to write the replacement.
@@ -429,32 +515,117 @@ class OfflineFirstPostRepository(
     }
 
     /**
-     * One pager shape for every list of posts, so a feed and a search can never drift apart.
-     *
-     * Flipping 临时显示被屏蔽内容 builds a new pager rather than filtering an existing one, because the
-     * paging window is what the query decides: reveal has to change which rows exist, not which of
-     * the loaded ones are drawn. The rows themselves are already in Room either way, so the reveal
-     * costs a re-query and not a request.
+     * Reveal changes invalidate only the Room source, not the Pager/mediator. SQL filtering must
+     * retain its row-count/placeholder semantics (PagingData.filter cannot express that).
      */
     private fun pagedFeed(
         feedKey: String,
         startPage: Int = FeedRemoteMediator.FIRST_PAGE,
+        forceInitialRefresh: Boolean = false,
+        refreshReceipts: Boolean = false,
         loadPage: suspend (page: Int) -> PostListPage,
-    ): Flow<PagingData<FeedPost>> =
-        showBlockedContent.distinctUntilChanged().flatMapLatest { includeBlocked ->
-            Pager(
-                config = FEED_PAGING_CONFIG,
-                remoteMediator =
-                FeedRemoteMediator(
-                    feedKey = feedKey,
-                    database = database,
-                    clock = clock,
-                    startPage = startPage,
-                    loadPage = loadPage,
-                ),
-                pagingSourceFactory = { database.feedDao().pagingSource(feedKey, includeBlocked) },
-            ).flow
-        }.map { pagingData -> pagingData.map(FeedPostRow::toFeedPost) }
+    ): Flow<PagingData<FeedPost>> {
+        // Keep ordinary paging unchanged; only opt-in observations need receipts.
+        if (!forceInitialRefresh && !refreshReceipts) {
+            return showBlockedContent.distinctUntilChanged().flatMapLatest { includeBlocked ->
+                Pager(
+                    config = FEED_PAGING_CONFIG,
+                    remoteMediator = FeedRemoteMediator(feedKey, database, clock, startPage, loadPage = loadPage),
+                    pagingSourceFactory = { database.feedDao().pagingSource(feedKey, includeBlocked) },
+                ).flow
+            }.map { it.map(FeedPostRow::toFeedPost) }
+        }
+        val requests = if (refreshReceipts) FeedRefreshRequests() else null
+        return FeedPagingFlow(
+            channelFlow {
+                val transaction = Mutex()
+                var committed = false
+                var committedToken: String? = null
+                var includeBlocked = false
+                var activeSource: PagingSource<Int, FeedPostRow>? = null
+                val ready = CompletableDeferred<Unit>()
+                val generations = Channel<Pair<kotlinx.coroutines.flow.StateFlow<Boolean>, kotlinx.coroutines.flow.StateFlow<String?>>>(Channel.UNLIMITED)
+                val settings = launch(start = CoroutineStart.UNDISPATCHED) {
+                    showBlockedContent.distinctUntilChanged().collect { reveal ->
+                        transaction.withLock {
+                            includeBlocked = reveal
+                            activeSource?.invalidate()
+                            ready.complete(Unit)
+                        }
+                    }
+                }
+                ready.await()
+                try {
+                    Pager(
+                        config = FEED_PAGING_CONFIG,
+                        remoteMediator = FeedRemoteMediator(
+                            feedKey = feedKey,
+                            database = database,
+                            clock = clock,
+                            startPage = startPage,
+                            forceInitialRefresh = forceInitialRefresh,
+                            refreshTransactionForLoad = {
+                                // Capture BEFORE the remote suspends, not when its response commits.
+                                val token = requests?.token
+                                val commit: suspend (suspend () -> Unit) -> Unit = { write ->
+                                    transaction.withLock {
+                                        write()
+                                        currentCoroutineContext().ensureActive()
+                                        committed = true
+                                        committedToken = token
+                                        // Identical and empty commits must install a new generation too.
+                                        activeSource?.invalidate()
+                                    }
+                                }
+                                commit
+                            },
+                            loadPage = loadPage,
+                        ),
+                        pagingSourceFactory = {
+                            val receipt = kotlinx.coroutines.flow.MutableStateFlow(false)
+                            val tokenReceipt = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+                            // Factory itself does not suspend. The REFRESH load serializes its Room query
+                            // with commit/settings, so its immutable result has unambiguous provenance.
+                            val source = object : PagingSource<Int, FeedPostRow>() {
+                                // Paging asks the NEW source for its key before its first load. Create
+                                // Room's delegate now to retain its clipped-anchor calculation; queries
+                                // still run only inside the transaction/settings barrier below.
+                                private val room = database.feedDao().pagingSource(feedKey, includeBlocked)
+                                init {
+                                    room.registerInvalidatedCallback { invalidate() }
+                                    registerInvalidatedCallback { room.invalidate() }
+                                }
+                                override val jumpingSupported get() = room.jumpingSupported
+                                override fun getRefreshKey(state: androidx.paging.PagingState<Int, FeedPostRow>): Int? =
+                                    room.getRefreshKey(state)
+                                override suspend fun load(params: LoadParams<Int>): LoadResult<Int, FeedPostRow> = transaction.withLock {
+                                    if (invalid) return@withLock LoadResult.Invalid()
+                                    val result = room.load(params)
+                                    if (params is LoadParams.Refresh && result is LoadResult.Page && !invalid) {
+                                        receipt.value = committed
+                                        tokenReceipt.value = committedToken
+                                    }
+                                    result
+                                }
+                            }
+                            activeSource = source
+                            check(generations.trySend(receipt to tokenReceipt).isSuccess)
+                            source
+                        },
+                    ).flow.collect { data ->
+                        val receipt = generations.receive()
+                        send(FeedPagingGeneration(data.map(FeedPostRow::toFeedPost), receipt.first, receipt.second))
+                    }
+                } finally {
+                    settings.cancel()
+                    // The eager Room delegate owns an invalidation observer even before load().
+                    activeSource?.invalidate()
+                    generations.close()
+                }
+            },
+            requests,
+        )
+    }
 
     override fun search(query: String): Flow<List<FeedPost>> {
         val escaped = query.trim().escapeLikePattern()
@@ -540,6 +711,25 @@ class OfflineFirstPostRepository(
         page: Int,
     ) = loadThreadPage(postId, page, replacesWindow = false)
 
+    override suspend fun reconcileThreadReactions(
+        postId: Long,
+        page: Int,
+    ): ThreadReactionRead {
+        require(postId > 0 && page > 0)
+        currentCoroutineContext().ensureActive()
+        val detail = remote.loadDetail(postId, page)
+        currentCoroutineContext().ensureActive()
+        require(detail.postId == postId && detail.page == page) { "Reaction response identity mismatch" }
+        saveThreadPage(postId, page, detail, clock.nowMillis(), replacesWindow = false)
+        currentCoroutineContext().ensureActive()
+        return ThreadReactionRead(
+            postId = postId,
+            page = page,
+            commentIds = detail.comments.mapNotNull { it.takeIf { content -> content.reactions != null }?.commentId },
+            openingCommentId = detail.body?.takeIf { it.reactions != null }?.commentId,
+        )
+    }
+
     private suspend fun loadThreadPage(
         postId: Long,
         page: Int,
@@ -552,6 +742,16 @@ class OfflineFirstPostRepository(
                     stored.detail to stored.downloadedAtMillis
                 }.getOrThrow()
         val (detail, cachedAtMillis) = fetched
+        saveThreadPage(postId, page, detail, cachedAtMillis, replacesWindow)
+    }
+
+    private suspend fun saveThreadPage(
+        postId: Long,
+        page: Int,
+        detail: PostDetail,
+        cachedAtMillis: Long,
+        replacesWindow: Boolean,
+    ) {
         database.postDetailDao().saveThreadPage(
             postId = postId,
             title = detail.title,

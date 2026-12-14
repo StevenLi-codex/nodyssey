@@ -2,6 +2,7 @@
 
 package io.github.nodyssey.ios
 
+import io.github.plaza.core.image.SvgRasterPipeline
 import io.github.plaza.core.image.SvgSize
 import io.github.plaza.core.toByteArray
 import io.github.plaza.core.toNSData
@@ -9,14 +10,21 @@ import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import platform.CoreFoundation.CFDataCreateMutable
+import platform.CoreFoundation.CFDataGetBytePtr
+import platform.CoreFoundation.CFDataGetLength
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFStringCreateWithCString
+import platform.CoreFoundation.kCFStringEncodingUTF8
 import platform.CoreGraphics.CGBitmapContextCreate
 import platform.CoreGraphics.CGBitmapContextCreateImage
 import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
@@ -27,6 +35,7 @@ import platform.CoreGraphics.CGContextScaleCTM
 import platform.CoreGraphics.CGDataProviderCreateWithData
 import platform.CoreGraphics.CGDataProviderRelease
 import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageRef
 import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGPDFDocumentCreateWithProvider
 import platform.CoreGraphics.CGPDFDocumentGetPage
@@ -37,10 +46,12 @@ import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.kCGPDFMediaBox
 import platform.Foundation.NSData
 import platform.Foundation.NSError
+import platform.Foundation.NSThread
 import platform.Foundation.base64EncodedStringWithOptions
+import platform.ImageIO.CGImageDestinationAddImage
+import platform.ImageIO.CGImageDestinationCreateWithData
+import platform.ImageIO.CGImageDestinationFinalize
 import platform.UIKit.UIColor
-import platform.UIKit.UIImage
-import platform.UIKit.UIImagePNGRepresentation
 import platform.UIKit.UIScrollViewContentInsetAdjustmentBehavior
 import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationDelegateProtocol
@@ -49,8 +60,10 @@ import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 import platform.WebKit.WKWebsiteDataStore
 import platform.darwin.NSObject
+import platform.posix.memcpy
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import kotlin.time.TimeSource
 
 /**
  * Draws an SVG the way the site's own readers see it, by asking WebKit.
@@ -75,11 +88,11 @@ import kotlin.math.roundToInt
  * out to hide it. `createPDF` renders the page itself, offscreen, with the view in no window at all;
  * the page comes back as vector, and rasterising it here is the one place the output size is decided.
  *
- * **One at a time.** The [gate] holds this to a single render: a feed scrolling past twenty badges
+ * **One at a time.** The [pipeline] holds this to a single render: a feed scrolling past twenty badges
  * must not have twenty web views alive at once, and each of these is a process.
  */
 internal class WebKitSvgRasterizer {
-    private val gate = Mutex()
+    private val pipeline = SvgRasterPipeline(Dispatchers.Main, Dispatchers.Default)
 
     /**
      * Renders [markup] into PNG bytes [widthPx] × [heightPx], or null when it could not be done — a
@@ -93,50 +106,89 @@ internal class WebKitSvgRasterizer {
         intrinsic: SvgSize,
         widthPx: Int,
         heightPx: Int,
-    ): ByteArray? =
-        gate.withLock {
-            // WebKit's own API contract: a `WKWebView` is a main-thread object from `init` onwards.
-            withContext(Dispatchers.Main) {
-                withTimeoutOrNull(RENDER_TIMEOUT_MILLIS) { render(markup, intrinsic, widthPx, heightPx) }
-            }
-        }
-
-    private suspend fun render(
-        markup: ByteArray,
-        intrinsic: SvgSize,
-        widthPx: Int,
-        heightPx: Int,
+        diagnostic: ((String) -> Unit)? = null,
     ): ByteArray? {
-        // The frame is the document's own size, in points, so that one CSS pixel is one point and the
-        // page needs no scaling of its own. Nothing is drawn at this size — the PDF is vector, and the
-        // pixels are decided when it is rasterised — so a big document costs no memory here.
-        val frame = CGRectMake(0.0, 0.0, intrinsic.width.toDouble(), intrinsic.height.toDouble())
-        val webView = offscreenWebView(frame)
-        // Held for the length of the render: `navigationDelegate` is a weak reference, and a delegate
-        // that only the web view knows about is deallocated before it is ever called back.
-        val delegate = LoadDelegate()
-        webView.navigationDelegate = delegate
-        try {
-            val page = wrapperPage(markup, intrinsic)
-            if (!delegate.awaitLoad { webView.loadHTMLString(page, baseURL = null) }) return null
-            val pdf = printToPdf(webView, frame) ?: return null
-            return pdf.toByteArray().toPng(widthPx, heightPx)
-        } finally {
-            webView.stopLoading()
-            webView.navigationDelegate = null
+        val trace = RenderTrace(diagnostic)
+        return trace.stage("pipeline") {
+            pipeline.render(
+                widthPx,
+                heightPx,
+                // WebKit init/load/PDF and finally cleanup all finish on Main. Only immutable PDF data
+                // crosses to the worker; even its copy to a Kotlin byte array happens off Main.
+                capture = { trace.stage("capture") { renderPdf(markup, intrinsic, trace) } },
+                rasterize = { pdf ->
+                    trace.stage("worker") {
+                        val job = currentCoroutineContext()
+                        job.ensureActive()
+                        autoreleasepool {
+                            if (pdf.length > Int.MAX_VALUE.toULong()) return@autoreleasepool null
+                            pdf.toByteArray().toPng(widthPx, heightPx, trace) { job.ensureActive() }
+                        }
+                    }
+                },
+            )
         }
     }
 
-    private fun offscreenWebView(frame: CValue<CGRect>): WKWebView {
+    private suspend fun renderPdf(
+        markup: ByteArray,
+        intrinsic: SvgSize,
+        trace: RenderTrace,
+    ): NSData? {
+        if (!intrinsic.width.isFinite() || !intrinsic.height.isFinite() ||
+            intrinsic.width <= 0f || intrinsic.height <= 0f
+        ) {
+            return null
+        }
+        // The frame is the document's own size, in points, so that one CSS pixel is one point and the
+        // page needs no scaling of its own. Nothing is drawn at this size — the PDF is vector, and the
+        // pixels are decided when it is rasterised. The bitmap budget does not bound WebKit layout,
+        // embedded image decoding, SVG filters, PDF data or encoder scratch allocations.
+        val frame = CGRectMake(0.0, 0.0, intrinsic.width.toDouble(), intrinsic.height.toDouble())
+        trace.event("webview.create")
+        val webView = offscreenWebView(frame, trace)
+        // Held for the length of the render: `navigationDelegate` is a weak reference, and a delegate
+        // that only the web view knows about is deallocated before it is ever called back.
+        val delegate = LoadDelegate(trace)
+        webView.navigationDelegate = delegate
+        try {
+            val page = wrapperPage(markup, intrinsic)
+            trace.event("navigation.request")
+            if (!delegate.awaitLoad {
+                    val navigation = webView.loadHTMLString(page, baseURL = null)
+                    trace.event(if (navigation == null) "navigation.rejected" else "navigation.submitted")
+                }
+            ) {
+                return null
+            }
+            return printToPdf(webView, frame, trace)
+        } finally {
+            // Read only at unwind: WKWebView's delegate is weak. Distinguish a lost delegate from
+            // a serviced run loop whose WebContent process never called back; do not retain it via
+            // a new strong reference across the suspension merely to make this probe pass.
+            trace.event(if (webView.navigationDelegate == null) "navigation.delegate_missing" else "navigation.delegate_present")
+            webView.stopLoading()
+            webView.navigationDelegate = null
+            trace.event("webview.cleaned")
+        }
+    }
+
+    private fun offscreenWebView(frame: CValue<CGRect>, trace: RenderTrace): WKWebView {
+        trace.event("configuration.create")
         val configuration =
             WKWebViewConfiguration().apply {
+                trace.event("configuration.created")
                 // Nothing about this render should outlive it, and nothing about the reader's session
                 // belongs in it: a document in secure static mode can reach neither, and a data store
                 // of its own makes that true of the web view as well.
+                trace.event("datastore.create")
                 websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore()
+                trace.event("datastore.assigned")
                 defaultWebpagePreferences.allowsContentJavaScript = false
             }
+        trace.event("webview.initialize")
         return WKWebView(frame = frame, configuration = configuration).apply {
+            trace.event("webview.initialized")
             // An SVG is drawn over whatever is behind it — a card on a dark theme included — so the
             // page, the view and its scroll view all have to stop painting white.
             setOpaque(false)
@@ -146,15 +198,18 @@ internal class WebKitSvgRasterizer {
             scrollView.contentInsetAdjustmentBehavior =
                 UIScrollViewContentInsetAdjustmentBehavior.UIScrollViewContentInsetAdjustmentNever
             setUserInteractionEnabled(false)
+            trace.event("webview.configured")
         }
     }
 
     /** The loaded page as a one-page PDF of exactly [frame], or null when WebKit refused. */
-    private suspend fun printToPdf(webView: WKWebView, frame: CValue<CGRect>): NSData? =
+    private suspend fun printToPdf(webView: WKWebView, frame: CValue<CGRect>, trace: RenderTrace): NSData? =
         suspendCancellableCoroutine { continuation ->
             val configuration = WKPDFConfiguration().apply { rect = frame }
-            webView.createPDFWithConfiguration(configuration) { data, _ ->
-                continuation.resume(data)
+            trace.event("pdf.request")
+            webView.createPDFWithConfiguration(configuration) { data, error ->
+                trace.event(if (data == null) "pdf.callback.null" else "pdf.callback.data", error)
+                if (continuation.isActive) continuation.resume(data)
             }
         }
 
@@ -165,38 +220,54 @@ internal class WebKitSvgRasterizer {
      * No flip: a bitmap context and a PDF page both put their origin in the bottom-left corner, and
      * the flip this had at first drew the card upside down.
      */
-    private fun ByteArray.toPng(widthPx: Int, heightPx: Int): ByteArray? =
+    private fun ByteArray.toPng(widthPx: Int, heightPx: Int, trace: RenderTrace, checkActive: () -> Unit): ByteArray? =
         usePinned { pinned ->
+            checkActive()
+            trace.event("pdf.bytes")
+            if (isEmpty()) return@usePinned null
+            trace.event("pdf.provider")
             val provider = CGDataProviderCreateWithData(null, pinned.addressOf(0), size.toULong(), null)
+                ?: return@usePinned null
+            trace.event("pdf.document")
             val document = CGPDFDocumentCreateWithProvider(provider)
             CGDataProviderRelease(provider)
             if (document == null) return@usePinned null
             try {
+                trace.event("pdf.page")
                 val page = CGPDFDocumentGetPage(document, 1u) ?: return@usePinned null
+                trace.event("pdf.bounds")
                 val box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox)
                 val boxWidth = box.useContents { size.width }
                 val boxHeight = box.useContents { size.height }
-                if (boxWidth <= 0.0 || boxHeight <= 0.0) return@usePinned null
+                if (!boxWidth.isFinite() || !boxHeight.isFinite() || boxWidth <= 0.0 || boxHeight <= 0.0) return@usePinned null
 
-                val colorSpace = CGColorSpaceCreateDeviceRGB()
+                checkActive()
+                trace.event("bitmap.colorspace")
+                val colorSpace = CGColorSpaceCreateDeviceRGB() ?: return@usePinned null
+                trace.event("bitmap.context")
                 val context =
                     CGBitmapContextCreate(
                         data = null,
                         width = widthPx.toULong(),
                         height = heightPx.toULong(),
                         bitsPerComponent = 8u,
-                        bytesPerRow = 0u,
+                        bytesPerRow = widthPx.toULong() * 4u,
                         space = colorSpace,
                         bitmapInfo = CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value,
                     )
                 CGColorSpaceRelease(colorSpace)
                 if (context == null) return@usePinned null
                 try {
+                    trace.event("bitmap.draw")
                     CGContextScaleCTM(context, widthPx / boxWidth, heightPx / boxHeight)
                     CGContextDrawPDFPage(context, page)
+                    // Native drawing/encoding cannot be interrupted inside the call. Keep the gate
+                    // until finally releases everything, and stop before starting the next stage.
+                    checkActive()
+                    trace.event("bitmap.image")
                     val image = CGBitmapContextCreateImage(context) ?: return@usePinned null
                     try {
-                        UIImagePNGRepresentation(UIImage.imageWithCGImage(image))?.toByteArray()
+                        encodePng(image, trace, checkActive)
                     } finally {
                         CGImageRelease(image)
                     }
@@ -207,6 +278,41 @@ internal class WebKitSvgRasterizer {
                 CGPDFDocumentRelease(document)
             }
         }
+
+    /** ImageIO encodes a task-local CGImage directly, without creating any UIKit object. */
+    private fun encodePng(image: CGImageRef, trace: RenderTrace, checkActive: () -> Unit): ByteArray? {
+        checkActive()
+        trace.event("png.buffer")
+        val data = CFDataCreateMutable(null, 0) ?: return null
+        try {
+            trace.event("png.type")
+            val pngType = CFStringCreateWithCString(null, "public.png", kCFStringEncodingUTF8) ?: return null
+            val destination = try {
+                trace.event("png.destination")
+                CGImageDestinationCreateWithData(data, pngType, 1u, null)
+            } finally {
+                CFRelease(pngType)
+            } ?: return null
+            try {
+                trace.event("png.add_image")
+                CGImageDestinationAddImage(destination, image, null)
+                checkActive()
+                trace.event("png.finalize")
+                if (!CGImageDestinationFinalize(destination)) return null
+                checkActive()
+                trace.event("png.bytes")
+                val length = CFDataGetLength(data)
+                if (length <= 0 || length > Int.MAX_VALUE.toLong()) return null
+                return ByteArray(length.toInt()).apply {
+                    usePinned { pinned -> memcpy(pinned.addressOf(0), CFDataGetBytePtr(data), length.toULong()) }
+                }
+            } finally {
+                CFRelease(destination)
+            }
+        } finally {
+            CFRelease(data)
+        }
+    }
 
     /**
      * The page the document is drawn in: the SVG at its own size, on a viewport of that same width.
@@ -234,7 +340,7 @@ internal class WebKitSvgRasterizer {
      * Every callback resumes it, because every one of them ends the wait: a document that failed to
      * load is one this renderer has nothing to draw, and the caller's fallback is the same either way.
      */
-    private class LoadDelegate :
+    private class LoadDelegate(private val trace: RenderTrace) :
         NSObject(),
         WKNavigationDelegateProtocol {
         private var pending: ((Boolean) -> Unit)? = null
@@ -243,13 +349,30 @@ internal class WebKitSvgRasterizer {
             suspendCancellableCoroutine { continuation ->
                 pending = { finished ->
                     pending = null
-                    continuation.resume(finished)
+                    if (continuation.isActive) continuation.resume(finished)
                 }
                 start()
             }
 
+        @ObjCSignatureOverride
+        override fun webView(webView: WKWebView, didStartProvisionalNavigation: WKNavigation?) {
+            trace.event("navigation.provisional")
+        }
+
+        @ObjCSignatureOverride
+        override fun webView(webView: WKWebView, didCommitNavigation: WKNavigation?) {
+            trace.event("navigation.committed")
+        }
+
+        @ObjCSignatureOverride
         override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
+            trace.event("navigation.finished")
             pending?.invoke(true)
+        }
+
+        override fun webViewWebContentProcessDidTerminate(webView: WKWebView) {
+            // Observe only: do not change the existing deadline/fallback behavior during diagnosis.
+            trace.event("navigation.process_terminated")
         }
 
         // The two failures share a signature once Objective-C selectors are erased, which is what the
@@ -260,6 +383,7 @@ internal class WebKitSvgRasterizer {
             didFailNavigation: WKNavigation?,
             withError: NSError,
         ) {
+            trace.event("navigation.failed", withError)
             pending?.invoke(false)
         }
 
@@ -269,15 +393,40 @@ internal class WebKitSvgRasterizer {
             didFailProvisionalNavigation: WKNavigation?,
             withError: NSError,
         ) {
+            trace.event("navigation.provisional_failed", withError)
             pending?.invoke(false)
         }
     }
 
-    private companion object {
-        /**
-         * Long enough for a document with a megabyte of embedded bitmaps in it, short enough that a
-         * renderer that has wedged does not hold the gate against every image behind it.
-         */
-        const val RENDER_TIMEOUT_MILLIS = 8_000L
+    /** Opt-in test diagnostics; never export NSError descriptions/userInfo, URLs or markup. */
+    private class RenderTrace(private val diagnostic: ((String) -> Unit)?) {
+        private val started = TimeSource.Monotonic.markNow()
+
+        fun event(stage: String, error: NSError? = null) {
+            val sink = diagnostic ?: return
+            val failure = if (error == null) {
+                ""
+            } else {
+                val domain = when (error.domain) {
+                    "WKErrorDomain", "NSURLErrorDomain", "NSCocoaErrorDomain", "NSPOSIXErrorDomain" -> error.domain
+                    else -> "other"
+                }
+                " errorDomain=$domain errorCode=${error.code}"
+            }
+            sink("stage=$stage main=${NSThread.isMainThread} elapsedMs=${started.elapsedNow().inWholeMilliseconds}$failure")
+        }
+
+        suspend fun <T> stage(name: String, block: suspend () -> T?): T? {
+            event("$name.enter")
+            try {
+                return block().also { event(if (it == null) "$name.null" else "$name.ok") }
+            } catch (cancelled: TimeoutCancellationException) {
+                event("$name.timeout")
+                throw cancelled
+            } catch (cancelled: CancellationException) {
+                event("$name.cancelled")
+                throw cancelled
+            }
+        }
     }
 }

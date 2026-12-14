@@ -7,13 +7,19 @@ import io.github.nodyssey.data.offline.MaintenanceOutcome
 import io.github.nodyssey.data.offline.OfflineDownloads
 import io.github.nodyssey.data.offline.OfflineWorkScheduler
 import io.github.nodyssey.data.offline.runOfflineMaintenance
+import io.github.nodyssey.data.session.PrivateSessionBoundary
+import io.github.nodyssey.data.session.PrivateStoreAccessDenied
+import io.github.nodyssey.data.session.PrivateStorePhase
 import io.github.nodyssey.di.AppContainer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import platform.BackgroundTasks.BGProcessingTask
 import platform.BackgroundTasks.BGProcessingTaskRequest
 import platform.BackgroundTasks.BGTask
@@ -66,6 +72,26 @@ class BgTaskOfflineScheduler(
 ) : OfflineWorkScheduler {
     private var registered = false
     private var foregroundDrain: Job? = null
+    private var boundary: PrivateSessionBoundary? = null
+    private val restartGate = Mutex()
+
+    internal fun attach(boundary: PrivateSessionBoundary) {
+        this.boundary = boundary
+    }
+
+    private fun launchPrivate(work: suspend (IosAppContainer) -> Unit): Job {
+        val epoch = boundary?.state?.value?.identityEpoch
+        return scope.launch {
+            val graph = container() as? IosAppContainer ?: return@launch
+            val gate = graph.privateBoundary
+            gate.reconcile()
+            if (epoch != null && epoch != gate.state.value.identityEpoch) return@launch
+            if (gate.state.value.phase != PrivateStorePhase.READY) return@launch
+            try {
+                gate.protect { work(graph) }
+            } catch (_: PrivateStoreAccessDenied) { /* Closed; explicit foreground retry only. */ }
+        }
+    }
 
     /**
      * Installs the two launch handlers. **Must run before the app finishes launching** — iOS traps
@@ -90,10 +116,10 @@ class BgTaskOfflineScheduler(
      */
     fun onLaunch() {
         ensureMaintenance()
-        scope.launch {
-            val library = container()?.offlineLibrary ?: return@launch
-            val downloads = library as? OfflineDownloads ?: return@launch
-            if (downloads.hasQueuedWork()) startDrain(library.settings.first().wifiOnly)
+        launchPrivate { graph ->
+            val library = graph.offlineLibrary
+            val downloads = library as? OfflineDownloads
+            if (downloads != null && downloads.hasQueuedWork()) startDrain(library.settings.first().wifiOnly)
         }
     }
 
@@ -101,18 +127,17 @@ class BgTaskOfflineScheduler(
         wifiOnly: Boolean,
         restart: Boolean,
     ) {
-        scope.launch {
-            if (restart) {
-                foregroundDrain?.cancel()
-                foregroundDrain = null
-            }
-            if (foregroundDrain?.isActive != true) {
-                foregroundDrain =
-                    scope.launch {
-                        if (networkAllows(wifiOnly)) {
-                            (container()?.offlineLibrary as? OfflineDownloads)?.drainQueue()
-                        }
+        launchPrivate {
+            restartGate.withLock {
+                if (restart) {
+                    foregroundDrain?.cancelAndJoin()
+                    foregroundDrain = null
+                }
+                if (foregroundDrain?.isActive != true) {
+                    foregroundDrain = launchPrivate { captured ->
+                        if (networkAllows(wifiOnly)) (captured.offlineLibrary as? OfflineDownloads)?.drainQueue()
                     }
+                }
             }
         }
         // A background continuation in case the foreground run is cut off by the app leaving the
@@ -136,8 +161,8 @@ class BgTaskOfflineScheduler(
         // Chain the next run before working: a queue bigger than one window's budget then continues
         // rather than stalling until the app is next opened.
         submit(BGProcessingTaskRequest(DRAIN_TASK_ID).apply { requiresNetworkConnectivity = true })
-        runBackgroundTask(task) {
-            val library = container()?.offlineLibrary ?: return@runBackgroundTask true
+        runBackgroundTask(task) { graph ->
+            val library = graph.offlineLibrary
             val downloads = library as? OfflineDownloads ?: return@runBackgroundTask true
             // On cellular with 仅 Wi-Fi 下载 on: nothing to do now, and reporting success keeps the
             // system's opinion of this task healthy. The chained request above tries again later.
@@ -154,8 +179,7 @@ class BgTaskOfflineScheduler(
     private fun onMaintenanceTask(task: BGProcessingTask?) {
         task ?: return
         ensureMaintenance() // reschedule tomorrow's sweep
-        runBackgroundTask(task) {
-            val graph = container() ?: return@runBackgroundTask true
+        runBackgroundTask(task) { graph ->
             val library = graph.offlineLibrary
             val downloads = library as? OfflineDownloads ?: return@runBackgroundTask true
             runOfflineMaintenance(
@@ -177,15 +201,16 @@ class BgTaskOfflineScheduler(
      */
     private fun runBackgroundTask(
         task: BGTask,
-        work: suspend () -> Boolean,
+        work: suspend (IosAppContainer) -> Boolean,
     ) {
         var success = false
-        val job = scope.launch { success = work() }
+        val job = launchPrivate { graph -> success = work(graph) }
         job.invokeOnCompletion { cause -> task.setTaskCompletedWithSuccess(cause == null && success) }
         task.expirationHandler = { job.cancel() }
     }
 
     private fun submit(request: BGProcessingTaskRequest) {
+        if (boundary?.state?.value?.phase != PrivateStorePhase.READY) return
         request.requiresExternalPower = false
         // `error = null` drops the reason: submit fails on the Simulator (BGTaskScheduler is
         // unavailable there) and when the system declines to queue more, and neither is worth
