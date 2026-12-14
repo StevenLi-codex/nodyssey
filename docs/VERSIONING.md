@@ -1,6 +1,13 @@
 # iOS 版本与交付记录
 
-**1.2.43 build100 已预留**（2026-12-15，iOS 26+）。下一可用编号为 1.2.44 build101。
+**1.2.43 build100 已归档，未签名**（2026-12-15，iOS 26+）。下一可用编号为 1.2.44 build101。
+
+## 2026-12-15 · 1.2.43 build100 已归档，未签名
+
+- 构建提交 `dca8ae9786fbd8ff81897c9a0f51b4daab82d497`，annotated tag `ios-v1.2.43-build100`。Mac 本地 Xcode 27.2 Release `-O`，归档前后 1,579 个文件一致。
+- `Nodyssey-1.2.43-build100-unsigned.ipa`，23,994,948 字节，arm64 iPhoneOS，最低 26.0，安装前需签名。
+- SHA-256 `a9ad6ed5f4f80b1a0b58600edc6d989335faeb8add08018b52c082ac4da08d18`。
+- 首页返回时原生栏跟随点返回、侧滑及取消渐变。Swift 491/491，Settings 94/94。iOS 27.2 Duo 限宽夹具：实测为侧栏，取消后隐藏，追加 60 pt 动态 inset 测试末尾恢复至 988 pt。未验证竖屏真机底栏，未重跑全量导航及 Kotlin 测试。
 
 ## 2026-12-14 · 1.2.42 build99 已归档，未签名
 
