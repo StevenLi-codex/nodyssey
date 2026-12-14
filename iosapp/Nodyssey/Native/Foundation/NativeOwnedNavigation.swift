@@ -72,11 +72,13 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
 @MainActor final class NativeOwnedNavigationController: UIViewController, UIGestureRecognizerDelegate {
     private final class Page: UIHostingController<AnyView> {
         let id: UUID?
+        let hidesTabBar: Bool
         let surface = UIView()
         let selection: NativeRichSelectionLifetime
         private var content: AnyView
         private var selectionActive = false
-        init(id: UUID?, content: AnyView) {
+        init(id: UUID?, destination: NativeDestination?, content: AnyView) {
+            hidesTabBar = destination?.hidesTabBar == true
             let lifetime = NativeRichSelectionLifetime()
             self.id = id; self.content = content; selection = lifetime
             super.init(rootView: AnyView(content.environment(\.nativeRichSelectionActive, false)
@@ -181,7 +183,8 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
             if pages.count == 1, path.first?.route == "PostDetail" { rememberHomeEnd() }
             let oldPages = pages
             pages = ids.enumerated().map { index, id in
-                oldPages.first { $0.id == id } ?? Page(id: id, content: content(id, index == 0 ? nil : path[index - 1]))
+                let destination = index == 0 ? nil : path[index - 1]
+                return oldPages.first { $0.id == id } ?? Page(id: id, destination: destination, content: content(id, destination))
             }
             let isPush = pages.count > oldPages.count && pages.dropLast(pages.count - oldPages.count).map(\.id) == oldPages.map(\.id)
             project(to: pages.last, forward: isPush, animated: active && !identityRevoked && !reduceMotion)
@@ -189,6 +192,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         } else if motionBecameReduced, projection != nil {
             project(to: pages.last, forward: false, animated: false)
         }
+
         // Updating the rootView keeps the same hosting controller/SwiftUI identity.
         for (index, page) in pages.enumerated() {
             page.updateContent(content(page.id, index == 0 ? nil : path[index - 1]))
@@ -284,6 +288,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     }
 
     private func showOnly(_ page: Page) {
+        endBarPreview()
         attach(page)
         page.surface.transform = .identity
         page.surface.isUserInteractionEnabled = true
@@ -312,9 +317,40 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         tabs.setTabBarHidden(false, animated: false)
     }
 
+    // Inspired by iNod FeedTabBarTransition (MIT, © 2026 chentyke).
+    // Our container owns the pop, so use its animator and drag, not a second
+    // UIKit animation. The route remains the authority after the preview.
+    private weak var previewTabs: UITabBarController?
+    private var previewInteraction = true
+
+    private func beginBarPreview(from page: Page) {
+        guard stack == .home, page.hidesTabBar, active, !identityRevoked, !reduceMotion,
+              app.selectedTab == .home, app.sheet == nil, let tabs = tabBarController else { return }
+        previewTabs = tabs
+        previewInteraction = tabs.tabBar.isUserInteractionEnabled
+        UIView.performWithoutAnimation {
+            if tabs.isTabBarHidden { tabs.setTabBarHidden(false, animated: false) }
+            tabs.tabBar.isUserInteractionEnabled = false
+            tabs.tabBar.alpha = 0
+        }
+    }
+
+    private func endBarPreview() {
+        guard let tabs = previewTabs else { return }
+        previewTabs = nil
+        UIView.performWithoutAnimation {
+            if app.selectedTab == .home, app.homePath.last?.hidesTabBar == true, !tabs.isTabBarHidden {
+                tabs.setTabBarHidden(true, animated: false)
+            }
+            tabs.tabBar.isUserInteractionEnabled = previewInteraction
+            if !tabs.isTabBarHidden { tabs.tabBar.alpha = 1 }
+        }
+    }
+
     private func project(to next: Page?, forward: Bool, animated: Bool) {
         projection?.stopAnimation(true)
         projection = nil
+        endBarPreview()
         guard let next else { return }
         guard let previous = visible, previous !== next, animated, view.window != nil, view.bounds.width > 0 else {
             showOnly(next); return
@@ -329,7 +365,10 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         previous.surface.accessibilityElementsHidden = true
         next.surface.isUserInteractionEnabled = false
         visible = next
+        if !forward, pages.count == 1 { beginBarPreview(from: previous) }
+        let bar = previewTabs?.tabBar
         let animator = UIViewPropertyAnimator(duration: 0.26, curve: .easeOut) {
+            bar?.alpha = 1
             next.surface.transform = .identity
             previous.surface.transform = CGAffineTransform(translationX: forward ? -span * 0.24 : span, y: 0)
         }
@@ -401,6 +440,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         deferredProjection = nil
         if let motion { cancel(motion, immediate: true) }
         projection?.stopAnimation(true); projection = nil
+        endBarPreview()
         ordinaryBack?.cancel()
         updatePan()
     }
@@ -411,6 +451,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         deferredProjection = nil
         if let motion { cancel(motion, immediate: true) }
         projection?.stopAnimation(true); projection = nil
+        endBarPreview()
         ordinaryBack?.cancel()
         subscriptions.removeAll()
     }
@@ -547,6 +588,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
             let motion = Motion(lease: lease, from: from, to: to, width: view.bounds.width, rtl: rtl, startX: start.x)
             self.motion = motion
             attach(to)
+            if pages.count == 2 { beginBarPreview(from: from) }
             to.surface.isUserInteractionEnabled = false
             to.surface.accessibilityElementsHidden = true
             view.bringSubviewToFront(from.surface)
@@ -593,6 +635,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     }
 
     private func render(_ motion: Motion, progress: CGFloat) {
+        previewTabs?.tabBar.alpha = progress
         let span = motion.width * (motion.rightToLeft ? -1 : 1)
         motion.from.surface.transform = CGAffineTransform(translationX: span * progress, y: 0)
         motion.to.surface.transform = CGAffineTransform(translationX: -span * (1 - progress) * 0.24, y: 0)

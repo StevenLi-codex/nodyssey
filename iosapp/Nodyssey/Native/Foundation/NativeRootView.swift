@@ -62,7 +62,7 @@ struct NativeRootView: View {
         // A clipped outer host plus a child hosting controller can reserve it twice.
         let scrollEdges: Edge.Set = if stack == .home, app.homePath.isEmpty, app.sheet == nil {
             [.top, .bottom]
-        } else if stack != .sheet, app.path(for: stack).last?.route == "PostDetail" {
+        } else if stack != .sheet, app.path(for: stack).last?.hidesTabBar == true {
             [.bottom]
         } else { [] }
         NativeOwnedNavigation(app: app, stack: stack, rootID: rootID, path: app.path(for: stack),
@@ -71,7 +71,7 @@ struct NativeRootView: View {
             .nativePageCanvas()
             // Toolbar preferences stop at a hosting boundary. Keep TabView's
             // own bar and project the existing detail hide/show rule onto it.
-            .toolbar(stack != .sheet && app.path(for: stack).last?.route == "PostDetail" ? .hidden : .visible, for: .tabBar)
+            .toolbar(stack != .sheet && app.path(for: stack).last?.hidesTabBar == true ? .hidden : .visible, for: .tabBar)
     }
 
     private var tabs: some View {
