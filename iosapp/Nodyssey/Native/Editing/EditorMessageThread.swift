@@ -156,7 +156,7 @@ private struct EditorMessageHistory: View {
                                 Text(day)
                                     .font(.system(size: NativeUI.TypeSize.day, weight: .semibold))
                                     .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 12).padding(.vertical, 5)
+                                    .padding(.horizontal, NativeUI.Gap.group).padding(.vertical, NativeUI.Gap.tight)
                                     .background(ChatPalette.dayPill(colorScheme), in: Capsule())
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
@@ -165,12 +165,12 @@ private struct EditorMessageHistory: View {
                                 EditorMessageBubble(value: item.value, mine: item.mine, runEnd: item.runEnd,
                                                     peer: peer, maxWidth: max(150, viewport.size.width * 0.70),
                                                     quote: quote)
-                                    .padding(.top, item.startsRun && item.dayLabel == nil ? 12 : 4)
+                                    .padding(.top, item.startsRun && item.dayLabel == nil ? NativeUI.Gap.group : NativeUI.Gap.tight)
                                     .id(id)
                             }
                         }
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, NativeUI.Gap.section)
                     .padding(.vertical, 10)
                 }
                 #if os(iOS)
@@ -304,10 +304,10 @@ private struct EditorMessageBubble: View {
     }
 
     private var bubble: some View {
-        VStack(alignment: .trailing, spacing: 3) {
+        VStack(alignment: .trailing, spacing: NativeUI.Gap.tight) {
             content
             if runEnd, let clock {
-                HStack(spacing: 3) {
+                HStack(spacing: NativeUI.Gap.tight) {
                     Text(clock)
                     if mine { Image(systemName: "checkmark") }
                 }
@@ -315,7 +315,7 @@ private struct EditorMessageBubble: View {
                 .foregroundStyle(usesSolidFill ? Color.white.opacity(0.85) : NativeUI.secondary)
             }
         }
-        .padding(.horizontal, 13)
+        .padding(.horizontal, NativeUI.Gap.group)
         .padding(.top, 8)
         .padding(.bottom, 6)
         .background {

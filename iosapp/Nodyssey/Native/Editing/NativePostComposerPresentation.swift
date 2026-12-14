@@ -23,7 +23,7 @@ struct NativeComposerField: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                         // Match the existing text-container inset + line padding.
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, NativeUI.editorTextInset + NativeUI.Gap.micro)
                         .padding(.top, 8)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)

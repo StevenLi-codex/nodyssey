@@ -24,8 +24,8 @@ struct AccountAuthorQuickCard: View {
                                                       notesLoading: snapshot.isLoading)
                         Button { navigate(message: false) } label: {
                             Text("native.account.quick_card.full_profile", tableName: "Account")
-                                .frame(maxWidth: .infinity, minHeight: 32)
-                        }.buttonStyle(.borderedProminent)
+                                .frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
+                        }.nativePrimaryAction()
                         if state.navigation(for: uid, message: true, signedIn: app.isSignedIn) != nil {
                             Button("space_message") { navigate(message: true) }
                                 .buttonStyle(.bordered).frame(minHeight: 44)

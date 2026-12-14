@@ -17,12 +17,12 @@ struct ContentThreadJumpSheet: View {
                     if let resume, resume.page != page {
                         Button { go(resume, false) } label: {
                             Label { VStack(alignment: .leading) { Text(CT("resume")); Text("\(resume.page)" + (resume.floor.map { " · " + $0 } ?? "")).font(.caption) } } icon: { Image(systemName: "bookmark") }
-                                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                                .frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight, alignment: .leading)
                         }
                     }
                     Button { go(.init(floor: nil, page: total), true) } label: {
                         Label { VStack(alignment: .leading) { Text(CT("latest")); Text("\(total)").font(.caption) } } icon: { Image(systemName: "arrow.down.to.line") }
-                            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight, alignment: .leading)
                     }
                 }.buttonStyle(.bordered)
                 if total > 1 {
@@ -31,8 +31,8 @@ struct ContentThreadJumpSheet: View {
                             LazyHStack(spacing: NativeUI.Gap.item) {
                                 ForEach(1...max(1, total), id: \.self) { number in
                                     Button { go(.init(floor: nil, page: number), false) } label: {
-                                        Text("\(number)").monospacedDigit().frame(minWidth: 48, minHeight: 48)
-                                            .background(number == page ? NativeUI.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
+                                        Text("\(number)").monospacedDigit().frame(minWidth: NativeUI.rowHeight, minHeight: NativeUI.rowHeight)
+                                            .background(number == page ? NativeUI.accent.opacity(NativeUI.tintFill) : Color.clear, in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                                     }.id(number)
                                 }
                             }
@@ -54,7 +54,7 @@ struct ContentThreadJumpSheet: View {
                         .disabled(entry.target(total: total) == nil).accessibilityLabel(CT("go"))
                 }
                 Text(String(format: CT("loadedFloors"), loadedCount)).font(.caption).foregroundStyle(.secondary)
-            }.padding(16)
+            }.padding(NativeUI.Gap.section)
         }.accessibilityLabel(CT("page"))
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }

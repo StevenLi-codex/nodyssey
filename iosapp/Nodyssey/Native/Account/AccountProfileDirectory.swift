@@ -83,7 +83,7 @@ struct AccountProfileWelcome: View {
             // Fixed avatar silhouette and mask match the guest image slot.
             Image(systemName: "person.fill").font(.system(size: 40))
                 .foregroundStyle(.tint).frame(width: 96, height: 96)
-                .background(NativeUI.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 32))
+                .background(NativeUI.accent.opacity(NativeUI.tintFill), in: Circle())
                 .accessibilityHidden(true)
             Text(String(format: String(localized: "profile_signed_out_title"), app.siteName ?? ""))
                 .font(.title3.bold()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
@@ -99,10 +99,10 @@ struct AccountProfileBenefit: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: NativeUI.Gap.group) {
             Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
                 .frame(width: 40, height: 40)
-                .background(NativeUI.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
+                .background(NativeUI.accent.opacity(NativeUI.tintFill), in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                 Text(title).font(.subheadline.weight(.medium))
@@ -229,7 +229,7 @@ struct AccountProfileBalances: View {
     var body: some View {
         HStack(spacing: NativeUI.Gap.micro) { balances }
             // The joined balance strip has its own outer mask.
-            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.block))
     }
     private var balances: some View {
         Group {
@@ -240,15 +240,15 @@ struct AccountProfileBalances: View {
     }
     private func balance(_ title: LocalizedStringKey, key: String, route: String) -> some View {
         Button { app.open(route) } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+                Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 Text(key == "rank"
                      ? profile.nativeInt(key).map { "Lv \($0)" } ?? String(localized: "profile_level_unknown")
                      : profile.nativeInt(key).map(String.init) ?? "—")
                     .font(.headline).monospacedDigit().foregroundStyle(.primary)
                     .lineLimit(1).minimumScaleFactor(0.7)
-            }.padding(10).frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-                .background(.tint.opacity(0.08))
+            }.padding(NativeUI.Gap.row).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .background(.tint.opacity(NativeUI.tintWash))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityElement(children: .combine)
     }

@@ -31,7 +31,7 @@ struct NativeBrowser: View {
                         }
                     })
                 if let failure {
-                    Text(failure).font(.callout).padding().background(.regularMaterial)
+                    Text(failure).font(.subheadline).padding().background(.regularMaterial)
                         .accessibilityAddTraits(.updatesFrequently)
                 }
             }

@@ -56,9 +56,8 @@ struct NativeImageHostScreen: View {
                 HStack(spacing: NativeUI.Gap.group) {
                     Image(systemName: "photo.on.rectangle.angled")
                         .font(.title3).foregroundStyle(.tint)
-                        // The fixed 38 pt media icon uses its own 11 pt mask.
                         .frame(width: 38, height: 38)
-                        .background(NativeUI.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 11))
+                        .background(NativeUI.accent.opacity(NativeUI.tintFill), in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                     VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                         Text(active.map { MediaL.text($0) } ?? MediaL.text("hosts"))
                             .font(.headline)
@@ -67,7 +66,8 @@ struct NativeImageHostScreen: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 6)
+                .padding(.horizontal, NativeFeedLayout.horizontalInset)
+                .padding(.top, NativeUI.Gap.section).padding(.bottom, NativeUI.Gap.compact)
 
                 Button {
                     choosingProvider = true
@@ -86,7 +86,7 @@ struct NativeImageHostScreen: View {
                     .background(.quaternary, in: RoundedRectangle(cornerRadius: NativeUI.Radius.block))
                 }
                 .buttonStyle(.plain)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, NativeFeedLayout.horizontalInset)
                 if let selected = provider ?? active,
                    let capability = providers.first(where: { $0.id == selected }) {
                     MediaHostConfiguration(provider: selected, capability: capability.value,
@@ -208,9 +208,9 @@ private struct MediaHostConfiguration: View {
                             if action.busy { ProgressView().controlSize(.small) }
                             Text(MediaL.text("save")).frame(maxWidth: .infinity)
                         }
-                        .frame(minHeight: 34)
+                        .frame(minHeight: NativeUI.rowHeight)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .nativePrimaryAction()
                     if capability["browsable"]?.bool == true {
                         Button {
                             showGallery = true
@@ -219,13 +219,13 @@ private struct MediaHostConfiguration: View {
                                 Image(systemName: "bolt.horizontal.circle")
                                 Text(MediaL.text("testBrowse"))
                             }
-                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
                         }
                         .buttonStyle(.bordered)
                         .disabled(!selected || store.value["isConfigured"]?.bool != true)
                     }
                     Button(role: .destructive) { showDisconnect = true } label: {
-                        Text(MediaL.text("disconnect")).frame(maxWidth: .infinity, minHeight: 34)
+                        Text(MediaL.text("disconnect")).frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
                     }
                     .buttonStyle(.plain).foregroundStyle(.red)
                 } footer: {

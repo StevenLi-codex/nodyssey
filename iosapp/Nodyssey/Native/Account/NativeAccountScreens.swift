@@ -59,7 +59,9 @@ struct AccountRequireSignIn: View {
     @EnvironmentObject private var app: NativeAppModel
     var body: some View {
         Text("profile_signed_out_body")
-        Button("action_sign_in") { app.showSignIn() }
+        Button { app.showSignIn() } label: {
+            Text("action_sign_in").frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
+        }.nativePrimaryAction()
     }
 }
 
@@ -69,13 +71,13 @@ struct AccountProfileHeader: View {
     var showBalances = true
     var body: some View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.row) {
-            HStack(alignment: .center, spacing: 14) {
+            HStack(alignment: .center, spacing: NativeUI.Gap.group) {
                 ZStack {
                     Circle().fill(.secondary.opacity(0.10))
                     if let url = profile.nativeString("avatarUrl"), !url.isEmpty { NativeRemoteImage(url: url) }
                     else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
                 }.frame(width: 48, height: 48).clipShape(Circle()).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                     Text(profile.nativeString("name") ?? "").font(.title3.weight(.semibold)).foregroundStyle(.primary)
                     if let uid = profile.nativeInt("uid") {
                         Text("UID \(String(uid))").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
@@ -95,7 +97,7 @@ struct AccountProfileHeader: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if showBalances && (profile.nativeInt("chickenCount") != nil || profile.nativeInt("starCount") != nil) {
-                HStack(spacing: 28) {
+                HStack(spacing: NativeUI.Gap.stat) {
                     if let count = profile.nativeInt("chickenCount") { AccountProfileStat(title: "profile_chicken", value: count) }
                     if let count = profile.nativeInt("starCount") { AccountProfileStat(title: "profile_stars", value: count) }
                 }
@@ -108,7 +110,7 @@ struct AccountProfileStat: View {
     let title: LocalizedStringKey
     let value: Int64
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
             Text(String(value)).font(.headline).monospacedDigit().foregroundStyle(.primary)
             Text(title).font(.caption).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
@@ -184,8 +186,9 @@ struct AccountProfileScreen: View {
                         AccountProfileBenefit(symbol: "calendar", title: "profile_guest_benefit_attendance", subtitle: "profile_guest_benefit_attendance_hint")
                     }.modifier(AccountProfileGroupRow())
                     VStack(spacing: NativeUI.Gap.item) {
-                        Button("action_sign_in") { app.showSignIn() }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
+                        Button { app.showSignIn() } label: {
+                            Text("action_sign_in").frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
+                        }.nativePrimaryAction()
                             .accessibilityIdentifier("native.profile.signin")
                         Text("profile_sign_in_hint").font(.caption).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)

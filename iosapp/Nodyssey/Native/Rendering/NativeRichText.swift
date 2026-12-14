@@ -172,7 +172,7 @@ private struct NativeRichBlock: View {
                                     .frame(minWidth: 100, maxWidth: 280, alignment: .leading)
                                     .padding(10)
                                     .background(row == 0 ? Color.secondary.opacity(0.12) : Color.clear)
-                                    .overlay(Rectangle().stroke(Color.secondary.opacity(0.25), lineWidth: 0.5))
+                                    .overlay(Rectangle().stroke(Color.secondary.opacity(0.25), lineWidth: NativeUI.hairline))
                             }
                         }
                     }
@@ -300,7 +300,7 @@ private struct NativeRichTabStrip: View {
                             Text(tabs[index].title)
                                 .fontWeight(plan.selected == index ? .semibold : .regular)
                                 .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(plan.selected == index ? Color.accentColor.opacity(0.15) : Color.clear, in: Capsule())
+                                .background(plan.selected == index ? Color.accentColor.opacity(NativeUI.tintFill) : Color.clear, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(plan.selected == index ? [.isSelected] : [])

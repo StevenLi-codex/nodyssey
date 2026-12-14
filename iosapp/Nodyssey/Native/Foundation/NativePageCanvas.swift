@@ -6,6 +6,14 @@ enum NativeUI {
     static var reading: NativePageSurface { NativePageSurface() }
     static let secondary = Color.secondary, accent = Color.accentColor
     static let hairline: CGFloat = 0.5
+    /// One hit target height for every actionable row or button.
+    static let rowHeight: CGFloat = 44
+    /// Tint wash behind small icon tiles; one opacity for the whole app.
+    static let tintFill = 0.12
+    /// Wider tinted strips (balance/stat bars) use the softer wash.
+    static let tintWash = 0.08
+    /// Horizontal inset owned by the composer's text container.
+    static let editorTextInset: CGFloat = 7
     enum Radius {
         static let thumbnail: CGFloat = 8, tile: CGFloat = 10, block: CGFloat = 12
         static let panel: CGFloat = 16, card: CGFloat = 18, chrome: CGFloat = 22
@@ -13,6 +21,8 @@ enum NativeUI {
     enum Gap {
         static let micro: CGFloat = 2, tight: CGFloat = 4, compact: CGFloat = 6, item: CGFloat = 8
         static let row: CGFloat = 10, group: CGFloat = 12, section: CGFloat = 16
+        /// Profile and user-space counters share one gap.
+        static let stat: CGFloat = 28
     }
     enum TypeSize {
         static let clock: CGFloat = 10, day: CGFloat = 12, sendIcon: CGFloat = 32

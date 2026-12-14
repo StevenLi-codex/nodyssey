@@ -54,3 +54,19 @@ struct NativeActionStyle: ViewModifier {
         }
     }
 }
+
+/// One primary action across every page: filled, capsule, headline, one hit
+/// height. Call sites keep their own label layout and stretch it to full width
+/// with `frame(maxWidth:minHeight:)`; only the control shape and weight are shared.
+struct NativePrimaryActionStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.headline)
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+    }
+}
+
+extension View {
+    func nativePrimaryAction() -> some View { modifier(NativePrimaryActionStyle()) }
+}

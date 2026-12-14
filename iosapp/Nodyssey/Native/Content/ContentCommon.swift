@@ -125,7 +125,7 @@ struct ContentPostRow: View {
         else { label() }
     }
     private func author(_ summary: JSONValue, placeholder: Bool = false) -> some View {
-        HStack(spacing: 5) {
+        HStack(spacing: NativeUI.Gap.tight) {
             if placeholder { Color.clear.frame(width: 20, height: 20) }
             else { ContentAvatar(value: summary, size: 20) }
             Text(summary.nativeString("authorName") ?? "").fontWeight(.semibold)

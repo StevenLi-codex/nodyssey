@@ -76,22 +76,22 @@ struct AccountSpaceScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             if profile.value != .null {
-                AccountProfileHeader(profile: profile.value).padding(.horizontal, 16)
+                AccountProfileHeader(profile: profile.value).padding(.horizontal, NativeFeedLayout.horizontalInset)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 24) {
+                HStack(spacing: NativeUI.Gap.section) {
                     spaceTab("space_tab_general", value: "general")
                     spaceTab("space_tab_topics", value: "topics")
                     spaceTab("space_tab_comments", value: "comments")
                     if isSelf { spaceTab("space_tab_collections", value: "collections") }
-                }.padding(.horizontal, 16)
+                }.padding(.horizontal, NativeFeedLayout.horizontalInset)
             }.background(NativeUI.reading)
             Divider()
             if tab == "general" {
                 List {
                     NativeStoreStatus(style: .account, store: profile) { reload() }
                     if profile.value != .null {
-                        HStack(spacing: 36) {
+                        HStack(spacing: NativeUI.Gap.stat) {
                             if let topics = profile.value.nativeInt("topicCount") { AccountProfileStat(title: "space_stat_topics", value: topics) }
                             if let comments = profile.value.nativeInt("commentCount") { AccountProfileStat(title: "space_stat_comments", value: comments) }
                         }.padding(.vertical, 8)
@@ -177,7 +177,7 @@ struct AccountSpaceScreen: View {
             Button(LocalizedStringKey(profile.value.nativeBool("followed") == true ? "space_following" : "space_follow")) {
                 guard app.isSignedIn else { app.showSignIn(); return }
                 pending = AccountPendingWrite(profile.value.nativeBool("followed") == true ? "social.unfollow" : "social.follow", ["uid": .integer(uid)])
-            }.buttonStyle(.borderedProminent).disabled(action.blocked).frame(minHeight: 44)
+            }.nativePrimaryAction().disabled(action.blocked)
             Button("space_message") {
                 guard app.isSignedIn else { app.showSignIn(); return }
                 if let name = profile.value.nativeString("name") { app.open("MessageThread", ["uid": .integer(uid), "userName": .string(name)]) }
@@ -299,9 +299,9 @@ struct AccountSpacePostCard: View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
             if let date = value.nativeString("createdAtText") { Text(date).font(.caption).foregroundStyle(.secondary) }
             Text(value.nativeString("title") ?? value.nativeString("postTitle") ?? value.nativeInt("postId").map { "#\($0)" } ?? "")
-                .font(.body.weight(.medium)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                .font(.body.weight(.semibold)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
             if let excerpt = value.nativeString("excerpt"), !excerpt.isEmpty {
-                Text(excerpt).font(.body).foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                Text(excerpt).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Divider().opacity(0.45)
             ViewThatFits(in: .horizontal) {
@@ -312,7 +312,7 @@ struct AccountSpacePostCard: View {
                 }
             }.font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
+        .padding(.horizontal, NativeFeedLayout.horizontalInset).padding(.vertical, NativeUI.Gap.group)
         .frame(maxWidth: .infinity, alignment: .leading).background(NativeUI.reading)
         .padding(.bottom, 8).background(NativePageSurface(canvas: true)).contentShape(Rectangle())
     }

@@ -209,7 +209,10 @@ struct LibraryStardustScreen: View {
                     VStack {
                         Text(libraryL("readbackRequired")).font(.footnote)
                         Button(libraryL("reviewPayment")) { transferOpen = true }
-                    }.padding().background(.regularMaterial)
+                    }
+                    .padding()
+                    .background { NativeGlassSurface(role: .overlay) }
+                    .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.panel, style: .continuous))
                 }
             }
             .toolbar { Button(libraryL("transfer")) { transferOpen = true } }

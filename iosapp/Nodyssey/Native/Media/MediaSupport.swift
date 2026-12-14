@@ -55,7 +55,7 @@ struct MediaFeedback: View {
     var body: some View {
         if action.busy { ProgressView() }
         if let failure = action.failure { NativeFailureView(failure: failure) }
-        if let notice = action.notice { Text(notice).font(.callout).foregroundStyle(.secondary) }
+        if let notice = action.notice { Text(notice).font(.subheadline).foregroundStyle(.secondary) }
     }
 }
 

@@ -57,9 +57,9 @@ struct AccountSignInScreen: View {
                         if auth.form.busy { ProgressView() }
                         if auth.form.challenge == nil { Text("sign_in_submit") }
                         else { Text("sign_in_2fa_submit") }
-                    }.font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                    }.frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
                 }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                .nativePrimaryAction()
                 .accessibilityIdentifier("native.signin.submit").disabled(!auth.form.canSubmit)
                 if auth.form.challenge != nil { Button("action_cancel") { cancelAuth() } }
                 panel {

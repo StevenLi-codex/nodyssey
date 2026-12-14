@@ -124,7 +124,7 @@ private struct EditorHost: View {
         NativeComposerField(buffer: bodyBinding, focus: model.focus, accessibilityLabel: EL("body"),
                             hint: session.mode.showsTitle ? PCL("bodyHint") : EL("body"))
             .frame(minHeight: isMessage ? 48 : 80, maxHeight: isMessage ? 120 : .infinity)
-            .padding(.horizontal, 7)
+            .padding(.horizontal, NativeUI.editorTextInset)
             .padding(.top, 8)
     }
     private var permissionTitle: String {
@@ -165,7 +165,7 @@ private struct EditorHost: View {
                 NativeComposerField(buffer: titleBinding, focus: model.focus, isTitle: true,
                                     accessibilityLabel: EL("title"), hint: PCL("titleHint"))
                     .frame(minHeight: 48, maxHeight: 90)
-                    .padding(.horizontal, 7)
+                    .padding(.horizontal, NativeUI.editorTextInset)
                     .padding(.top, 12)
                 Divider().padding(.horizontal, 16)
             }

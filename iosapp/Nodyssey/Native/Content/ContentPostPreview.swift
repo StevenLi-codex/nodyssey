@@ -247,7 +247,7 @@ private struct ContentPostPreviewCard: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(.regularMaterial)
+        .background { NativeGlassSurface(role: .profile) }
         .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.card, style: .continuous))
         .task(id: owner.id) {
             guard isCurrent else { loader.cancel(owner); return }

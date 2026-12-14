@@ -158,7 +158,7 @@ private struct SettingsGuideScreen: View {
     private let bodies = ["native_settings_guide_welcome", "native_settings_help_navigation", "native_settings_help_library", "native_settings_help_editor", "native_settings_guide_settings"]
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
+            VStack(spacing: NativeUI.Gap.section) {
                 nativeCommandStatus(busy: action.busy, failure: action.failure)
                 Spacer()
                 settingsText(titles[page]).font(.title).multilineTextAlignment(.center)
@@ -166,9 +166,12 @@ private struct SettingsGuideScreen: View {
                 Text(verbatim: "\(page + 1) / \(titles.count)").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if page > 0 { Button("action_back") { page -= 1 }.disabled(action.busy) }
-                Button(LocalizedStringKey(page == titles.count - 1 ? "onboarding_done" : "onboarding_next")) {
+                Button {
                     if page < titles.count - 1 { page += 1 } else { finish() }
-                }.buttonStyle(.borderedProminent).disabled(action.busy)
+                } label: {
+                    Text(LocalizedStringKey(page == titles.count - 1 ? "onboarding_done" : "onboarding_next"))
+                        .frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
+                }.nativePrimaryAction().disabled(action.busy)
             }.padding()
                 .toolbar { Button("onboarding_skip") { finish() }.disabled(action.busy) }
         }.modifier(SettingsLifecycle(action: action))

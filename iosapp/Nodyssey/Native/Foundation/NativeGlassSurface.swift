@@ -22,13 +22,21 @@ struct NativeGlassSurface: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
-    enum Role { case profile, homeSearch }
+    enum Role { case profile, homeSearch, overlay }
 
     var opaque = false
     let role: Role
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: role == .profile ? NativeUI.Radius.card : NativeUI.Radius.chrome, style: .continuous)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    }
+
+    private var cornerRadius: CGFloat {
+        switch role {
+        case .profile: return NativeUI.Radius.card
+        case .overlay: return NativeUI.Radius.panel
+        case .homeSearch: return NativeUI.Radius.chrome
+        }
     }
 
     var body: some View {
