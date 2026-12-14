@@ -85,7 +85,7 @@ struct ContentPostRow: View {
             } else {
                 HStack(spacing: NativeUI.Gap.compact) {
                     if let uid = summary.nativeInt("authorUid"), uid > 0, openAuthor != nil {
-                        author(summary).hidden()
+                        author(summary, placeholder: true).hidden()
                     } else { author(summary) }
                     board(summary)
                     Spacer(minLength: 0)
@@ -124,9 +124,10 @@ struct ContentPostRow: View {
         }
         else { label() }
     }
-    private func author(_ summary: JSONValue) -> some View {
+    private func author(_ summary: JSONValue, placeholder: Bool = false) -> some View {
         HStack(spacing: 5) {
-            ContentAvatar(value: summary, size: 20)
+            if placeholder { Color.clear.frame(width: 20, height: 20) }
+            else { ContentAvatar(value: summary, size: 20) }
             Text(summary.nativeString("authorName") ?? "").fontWeight(.semibold)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
         }

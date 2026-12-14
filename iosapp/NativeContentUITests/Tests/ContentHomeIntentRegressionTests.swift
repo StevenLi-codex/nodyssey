@@ -2,6 +2,25 @@ import Foundation
 import Testing
 @testable import NativeContentState
 
+@Test func homeSwipeDisplayClockTracksOnlyCurrentSettle() throws {
+    let a = ContentFeedBoardSwipeOwner(generation: 1, identityEpoch: "epoch", board: "",
+        orderedBoards: ["", "tech"], isHomeRoot: true)
+    var trace = ContentFeedBoardSwipeTrace()
+    trace.tap(scope: a, target: "tech", now: 1)
+    let first = try #require(trace.settleID)
+    let b = a.selecting("tech")
+    trace.synchronize(.init(scope: b, current: b))
+    #expect(!trace.isFinished(at: 1.09))
+    let pose = try #require(trace.presentation(board: "tech", now: 1.09))
+    #expect(pose.boardPosition > 0 && pose.boardPosition < 1)
+    trace.tap(scope: b, target: "", now: 1.09)
+    trace.complete(first)
+    #expect(!trace.isFinished(at: 1.20))
+    #expect(trace.isFinished(at: 1.28))
+    trace.complete(try #require(trace.settleID))
+    #expect(trace.presentation(board: "", now: 1.28) == nil)
+}
+
 @Test func homeJumpRejectsIntentFromAnotherBoardSortOrGeneration() {
     let a = ContentHomePageJumpScope(generation: 1, board: "a", sort: "LAST_REPLY")
     for b in [ContentHomePageJumpScope(generation: 1, board: "b", sort: "LAST_REPLY"),

@@ -145,6 +145,10 @@ struct ContentFeedBoardSwipeTrace {
     private var drag: Drag?
     private var held: ContentFeedBoardPresentation?
     private var settle: Settle?
+    func isFinished(at now: TimeInterval) -> Bool {
+        guard let settle else { return true }
+        return now - settle.start >= Self.settleDuration
+    }
     var settleID: UUID? { settle?.id }
     func isSettling(on board: String) -> Bool { settle?.scope.board == board }
 

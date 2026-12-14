@@ -1,10 +1,13 @@
 import SwiftUI
+import Combine
 import NodysseyNativeCore
 #if os(iOS)
 import UIKit
 #endif
 
 struct ContentPostList: View {
+    // Anchors are consumed on selection/restoration, not displayed during scroll.
+    private final class Anchors { var memory = ContentFeedMemory() }
     @EnvironmentObject private var app: NativeAppModel
     @StateObject private var categories = NativeStore()
     @StateObject private var recent = NativeStore()
@@ -20,7 +23,7 @@ struct ContentPostList: View {
     @State private var page: Int64 = 1
 
     @State private var retry = 0
-    @State private var positions = ContentFeedMemory()
+    @State private var anchors = Anchors()
     var body: some View {
         let ownerBoard = category
         let ownerSort = sort
@@ -75,8 +78,8 @@ struct ContentPostList: View {
         .onChange(of: homeBoardSlugs) { boards in
             if categories.hasValue, !boards.contains(category) { selectBoard("") }
         }
-        .onChange(of: sort) { _ in pageJumpRequest = nil; page = positions.position(board: category, sort: sort)?.page ?? 1 }
-        .onChange(of: app.generation) { _ in pageJumpRequest = nil; command.cancel(); positions = ContentFeedMemory(); page = 1 }
+        .onChange(of: sort) { _ in pageJumpRequest = nil; page = anchors.memory.position(board: category, sort: sort)?.page ?? 1 }
+        .onChange(of: app.generation) { _ in pageJumpRequest = nil; command.cancel(); anchors = Anchors(); page = 1 }
         .task(id: "\(app.generation)|\(retry)") { categories.observeRetained(app, "categories", restart: retry) }
         .task(id: "\(app.generation)|\(retry)") { recent.observeRetained(app, "boards.recent", restart: retry) }
         .task(id: category) {
@@ -176,7 +179,7 @@ struct ContentPostList: View {
         pageJumpRequest = nil
         // Restore the saved page in the same transaction as the selected tab.
         // Do not transiently open the next board with the previous board's page.
-        page = positions.position(board: slug, sort: sort)?.page ?? 1
+        page = anchors.memory.position(board: slug, sort: sort)?.page ?? 1
         category = slug
     }
     private func composePost() {
@@ -191,21 +194,45 @@ struct ContentPostList: View {
         let adjacentBoards = boards.enumerated().filter { abs($0.offset - selectedIndex) <= 1 }.map(\.element)
         let mountedBoards = adjacentBoards.contains(category) ? adjacentBoards : [category]
         return GeometryReader { geometry in
-            ContentFeedBoardFrame(motion: boardMotion, board: category) { pose in
-                let position = pose?.boardPosition ?? CGFloat(selectedIndex)
-                let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
-                ZStack {
-                    ForEach(mountedBoards, id: \.self) { board in
-                        let index = boards.firstIndex(of: board) ?? selectedIndex
-                        let offset = (CGFloat(index) - position) * geometry.size.width * direction
-                        boardPage(board)
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-                            .offset(x: offset)
-                            .allowsHitTesting(board == category)
-                            .accessibilityHidden(board != category)
-                    }
+            let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
+            ZStack {
+                ForEach(mountedBoards, id: \.self) { board in
+                    let index = boards.firstIndex(of: board) ?? selectedIndex
+                    boardPage(board)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .allowsHitTesting(board == category)
+                        .accessibilityHidden(board != category)
+                        .modifier(BoardOffset(motion: boardMotion, board: category, index: index,
+                                              selected: selectedIndex, stride: geometry.size.width * direction))
                 }
             }
+        }
+    }
+
+    private struct Translation: GeometryEffect {
+        var x: CGFloat
+        var animatableData: CGFloat {
+            get { x }
+            set { x = newValue }
+        }
+        func effectValue(size: CGSize) -> ProjectionTransform {
+            ProjectionTransform(CGAffineTransform(translationX: x, y: 0))
+        }
+    }
+
+    private struct BoardOffset: ViewModifier {
+        @ObservedObject var motion: ContentFeedBoardMotion
+        @State private var tick = false
+        let board: String
+        let index, selected: Int
+        let stride: CGFloat
+
+        func body(content: Content) -> some View {
+            let _ = tick
+            let pose = motion.visual.presentation(board: board, now: ProcessInfo.processInfo.systemUptime)
+            let x = (CGFloat(index) - (pose?.boardPosition ?? CGFloat(selected))) * stride
+            content.modifier(Translation(x: x).ignoredByLayout())
+                .onReceive(motion.frames) { tick.toggle() }
         }
     }
 
@@ -213,7 +240,7 @@ struct ContentPostList: View {
         let active = board == category
         let ownerSort = sort
         let ownerGeneration = app.generation
-        let saved = positions.position(board: board, sort: ownerSort)
+        let saved = anchors.memory.position(board: board, sort: ownerSort)
         let boardPage = active ? page : (saved?.page ?? 1)
         var arguments: [String: JSONValue] = ["sort": .string(ownerSort), "page": .integer(boardPage)]
         if !board.isEmpty { arguments["categorySlug"] = .string(board) }
@@ -230,7 +257,7 @@ struct ContentPostList: View {
             selectBoard(target)
         }, visible: { id, rowPage in
             guard ownerGeneration == app.generation, board == category, ownerSort == sort else { return }
-            positions.record(board: board, sort: ownerSort, postID: id, page: rowPage)
+            anchors.memory.record(board: board, sort: ownerSort, postID: id, page: rowPage)
         })
     }
 
@@ -303,7 +330,28 @@ struct ContentBoardTabs: View {
 final class ContentFeedBoardMotion: ObservableObject {
     @Published private(set) var visual = ContentFeedBoardSwipeTrace()
     private var trace = ContentFeedBoardSwipeTrace()
+    // Only page translations need display ticks. The rail observes gesture
+    // changes and interpolates its own weights on release.
+    let frames = ObservableObjectPublisher()
+    #if os(iOS)
+    private final class Driver: NSObject {
+        weak var owner: ContentFeedBoardMotion?
+        let id: UUID
+        init(owner: ContentFeedBoardMotion, id: UUID) {
+            self.owner = owner
+            self.id = id
+        }
+        @MainActor @objc func tick(_ link: CADisplayLink) {
+            guard let owner, owner.trace.settleID == id else { link.invalidate(); return }
+            if owner.trace.isFinished(at: ProcessInfo.processInfo.systemUptime) {
+                owner.update { $0.complete(id) }
+            } else { owner.frames.send() }
+        }
+    }
+    private var link: CADisplayLink?
+    #else
     private var completion: Task<Void, Never>?
+    #endif
 
     func isSettling(on board: String) -> Bool { trace.isSettling(on: board) }
 
@@ -313,6 +361,15 @@ final class ContentFeedBoardMotion: ObservableObject {
         if trace.visualChanged(from: visual) { visual = trace }
         let next = trace.settleID
         guard previous != next else { return }
+        #if os(iOS)
+        link?.invalidate()
+        link = next.map { id in
+            let driver = Driver(owner: self, id: id)
+            let display = CADisplayLink(target: driver, selector: #selector(Driver.tick(_:)))
+            display.add(to: .main, forMode: .common)
+            return display
+        }
+        #else
         completion?.cancel()
         completion = next.map { id in
             Task { @MainActor [weak self] in
@@ -321,6 +378,7 @@ final class ContentFeedBoardMotion: ObservableObject {
                 self?.update { $0.complete(id) }
             }
         }
+        #endif
     }
 }
 
@@ -335,9 +393,12 @@ private struct ContentFeedBoardFrame<Frame: View>: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: motion.visual.settleID == nil)) { _ in
-            frame(motion.visual.presentation(board: board, now: ProcessInfo.processInfo.systemUptime))
-        }
+        let visual = motion.visual
+        let settling = visual.settleID != nil
+        let pose = settling ? nil : visual.presentation(board: board, now: ProcessInfo.processInfo.systemUptime)
+        frame(pose)
+            .animation(settling ? .timingCurve(1.0 / 3, 1, 2.0 / 3, 1, duration: ContentFeedBoardSwipeTrace.settleDuration) : nil,
+                       value: visual.settleID)
     }
 }
 
@@ -596,7 +657,7 @@ struct ContentPagedList: View {
                                                        else { previewMenus.remove(menu) }
                                                    }) : nil)
                             }
-                        }.id(row.id)
+                        }
                             .background {
                                 if let owner {
                                     GeometryReader { geometry in
@@ -649,7 +710,9 @@ struct ContentPagedList: View {
                         homeTopHintSuppression = nil
                     }
                 })
-            .onChange(of: boardSwipeContext) { context in
+            // Use the new render's motion owner: on handoff the outgoing page
+            // loses authority and must not cancel the incoming page's settle.
+            .onChange(of: boardSwipeContext) { _, context in
                 boardMotion?.update { $0.synchronize(context) }
             }
             .onChange(of: animateBoardSwipe) { _ in boardMotion?.update { $0.revoke() } }
@@ -662,7 +725,7 @@ struct ContentPagedList: View {
             .onPreferenceChange(ContentFeedRowsPreference.self) { rows in
                 let currentWindow = window
                 let viewportFrame = viewport.frame(in: .global)
-                if isHome, let ticket = owner, owns(ticket), case .success(let currentWindow) = currentWindow, let first = currentWindow.rows.first {
+                if operation == "feed", let ticket = owner, owns(ticket), case .success(let currentWindow) = currentWindow, let first = currentWindow.rows.first {
                     let frame = rows.first { $0.ticket == ticket && $0.id == first.id }?.frame
                     let atTop = NativeHomeTabInteraction.isAtTop(firstMinY: frame.map { Double($0.minY) },
                                                                   viewportMinY: Double(viewportFrame.minY))
