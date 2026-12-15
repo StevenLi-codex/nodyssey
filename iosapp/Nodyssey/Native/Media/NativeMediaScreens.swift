@@ -304,10 +304,12 @@ private struct MediaSecretField: View {
                 set: { switch $0 { case "clear": edit = .clear; case "replace": edit = .replace(""); default: edit = .preserve } })
     }
     var body: some View {
-        Picker(MediaL.text(title), selection: mode) {
-            Text(MediaL.text(saved ? "preserveSaved" : "unchanged")).tag("preserve")
-            Text(MediaL.text("replace")).tag("replace")
-            Text(MediaL.text("clear")).tag("clear")
+        LabeledContent(MediaL.text(title)) {
+            Picker(MediaL.text(title), selection: mode) {
+                Text(MediaL.text(saved ? "preserveSaved" : "unchanged")).tag("preserve")
+                Text(MediaL.text("replace")).tag("replace")
+                Text(MediaL.text("clear")).tag("clear")
+            }.labelsHidden()
         }
         .onChange(of: edit) { value in
             if value == .preserve || value == .clear { fields = [.init()] }

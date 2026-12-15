@@ -773,7 +773,7 @@
 
     <string name="account_bio">简介</string>
     <string name="account_signature">签名</string>
-    <string name="account_readme">Readme</string>
+    <string name="account_readme">个人说明</string>
     <string name="account_change_password">修改密码</string>
     <string name="account_blocked_count">%1$d 人</string>
 
@@ -782,7 +782,7 @@
 
     <!-- 个人信息 (d6 1/4) -->
     <string name="account_profile_title">个人信息</string>
-    <string name="account_profile_summary">头像、Bio、签名与 Readme</string>
+    <string name="account_profile_summary">头像、简介、签名与 个人说明</string>
     <string name="account_action_save">保存</string>
     <string name="account_action_saved">已保存</string>
     <string name="account_avatar_change">更换头像</string>

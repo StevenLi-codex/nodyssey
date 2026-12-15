@@ -124,10 +124,18 @@ struct SettingsChoice: View {
     let key: String
     let title: String
     let choices: [(String, String)]
+    // Preserve values shared with other clients without exposing raw enum names.
+    private func fallbackLabel(_ value: String) -> Text {
+        if key == "paletteStyle", ["VIBRANT", "EXPRESSIVE", "NEUTRAL"].contains(value) {
+            return settingsText("settings_palette_style_" + value.lowercased())
+        }
+        return settingsText("native_settings_other_value")
+    }
+
     var body: some View {
         if let selected = app.settings[key]?.string {
             let selectedLabel = choices.first(where: { $0.0 == selected }).map { settingsText($0.1) }
-                ?? Text(verbatim: selected)
+                ?? fallbackLabel(selected)
             LabeledContent {
                 // The automatic Picker label on iOS retains its initial UIKit tint,
                 // even with a changing local .tint. Keep Apple's menu/selection
@@ -136,7 +144,7 @@ struct SettingsChoice: View {
                 Menu {
                     Picker(selection: Binding(get: { selected }, set: { action.setting(app, key, .string($0)) })) {
                         ForEach(choices, id: \.0) { option in settingsText(option.1).tag(option.0) }
-                        if !choices.contains(where: { $0.0 == selected }) { Text(verbatim: selected).tag(selected) }
+                        if !choices.contains(where: { $0.0 == selected }) { selectedLabel.tag(selected) }
                     } label: { settingsText(title) }
                 } label: {
                     HStack {

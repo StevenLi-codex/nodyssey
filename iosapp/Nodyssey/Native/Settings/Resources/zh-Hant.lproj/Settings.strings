@@ -49,3 +49,4 @@
 "native_settings_guide_welcome" = "這是原生介面的快速導覽。你可以隨時跳過，關閉後回到剛才的位置。";
 "native_settings_guide_settings" = "外觀、語言與網路設定在設定中管理。";
 "native_settings_unsaved" = "尚未儲存的變更";
+"native_settings_other_value" = "其他";

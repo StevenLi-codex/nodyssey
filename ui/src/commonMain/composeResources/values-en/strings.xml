@@ -649,6 +649,7 @@
     <string name="account_avatar_failed">Could not read that image — try another</string>
     <string name="account_bio_hint">Introduce yourself in one line</string>
     <string name="account_signature_helper">Shown under your posts · Markdown works · no images or quotes</string>
+    <string name="account_readme">Readme</string>
     <string name="account_readme_helper">Shown on your space · Markdown works</string>
 
     <string name="account_security_title">Security</string>

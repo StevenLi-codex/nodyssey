@@ -49,3 +49,4 @@
 "native_settings_guide_welcome" = "这是原生界面的快速导览。你可以随时跳过，关闭后回到刚才的位置。";
 "native_settings_guide_settings" = "外观、语言与网络配置在设置中管理。";
 "native_settings_unsaved" = "尚未保存的更改";
+"native_settings_other_value" = "其他";

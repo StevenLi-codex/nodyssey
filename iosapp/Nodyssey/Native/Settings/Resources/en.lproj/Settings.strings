@@ -49,3 +49,4 @@
 "native_settings_guide_welcome" = "A short guide to the native interface. Skip at any time; closing returns to where you were.";
 "native_settings_guide_settings" = "Manage appearance, language and networking in Settings.";
 "native_settings_unsaved" = "Unsaved changes";
+"native_settings_other_value" = "Other";

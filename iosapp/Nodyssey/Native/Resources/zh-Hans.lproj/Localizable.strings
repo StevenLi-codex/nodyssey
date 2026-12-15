@@ -137,9 +137,9 @@
 "account_preferences_omitted_note" = "站点另有「新标签页打开主题帖」（浏览器概念，App 不适用）与「自动夜间模式／依据」（改用 设置 · 主题），均刻意省略。";
 "account_preferences_summary" = "节日主题与首页版块";
 "account_preferences_title" = "偏好与首页版块";
-"account_profile_summary" = "头像、Bio、签名与 Readme";
+"account_profile_summary" = "头像、简介、签名与 个人说明";
 "account_profile_title" = "个人信息";
-"account_readme" = "Readme";
+"account_readme" = "个人说明";
 "account_readme_helper" = "用户主页中显示 · 支持 Markdown";
 "account_security_summary" = "修改密码与两步验证";
 "account_security_title" = "安全";

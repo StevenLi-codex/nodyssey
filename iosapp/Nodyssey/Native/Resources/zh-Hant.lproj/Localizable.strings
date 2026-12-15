@@ -137,9 +137,9 @@
 "account_preferences_omitted_note" = "站台另有「新分頁開啟主題文」（瀏覽器概念，App 不適用）與「自動夜間模式／依據」（改用 設定 · 主題），均刻意省略。";
 "account_preferences_summary" = "節日主題與首頁版塊";
 "account_preferences_title" = "偏好與首頁版塊";
-"account_profile_summary" = "頭像、Bio、簽名與 Readme";
+"account_profile_summary" = "頭像、簡介、簽名與 個人說明";
 "account_profile_title" = "個人資訊";
-"account_readme" = "Readme";
+"account_readme" = "個人說明";
 "account_readme_helper" = "使用者主頁中顯示 · 支援 Markdown";
 "account_security_summary" = "修改密碼與兩步驟驗證";
 "account_security_title" = "安全";

@@ -630,7 +630,8 @@
     <string name="account_blocked_count">%1$d 人</string>
 
     <string name="account_profile_title">個人資訊</string>
-    <string name="account_profile_summary">頭像、Bio、簽名與 Readme</string>
+    <string name="account_readme">個人說明</string>
+    <string name="account_profile_summary">頭像、簡介、簽名與 個人說明</string>
     <string name="account_action_save">儲存</string>
     <string name="account_action_saved">已儲存</string>
     <string name="account_avatar_change">更換頭像</string>

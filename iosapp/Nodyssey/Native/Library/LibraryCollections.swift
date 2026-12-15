@@ -391,12 +391,14 @@ struct LibraryHistoryScreen: View {
         }
         .sheet(isPresented: $managing) {
             NavigationStack { NativeCardForm {
-            Section(libraryL("retention")) {
+            Section {
                 NativeStoreStatus(style: .plain, store: settings)
-                Picker(libraryL("historyLimit"), selection: Binding(get: { settings.value["readHistoryLimit"]?.int ?? 300 }, set: { value in
-                    action.run { settings.value = try await app.request("settings.set", ["key": .string("readHistoryLimit"), "value": .integer(value)]) }
-                })) {
-                    ForEach(historyLimits, id: \.self) { value in Text(value == Int64(Int32.max) ? libraryL("forever") : String(value)).tag(value) }
+                LabeledContent(libraryL("historyLimit")) {
+                    Picker(libraryL("historyLimit"), selection: Binding(get: { settings.value["readHistoryLimit"]?.int ?? 300 }, set: { value in
+                        action.run { settings.value = try await app.request("settings.set", ["key": .string("readHistoryLimit"), "value": .integer(value)]) }
+                    })) {
+                        ForEach(historyLimits, id: \.self) { value in Text(value == Int64(Int32.max) ? libraryL("forever") : String(value)).tag(value) }
+                    }.labelsHidden()
                 }.disabled(action.busy || settings.value == .null)
             }
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
