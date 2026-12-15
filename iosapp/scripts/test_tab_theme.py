@@ -17,6 +17,8 @@ class TabAndTheme(unittest.TestCase):
         task = screen.split('.task(id: photo)')[1].split('.onDisappear')[0]
         self.assertIn('hex =', task)
         self.assertNotIn('action.setting(', task)
+        self.assertIn('UIImage(cgImage: image)', task)
+        self.assertNotIn('image.sampling(', task)
 
     def test_style_applies_to_every_preset(self):
         appearance = (NATIVE / 'Foundation/NativeSettingsAppearance.swift').read_text()
