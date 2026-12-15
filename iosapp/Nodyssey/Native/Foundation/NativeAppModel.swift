@@ -574,7 +574,7 @@ struct NativePrivateResetConfirmation: Identifiable, Equatable {
         var phase: Phase = .tracking
     }
 
-    private var activeStack: Stack {
+    var activeStack: Stack {
         if sheet != nil { return .sheet }
         switch selectedTab {
         case .home: return .home

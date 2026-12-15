@@ -28,6 +28,13 @@ struct EditorToolbar: View {
         return EditorToolbarLayout.actions(app.settings[key]?.array?.compactMap(\.string), surface: model.session.mode.surface)
     }
     var body: some View {
+        if model.session.mode.surface == "MESSAGE" {
+            messageMenu
+        } else {
+            strip
+        }
+    }
+    private var strip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
                 ForEach(actions, id: \.self) { action in
@@ -53,6 +60,14 @@ struct EditorToolbar: View {
             }.padding(10)
         }.disabled(model.session.busy || !model.ready)
     }
+    // Keep the same customization, focus handoff and formatting commands as the strip.
+    @ViewBuilder var messageMenu: some View {
+        ForEach(actions.filter { !["IMAGE", "HOSTED_IMAGE"].contains($0) }, id: \.self) { action in
+            Button { perform(action) } label: { Label(EL(action), systemImage: symbol(action)) }
+        }
+        Button(EL("toolbar")) { onPanel(.toolbar) }
+    }
+
     private func symbol(_ action: String) -> String {
         switch action {
         case "IMAGE": return "photo"

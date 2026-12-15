@@ -328,8 +328,8 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     private var previewInteraction = true
 
     private func beginBarPreview(from page: Page) {
-        guard stack == .home, page.hidesTabBar, active, !identityRevoked, !reduceMotion,
-              app.selectedTab == .home, app.sheet == nil, let tabs = tabBarController else { return }
+        guard stack != .sheet, stack == app.activeStack, page.hidesTabBar, active,
+              !identityRevoked, !reduceMotion, let tabs = tabBarController else { return }
         previewTabs = tabs
         previewInteraction = tabs.tabBar.isUserInteractionEnabled
         UIView.performWithoutAnimation {
@@ -343,7 +343,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         guard let tabs = previewTabs else { return }
         previewTabs = nil
         UIView.performWithoutAnimation {
-            if app.selectedTab == .home, app.homePath.last?.hidesTabBar == true, !tabs.isTabBarHidden {
+            if app.activeStack != .sheet, app.path(for: app.activeStack).last?.hidesTabBar == true, !tabs.isTabBarHidden {
                 tabs.setTabBarHidden(true, animated: false)
             }
             tabs.tabBar.isUserInteractionEnabled = previewInteraction
@@ -369,7 +369,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         previous.surface.accessibilityElementsHidden = true
         next.surface.isUserInteractionEnabled = false
         visible = next
-        if !forward, pages.count == 1 { beginBarPreview(from: previous) }
+        if !forward, !next.hidesTabBar { beginBarPreview(from: previous) }
         let bar = previewTabs?.tabBar
         let animator = UIViewPropertyAnimator(duration: 0.26, curve: .easeOut) {
             bar?.alpha = 1
@@ -592,7 +592,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
             let motion = Motion(lease: lease, from: from, to: to, width: view.bounds.width, rtl: rtl, startX: start.x)
             self.motion = motion
             attach(to)
-            if pages.count == 2 { beginBarPreview(from: from) }
+            if !to.hidesTabBar { beginBarPreview(from: from) }
             to.surface.isUserInteractionEnabled = false
             to.surface.accessibilityElementsHidden = true
             view.bringSubviewToFront(from.surface)
@@ -732,4 +732,3 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     private var deferredProjection: (() -> Void)?
 }
 #endif
-

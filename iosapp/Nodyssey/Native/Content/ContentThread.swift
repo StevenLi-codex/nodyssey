@@ -262,13 +262,11 @@ struct ContentPostDetail: View {
                         metadata(body).frame(maxWidth: .infinity, alignment: .leading)
                     }.onLongPressGesture { selectedFloor = .init(id: "#0", opening: true) }
                         .modifier(ContentThreadOpeningBand())
-                    // Opaque reading plane: only the surrounding title/author bands carry tint.
                     VStack(alignment: .leading, spacing: NativeUI.Gap.row) {
                         richBody(body, opening: true)
                         floorActions(body, page: 1, opening: true)
-                    }.padding(.horizontal, NativeUI.Gap.group).padding(.top, NativeUI.Gap.group).padding(.bottom, NativeUI.Gap.item)
+                    }.padding(.horizontal, NativeUI.Gap.group).padding(.top, NativeUI.Gap.item).padding(.bottom, NativeUI.Gap.item)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(NativeUI.reading)
                 }
             } else if thread.value != .null {
                 Button(CT("openOriginal")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, NativeUI.Gap.group)

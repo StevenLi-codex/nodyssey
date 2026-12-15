@@ -4,7 +4,7 @@ import NodysseyNativeCore
 struct NativeDestination: Identifiable, Hashable, Sendable {
     let id = UUID()
     let route: String
-    var hidesTabBar: Bool { route == "PostDetail" }
+    var hidesTabBar: Bool { route == "PostDetail" || route == "MessageThread" }
     let arguments: [String: JSONValue]
     init(_ route: String, _ arguments: [String: JSONValue] = [:]) {
         self.route = route

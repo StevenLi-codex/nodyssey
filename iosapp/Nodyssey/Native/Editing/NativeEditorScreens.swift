@@ -88,7 +88,6 @@ private struct EditorHost: View {
     @State private var generation: Int?
     @State private var sheet: EditorPanel?
     @State private var showPhotos = false
-    @State private var showMessageAttachments = false
     @State private var confirmPublish = false
     @State private var confirmDelete = false
     @State private var confirmRestore = false
@@ -123,7 +122,7 @@ private struct EditorHost: View {
     private var composerField: some View {
         NativeComposerField(buffer: bodyBinding, focus: model.focus, accessibilityLabel: EL("body"),
                             hint: session.mode.showsTitle ? PCL("bodyHint") : EL("body"))
-            .frame(minHeight: isMessage ? 48 : 80, maxHeight: isMessage ? 120 : .infinity)
+            .frame(minHeight: 80, maxHeight: .infinity)
             .padding(.horizontal, NativeUI.editorTextInset)
             .padding(.top, 8)
     }
@@ -180,60 +179,14 @@ private struct EditorHost: View {
                     if let nodes = model.preview { EditorRichPreview(nodes: nodes).padding() }
                     else if model.failure == nil { ProgressView() }
                 }
+            } else if isMessage {
+                messageBar
             } else {
-                if isMessage {
-                    HStack(alignment: .bottom, spacing: NativeUI.Gap.item) {
-                        Button {
-                            showMessageAttachments = true
-                        } label: {
-                            Image(systemName: "paperclip").frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel(Text(EL("IMAGE")))
-                        .disabled(!model.ready || session.busy)
-                        .confirmationDialog(EL("IMAGE"), isPresented: $showMessageAttachments,
-                                            titleVisibility: .visible) {
-                            Button {
-                                model.focus.handoff { showPhotos = true }
-                            } label: {
-                                Label(EL("IMAGE"), systemImage: "photo")
-                            }
-                            Button {
-                                openPanel(.hosted)
-                            } label: {
-                                Label(EL("HOSTED_IMAGE"), systemImage: "photo.on.rectangle")
-                            }
-                        }
-
-                        composerField
-                            .modifier(MessageInputSurface(enabled: true))
-
-                        Button {
-                            model.focus.handoff { confirmPublish = true }
-                        } label: {
-                            if session.busy {
-                                ProgressView().frame(width: 44, height: 44)
-                            } else {
-                                Image(systemName: "arrow.up.circle.fill")
-                                    .font(.system(size: NativeUI.TypeSize.sendIcon))
-                                    .frame(width: 44, height: 44)
-                            }
-                        }
-                        .accessibilityLabel(Text(submitTitle))
-                        .disabled(submitDisabled)
-                    }
-                    .padding(.horizontal, 12)
-                } else {
-                    composerField
-                }
+                composerField
             }
-            if isMessage {
-                Toggle(EL("markdown"), isOn: Binding(get: { session.markdown }, set: { session.markdown = $0; session.changed() })).padding(.horizontal)
-                if model.acceptedResult != nil { Text(EL("acceptedMessage")).font(.caption).padding(.horizontal) }
-            }
+            if isMessage, model.acceptedResult != nil { Text(EL("acceptedMessage")).font(.caption).padding(.horizontal) }
             attachmentRows
-            EditorToolbar(model: model, onPanel: { openPanel($0) }, onPhotos: {
-                model.focus.handoff { showPhotos = true }
-            }, compact: !isMessage)
+            if !isMessage { editorTools }
         }
         .disabled(routeLifetime.closing || app.departureRunning)
         .navigationTitle(EL(isMessage ? "messages" : (session.mode == .post ? "newPost" : "compose")))
@@ -329,6 +282,39 @@ private struct EditorHost: View {
         }
     }
 
+    private var editorTools: EditorToolbar {
+        EditorToolbar(model: model, onPanel: openPanel, onPhotos: {
+            model.focus.handoff { showPhotos = true }
+        }, compact: true)
+    }
+
+    // iNod MessageComposer (MIT © 2026 chentyke), using our marked-text owner.
+    private var messageBar: some View {
+        EditorReplyBar(empty: session.body.text.isEmpty, loading: !model.ready && model.failure == nil,
+                       placeholder: EL("messages")) {
+            Menu {
+                Button(EL("IMAGE")) { model.focus.handoff { showPhotos = true } }
+                Button(EL("HOSTED_IMAGE")) { openPanel(.hosted) }
+                Toggle(EL("markdown"), isOn: Binding(get: { session.markdown }, set: {
+                    session.markdown = $0; session.changed()
+                }))
+                Section { editorTools }
+            } label: { EditorReplyIcon("plus.circle") }
+            .menuIndicator(.hidden)
+            .accessibilityLabel(PCL("moreTools"))
+            .disabled(!model.ready || session.busy)
+        } field: {
+            MarkedTextEditor(buffer: bodyBinding, focus: model.focus, accessibilityLabel: EL("messages"),
+                             maximumVisibleLines: 4)
+                .fixedSize(horizontal: false, vertical: true)
+        } send: {
+            Button { model.focus.handoff { confirmPublish = true } } label: {
+                if session.busy { ProgressView().frame(width: 44, height: 44) }
+                else { EditorReplyIcon("arrow.up.circle.fill") }
+            }.accessibilityLabel(submitTitle).disabled(submitDisabled)
+        }
+    }
+
     private var metadata: some View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -417,14 +403,45 @@ private struct EditorHost: View {
         onLink: { app.openLink($0) },
         onQuoteReference: { _, floor, url in app.openLink(url + (url.contains("#") ? "" : "#" + floor.trimmingCharacters(in: CharacterSet(charactersIn: "#")))) })
 }
-#endif
 
-private struct MessageInputSurface: ViewModifier {
-    let enabled: Bool
+struct EditorReplyBar<Actions: View, Field: View, Send: View>: View {
+    @EnvironmentObject private var app: NativeAppModel
+    let empty: Bool
+    let loading: Bool
+    var placeholder = EL("reply")
+    @ViewBuilder let actions: () -> Actions
+    @ViewBuilder let field: () -> Field
+    @ViewBuilder let send: () -> Send
 
-    func body(content: Content) -> some View {
-        content.background {
-            if enabled { RoundedRectangle(cornerRadius: NativeUI.Radius.panel, style: .continuous).fill(.quaternary) }
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 0) {
+            actions()
+            field().frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(alignment: .leading) {
+                    if empty {
+                        Text(placeholder).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                            .padding(.leading, 9).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+            if loading { ProgressView().frame(width: 44, height: 44) }
+            else { send() }
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
+        .background { NativeGlassSurface(opaque: app.settings.nativeBool("einkMode") == true, role: .reply) }
+        .padding(.horizontal, 12).padding(.vertical, 4)
     }
 }
+
+struct EditorReplyIcon: View {
+    @Environment(\.isEnabled) private var enabled
+    let name: String
+    init(_ name: String) { self.name = name }
+    var body: some View {
+        Image(systemName: name).font(.title2)
+            .foregroundStyle(enabled ? Color.accentColor : Color.secondary)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
+    }
+}
+
+#endif

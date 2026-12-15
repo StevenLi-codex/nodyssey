@@ -74,45 +74,6 @@ private struct EditorReplyPreview: View {
 
 // Proportions inspired by iNod ThreadActionBar (MIT, Copyright (c) 2026 chentyke).
 // Keep keyboard travel in the system inset transaction, independent of draft loading.
-private struct EditorReplyBar<Actions: View, Field: View, Send: View>: View {
-    @EnvironmentObject private var app: NativeAppModel
-    let empty: Bool
-    let loading: Bool
-    @ViewBuilder let actions: () -> Actions
-    @ViewBuilder let field: () -> Field
-    @ViewBuilder let send: () -> Send
-
-    var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            actions()
-            field().frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(alignment: .leading) {
-                    if empty {
-                        Text(EL("reply")).font(.body).foregroundStyle(.secondary).lineLimit(1)
-                            .padding(.leading, 9).allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
-            if loading { ProgressView().frame(width: 44, height: 44) }
-            else { send() }
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 4)
-        .background { NativeGlassSurface(opaque: app.settings.nativeBool("einkMode") == true, role: .reply) }
-        .padding(.horizontal, 12).padding(.vertical, 4)
-    }
-}
-
-private struct EditorReplyIcon: View {
-    @Environment(\.isEnabled) private var enabled
-    let name: String
-    init(_ name: String) { self.name = name }
-    var body: some View {
-        Image(systemName: name).font(.title2)
-            .foregroundStyle(enabled ? Color.accentColor : Color.secondary)
-            .frame(width: 44, height: 44).contentShape(Rectangle())
-    }
-}
-
 private struct EditorInlineReply: View {
     @EnvironmentObject private var app: NativeAppModel
     @ObservedObject var model: EditorViewModel

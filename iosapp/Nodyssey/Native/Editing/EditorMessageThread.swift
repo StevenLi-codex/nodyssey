@@ -80,12 +80,12 @@ private struct EditorMessageItem: Identifiable {
     /// Last bubble of one sender's run: carries the tail, incoming avatar and time.
     let runEnd: Bool
     let startsRun: Bool
-    let dayLabel: String?
+    let dayLabel: Date?
+    let clock: Date?
     var id: String? { value["id"]?.string }
 }
 
-/// Conversation palette from the handoff artboard: a cool grey canvas, white
-/// incoming bubbles, and a pale blue tint for own rich bodies.
+// MessageBubble layout and tint: iNod, MIT © 2026 chentyke.
 private enum ChatPalette {
     static func canvas(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(.sRGB, white: 0.07) : Color(.sRGB, red: 0.949, green: 0.949, blue: 0.973)
@@ -93,26 +93,9 @@ private enum ChatPalette {
     static func incoming(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(.sRGB, white: 0.14) : .white
     }
-    static func ownRichTint(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(.sRGB, red: 0.13, green: 0.18, blue: 0.30)
-                        : Color(.sRGB, red: 0.894, green: 0.925, blue: 1.0)
-    }
     static func dayPill(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(.sRGB, white: 0.16) : Color(.sRGB, red: 0.894, green: 0.910, blue: 0.945)
     }
-}
-
-private func editorMessageDay(_ text: String?) -> String? {
-    guard let text else { return nil }
-    let parts = text.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
-    guard parts.count == 2, parts[0].contains("-") else { return nil }
-    return String(parts[0])
-}
-
-private func editorMessageClock(_ text: String?) -> String? {
-    guard let text else { return nil }
-    let parts = text.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
-    return parts.count == 2 ? String(parts[1]) : text
 }
 
 private struct EditorMessageHistory: View {
@@ -128,21 +111,27 @@ private struct EditorMessageHistory: View {
     private var observation: UUID { follow.observation }
     private var lastID: String? { messages.last?["id"]?.string }
 
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
+
     private var items: [EditorMessageItem] {
-        messages.indices.map { index in
+        var local = calendar
+        local.timeZone = timeZone
+        let times = messages.map { MessageTime(milliseconds: $0["sentAtMillis"]?.int, text: $0["sentAtText"]?.string, calendar: local) }
+        return messages.indices.map { index in
             let value = messages[index]
             let mine = value["isMine"]?.bool == true
-            let day = editorMessageDay(value["sentAtText"]?.string)
+            let day = times[index]?.day
             func belongsToRun(_ neighbor: Int) -> Bool {
                 guard messages.indices.contains(neighbor) else { return false }
                 let other = messages[neighbor]
                 return (other["isMine"]?.bool == true) == mine &&
-                    editorMessageDay(other["sentAtText"]?.string) == day
+                    times[neighbor]?.day == day
             }
-            let previousDay = index > 0 ? editorMessageDay(messages[index - 1]["sentAtText"]?.string) : nil
+            let previousDay = index > 0 ? times[index - 1]?.day : nil
             return EditorMessageItem(value: value, mine: mine, runEnd: !belongsToRun(index + 1),
                                      startsRun: !belongsToRun(index - 1),
-                                     dayLabel: day != nil && day != previousDay ? day : nil)
+                                     dayLabel: day != previousDay ? day : nil, clock: times[index]?.date)
         }
     }
 
@@ -153,7 +142,7 @@ private struct EditorMessageHistory: View {
                     LazyVStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
                         ForEach(items) { item in
                             if let day = item.dayLabel {
-                                Text(day)
+                                Text(day, style: .date)
                                     .font(.system(size: NativeUI.TypeSize.day, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, NativeUI.Gap.group).padding(.vertical, NativeUI.Gap.tight)
@@ -163,7 +152,7 @@ private struct EditorMessageHistory: View {
                             }
                             if let id = item.id {
                                 EditorMessageBubble(value: item.value, mine: item.mine, runEnd: item.runEnd,
-                                                    peer: peer, maxWidth: max(150, viewport.size.width * 0.70),
+                                                    clock: item.clock, peer: peer, maxWidth: min(500, viewport.size.width * 0.74),
                                                     quote: quote)
                                     .padding(.top, item.startsRun && item.dayLabel == nil ? NativeUI.Gap.group : NativeUI.Gap.tight)
                                     .id(id)
@@ -261,6 +250,7 @@ private struct EditorMessageBubble: View {
     let value: JSONValue
     let mine: Bool
     let runEnd: Bool
+    let clock: Date?
     let peer: String
     let maxWidth: CGFloat
     let quote: (String) -> Void
@@ -269,8 +259,6 @@ private struct EditorMessageBubble: View {
     @State private var retry = 0
 
     private var text: String { value["content"]?.string ?? "" }
-    private var clock: String? { editorMessageClock(value["sentAtText"]?.string) }
-    private var usesSolidFill: Bool { mine && value["isMarkdown"]?.bool != true }
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -308,11 +296,11 @@ private struct EditorMessageBubble: View {
             content
             if runEnd, let clock {
                 HStack(spacing: NativeUI.Gap.tight) {
-                    Text(clock)
+                    Text(clock, style: .time)
                     if mine { Image(systemName: "checkmark") }
                 }
                 .font(.system(size: NativeUI.TypeSize.clock))
-                .foregroundStyle(usesSolidFill ? Color.white.opacity(0.85) : NativeUI.secondary)
+                .foregroundStyle(NativeUI.secondary)
             }
         }
         .padding(.horizontal, NativeUI.Gap.group)
@@ -320,10 +308,10 @@ private struct EditorMessageBubble: View {
         .padding(.bottom, 6)
         .background {
             ChatBubbleShape(mine: mine, tail: runEnd)
-                // Rich bodies keep the light tint: their own text colours are not
-                // ours to invert, so a solid fill would make them unreadable.
-                .fill(mine ? AnyShapeStyle(usesSolidFill ? NativeUI.accent : ChatPalette.ownRichTint(colorScheme))
-                      : AnyShapeStyle(ChatPalette.incoming(colorScheme)))
+                .fill(ChatPalette.incoming(colorScheme))
+                .overlay {
+                    if mine { ChatBubbleShape(mine: true, tail: runEnd).fill(NativeUI.accent.opacity(colorScheme == .dark ? 0.32 : 0.20)) }
+                }
         }
         .contentShape(ChatBubbleShape(mine: mine, tail: runEnd))
         .contextMenu { Button(EL("quote")) { quote(text) } }
@@ -336,7 +324,7 @@ private struct EditorMessageBubble: View {
             else { ProgressView().controlSize(.small) }
         } else {
             Text(text)
-                .foregroundStyle(usesSolidFill ? Color.white : Color.primary)
+                .foregroundStyle(.primary)
                 .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
         }
     }

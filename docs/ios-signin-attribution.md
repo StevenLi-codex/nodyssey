@@ -1,6 +1,8 @@
-# iOS 登录界面参考
+# iOS 界面参考
 
 账号、验证、两步验证与主操作的分组参考 iNod `NodeSeek/Features/Account/SignIn/SignInView.swift`（74f6e47049c293398f163c14a27047ef29ced533）。界面使用 Nodyssey 原生组件，认证和浏览器流程仍由 Nodyssey 实现。
+
+私信气泡、输入菜单和帖子首楼布局参考同一版本的 `Inbox/Messages/MessageBubble.swift`、`MessageComposer.swift` 和 `Posts/Thread/ThreadHeader.swift`，复用 Nodyssey 回复栏与导航转场。
 
 MIT License
 

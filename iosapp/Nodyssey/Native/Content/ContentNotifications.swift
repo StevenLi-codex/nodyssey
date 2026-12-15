@@ -224,7 +224,10 @@ struct ContentConversationRow: View {
                     Text(value.nativeString("userName") ?? "").font(.subheadline.weight(unread > 0 ? .semibold : .medium))
                     if value.nativeBool("isSystem") == true { Image(systemName: "pin.fill").font(.caption).accessibilityLabel(Text("messages_pinned")) }
                     Spacer(minLength: 0)
-                    if let date = value.nativeString("updatedAtText") { Text(date).font(.caption).foregroundStyle(unread > 0 ? NativeUI.accent : NativeUI.secondary) }
+                    if let time = MessageTime(milliseconds: value.nativeInt("updatedAtMillis"), text: value.nativeString("updatedAtText")) {
+                        Text(time.date, style: Calendar.current.isDateInToday(time.date) ? .time : .date)
+                            .font(.caption).foregroundStyle(unread > 0 ? NativeUI.accent : NativeUI.secondary)
+                    }
                 }
                 HStack(alignment: .top) {
                     Text(snippet).font(.subheadline).foregroundStyle(.secondary)
