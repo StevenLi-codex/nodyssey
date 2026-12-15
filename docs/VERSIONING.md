@@ -1,6 +1,13 @@
 # iOS 版本与交付记录
 
-**1.2.46 build103 已预留**（2026-12-15，iOS 26+）。下一可用编号为 1.2.47 build104。
+**1.2.46 build103 已归档，未签名**（2026-12-15，iOS 26+）。下一可用编号为 1.2.47 build104。
+
+## 2026-12-15 · 1.2.46 build103 已归档，未签名
+
+- 构建提交 `00bf32da9ac612b727db08dfebe317828835c456`，annotated tag `ios-v1.2.46-build103`。Mac 本地 Xcode 27.2 Release `-O`，归档前后 1,582 个文件校验一致。
+- `Nodyssey-1.2.46-build103-unsigned.ipa`，24,078,715 字节，arm64 iPhoneOS，最低 26.0，安装前需签名。
+- SHA-256 `9ecea794c3b7fba057ffdd7893834ab5ab444cb50c392c4d2e8bacc573a25e89`。
+- 个人页 18 个子页统一为卡片列表与胶囊筛选排序：移除页内开发说明与 Local/Remote 图例，筛选/排序收进右上角菜单/胶囊，评论行展示楼层、原帖标题与我的评论，空态/加载/错误复用统一组件；参考 iNod 布局并补充 MIT 署名。测试：NativeCore 26、NativeAccount 60、NativeContent 91+29、NativeEditor 66、NativeFoundation 111、NativeImage 19、NativeLibrary 35、NativeMedia 18、NativeRendering 21、NativeSettings 26+94、NativeSharing 16 全部通过；iOS 27.2 Duo 离线 fixture UI 测试 18 页浅色与 3 页深色通过，OCR 复核无开发说明文字。未测真机、真实账号写入及外站 Web 内容（providers/friends 为外部 Safari 页）。
 
 ## 2026-12-15 · 1.2.45 build102 已归档，未签名
 
