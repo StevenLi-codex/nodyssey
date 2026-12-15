@@ -40,9 +40,8 @@ struct NativeSettingsAppearance: ViewModifier {
         let source = settings.nativeString("colorSource")
         let preset = settings.nativeString("presetId") ?? "graphite"
         // Original PlazaTheme gives character palettes precedence over seed style.
-        // MONOCHROME steers only generated palettes; e-ink overrides every source.
-        let character = source == "PRESET" && preset != "graphite" && NativePalette.accents[preset] != nil
-        if eink || (!character && settings.nativeString("paletteStyle") == "MONOCHROME") { return .primary }
+        // MONOCHROME is the app-wide monochrome style; e-ink overrides every source.
+        if eink || settings.nativeString("paletteStyle") == "MONOCHROME" { return .primary }
         let dark = (scheme ?? systemColorScheme) == .dark
         // Match presetById: stale catalogue IDs explicitly fall back to graphite.
         let pair = NativePalette.accents[preset] ?? NativePalette.accents["graphite"]!

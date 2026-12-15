@@ -1,0 +1,23 @@
+import unittest
+from pathlib import Path
+
+NATIVE = Path(__file__).resolve().parents[1] / 'Nodyssey/Native'
+
+
+class TabAndTheme(unittest.TestCase):
+    def test_retained_pages_extend_to_bottom(self):
+        root = (NATIVE / 'Foundation/NativeRootView.swift').read_text()
+        edges = root.split('let scrollEdges: Edge.Set = ')[1].split('NativeOwnedNavigation(')[0]
+        self.assertIn('else if stack != .sheet {', edges)
+        self.assertNotIn('hidesTabBar', edges)
+        self.assertIn('.ignoresSafeArea(.container, edges: scrollEdges)', root)
+
+    def test_photo_updates_draft_only(self):
+        screen = (NATIVE / 'Settings/SettingsThemeScreen.swift').read_text()
+        task = screen.split('.task(id: photo)')[1].split('.onDisappear')[0]
+        self.assertIn('hex =', task)
+        self.assertNotIn('action.setting(', task)
+
+    def test_style_applies_to_every_preset(self):
+        appearance = (NATIVE / 'Foundation/NativeSettingsAppearance.swift').read_text()
+        self.assertIn('if eink || settings.nativeString("paletteStyle") == "MONOCHROME"', appearance)

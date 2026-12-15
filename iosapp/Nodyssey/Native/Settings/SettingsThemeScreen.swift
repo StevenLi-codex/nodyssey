@@ -140,7 +140,15 @@ struct SettingsThemeScreen: View {
                         kCGImageSourceCreateThumbnailWithTransform: true,
                         kCGImageSourceThumbnailMaxPixelSize: 1024
                       ] as CFDictionary) else { photoFailure = true; return }
+                let sampled = image.sampling(colorSpace: CGColorSpaceCreateDeviceRGB())
+                var data = [UInt8](repeating: 0, count: 4)
+                guard let context = CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { photoFailure = true; return }
+                context.interpolationQuality = .high
+                context.draw(sampled, in: CGRect(x: 0, y: 0, width: 1, height: 1))
                 guard !Task.isCancelled else { return }
+                hex = String(format: "#%02X%02X%02X", data[0], data[1], data[2])
+                name = ""
                 preview = UIImage(cgImage: image)
             } catch { if !Task.isCancelled { photoFailure = true } }
         }

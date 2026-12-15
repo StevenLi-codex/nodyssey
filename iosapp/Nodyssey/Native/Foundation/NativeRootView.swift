@@ -64,7 +64,7 @@ struct NativeRootView: View {
         // A clipped outer host plus a child hosting controller can reserve it twice.
         let scrollEdges: Edge.Set = if stack == .home, app.homePath.isEmpty, app.sheet == nil {
             [.top, .bottom]
-        } else if stack != .sheet, app.path(for: stack).last?.hidesTabBar == true {
+        } else if stack != .sheet {
             [.bottom]
         } else { [] }
         NativeOwnedNavigation(app: app, stack: stack, rootID: rootID, path: app.path(for: stack),
