@@ -18,7 +18,27 @@ struct ContentNotifications: View {
     var body: some View {
         Group {
             if !app.isSignedIn {
-                Button(String(localized: "content.signIn", table: "Content")) { app.showSignIn() }
+                VStack {
+                    Spacer(minLength: 24)
+                    NativeCard(spacing: NativeUI.Gap.item) {
+                        Image(systemName: "bell.slash").font(.system(size: 34))
+                            .foregroundStyle(.tint).frame(width: 72, height: 72)
+                            .background(NativeUI.accent.opacity(NativeUI.tintFill), in: Circle())
+                            .frame(maxWidth: .infinity)
+                            .accessibilityHidden(true)
+                        Text(String(format: String(localized: "profile_signed_out_title"), app.siteName ?? ""))
+                            .font(.headline).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("profile_signed_out_body").font(.subheadline).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                        Button { app.showSignIn() } label: {
+                            Text("action_sign_in").frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
+                        }.nativePrimaryAction()
+                    }
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, NativeFeedLayout.horizontalInset)
             } else {
                 VStack {
                     Picker(String(localized: "content.notifications", table: "Content"), selection: $selection) {
@@ -62,10 +82,12 @@ struct ContentNotifications: View {
         .navigationTitle(Text(String(localized: "content.notifications", table: "Content")))
         .nativeClearNavigationBar()
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button(String(localized: "content.readAll", table: "Content")) { confirmReadAll = true }.disabled(!app.isSignedIn || command.busy || selectedUnread == 0)
-                if selection == "MESSAGES" {
-                    Button { compose = true } label: { Label(String(localized: "content.newMessage", table: "Content"), systemImage: "square.and.pencil") }.disabled(!app.isSignedIn)
+            if app.isSignedIn {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button(String(localized: "content.readAll", table: "Content")) { confirmReadAll = true }.disabled(!app.isSignedIn || command.busy || selectedUnread == 0)
+                    if selection == "MESSAGES" {
+                        Button { compose = true } label: { Label(String(localized: "content.newMessage", table: "Content"), systemImage: "square.and.pencil") }.disabled(!app.isSignedIn)
+                    }
                 }
             }
         }

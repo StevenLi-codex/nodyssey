@@ -32,21 +32,23 @@ private struct SettingsHomeScreen: View {
     @State private var revision = 0
 
     var body: some View {
-        Form {
+        NativeCardForm {
             nativeCommandStatus(busy: action.busy, failure: action.failure)
             NativeStoreStatus(style: .plain, store: capability) { revision += 1 }
             Section {
                 NativeStoreStatus(style: .plain, store: site) { revision += 1 }
                 if let selected = site.value["selected"]?.string {
-                    Picker(selection: Binding(get: { selected }, set: { value in
-                        action.run(app, "site.select", ["site": .string(value)]) { site.value = $0 }
-                    })) {
-                        ForEach(site.value["sites"]?.array ?? [], id: \.settingsIdentity) { row in
-                            if let id = row["id"]?.string, let name = row["displayName"]?.string {
-                                Text(verbatim: name).tag(id)
+                    LabeledContent("action_switch_site") {
+                        Picker(selection: Binding(get: { selected }, set: { value in
+                            action.run(app, "site.select", ["site": .string(value)]) { site.value = $0 }
+                        })) {
+                            ForEach(site.value["sites"]?.array ?? [], id: \.settingsIdentity) { row in
+                                if let id = row["id"]?.string, let name = row["displayName"]?.string {
+                                    Text(verbatim: name).tag(id)
+                                }
                             }
-                        }
-                    } label: { Text("action_switch_site") }
+                        } label: { Text("action_switch_site") }.labelsHidden()
+                    }
                     .disabled(action.busy)
                     settingsText("native_settings_site_restart").font(.footnote).foregroundStyle(.secondary)
                     if site.value["requiresRestart"]?.bool == true {
@@ -67,12 +69,8 @@ private struct SettingsHomeScreen: View {
                     }
                 }
                 SettingsToggle(action: action, key: "einkMode", title: "settings_eink")
-                // Only Foundation's implemented consumers belong here. Unsupported reading controls
-                // are explained, not exposed as persistence-only switches.
-                settingsText("native_settings_reading_limits").font(.footnote).foregroundStyle(.secondary)
             }
             Section("settings_content") {
-                settingsText("native_settings_content_limits").font(.footnote).foregroundStyle(.secondary)
                 if capability.value["imagesOnWifiOnly"]?.bool == true {
                     SettingsToggle(action: action, key: "imagesOnWifiOnly", title: "settings_wifi_images")
                 }
@@ -82,19 +80,24 @@ private struct SettingsHomeScreen: View {
                 SettingsRouteRow(title: "native_settings_bookmarks", route: "Bookmarks")
                 SettingsRouteRow(title: "native_settings_history", route: "ReadHistory")
                 if let limit = app.settings["readHistoryLimit"]?.int {
-                    Picker(selection: Binding(get: { limit }, set: { action.setting(app, "readHistoryLimit", .integer($0)) })) {
-                        Text("history_limit_unlimited").tag(Int64(Int32.max))
-                        ForEach([Int64(100), 300, 1000], id: \.self) { Text(verbatim: String($0)).tag($0) }
-                        if ![100, 300, 1000, Int64(Int32.max)].contains(limit) { Text(verbatim: String(limit)).tag(limit) }
-                    } label: { Text("history_limit_title") }
+                    LabeledContent("history_limit_title") {
+                        Picker(selection: Binding(get: { limit }, set: { action.setting(app, "readHistoryLimit", .integer($0)) })) {
+                            Text("history_limit_unlimited").tag(Int64(Int32.max))
+                            ForEach([Int64(100), 300, 1000], id: \.self) { Text(verbatim: String($0)).tag($0) }
+                            if ![100, 300, 1000, Int64(Int32.max)].contains(limit) { Text(verbatim: String(limit)).tag(limit) }
+                        } label: { Text("history_limit_title") }.labelsHidden()
+                    }
                     .disabled(action.busy)
                     Text("history_limit_body").font(.footnote).foregroundStyle(.secondary)
                 }
                 NativeStoreStatus(style: .plain, store: cache) { revision += 1 }
                 if let bytes = cache.value["sizeBytes"]?.int {
-                    LabeledContent { Text(verbatim: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) } label: { Text("settings_clear_cache") }
+                    Button(role: .destructive) { clearCache = true } label: {
+                        LabeledContent { Text(verbatim: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) } label: { Text("settings_clear_cache") }
+                    }.disabled(action.busy)
+                } else {
+                    Button("settings_clear_cache", role: .destructive) { clearCache = true }.disabled(action.busy)
                 }
-                Button("settings_clear_cache", role: .destructive) { clearCache = true }.disabled(action.busy)
             }
             Section("settings_network") {
                 SettingsRouteRow(title: "notify_settings_title", route: "NotificationSettings")
@@ -103,7 +106,6 @@ private struct SettingsHomeScreen: View {
                 SettingsRouteRow(title: "network_check_title", route: "NetworkCheck")
                 SettingsRouteRow(title: "native_settings_image_host", route: "ImageHost")
                 SettingsRouteRow(title: "native_settings_stickers", route: "StickerManage")
-                settingsText("native_settings_clipboard_limit").font(.footnote).foregroundStyle(.secondary)
             }
             Section { SettingsRouteRow(title: "settings_about_app", route: "AboutApp") }
         }

@@ -80,7 +80,7 @@ struct AccountOwnPostsScreen: View {
     let comments: Bool
     var body: some View {
         Group {
-            if !app.isSignedIn { Form { AccountRequireSignIn() } }
+            if !app.isSignedIn { NativeCardForm { AccountRequireSignIn() } }
             else if let uid = profile.value.nativeInt("uid") {
                 AccountPostPage(uid: uid, mode: comments ? "comments" : "topics").id("\(uid):\(app.generation)")
             } else {

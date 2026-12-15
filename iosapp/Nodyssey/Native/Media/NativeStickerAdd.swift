@@ -23,7 +23,7 @@ struct NativeStickerAddScreen: View {
         _tab = State(initialValue: source != nil ? "GITHUB" : tab)
     }
     var body: some View {
-        Form {
+        NativeCardForm {
             Picker(MediaL.text("addFrom"), selection: $tab) {
                 Text(MediaL.text("links")).tag("LINK")
                 Text(MediaL.text("hosts")).tag("HOST")

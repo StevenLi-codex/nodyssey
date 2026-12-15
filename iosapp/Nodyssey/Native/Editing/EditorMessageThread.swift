@@ -42,7 +42,7 @@ struct EditorMessageThread: View {
                     catch { model.report(error) }
                 }
             } label: {
-                Image(systemName: "arrow.clockwise").frame(minWidth: 30, minHeight: 30)
+                Image(systemName: "arrow.clockwise").frame(minWidth: 44, minHeight: 44)
             }.accessibilityLabel(Text(EL("refresh")))
             Button {
                 guard let ids = store.value["unreadIds"]?.array, !ids.isEmpty else { return }
@@ -57,7 +57,7 @@ struct EditorMessageThread: View {
                     } catch { model.report(error) }
                 }
             } label: {
-                Image(systemName: "checkmark.circle").frame(minWidth: 30, minHeight: 30)
+                Image(systemName: "checkmark.circle").frame(minWidth: 44, minHeight: 44)
             }
             .disabled(reading || (store.value["unreadIds"]?.array ?? []).isEmpty)
             .accessibilityLabel(Text(EL("markRead")))
@@ -273,7 +273,6 @@ private struct EditorMessageBubble: View {
             VStack(alignment: mine ? .trailing : .leading, spacing: NativeUI.Gap.micro) {
                 bubble
                     .frame(maxWidth: maxWidth, alignment: mine ? .trailing : .leading)
-                if let failure { Text(failure.message).font(.caption2).foregroundStyle(.secondary) }
             }
             if !mine { Spacer(minLength: 0) }
         }

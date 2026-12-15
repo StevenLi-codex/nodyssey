@@ -159,10 +159,15 @@ struct LibraryLedgerRow: View {
         guard let amount = row[stardust ? "diff" : "change"]?.int else { return libraryL("unknown") }
         return amount > 0 ? "+\(amount)" : String(amount)
     }
+    private var ledgerLabel: String {
+        let type = row["type"]?.string ?? "OTHER"
+        let known = ["UPVOTE", "TRANSFER", "BUY_CODE", "SYSTEM", "ADMIN", "UNKNOWN", "OTHER"]
+        return libraryL("ledger." + (known.contains(type) ? type : "OTHER"))
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
             HStack {
-                Text(stardust ? libraryL("ledger." + (row["type"]?.string ?? "OTHER")) : (row["reason"]?.string ?? libraryL("unknown")))
+                Text(stardust ? ledgerLabel : (row["reason"]?.string ?? libraryL("unknown")))
                 Spacer()
                 Text(signedChange).monospacedDigit()
             }
@@ -249,7 +254,7 @@ struct LibraryStardustScreen: View {
             .onDisappear { action.cancel() }
     }
     private var paymentForm: some View {
-        Form {
+        NativeCardForm {
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             NativeStoreStatus(style: .plain, store: growth)
             LibraryField(label: "starCount", value: growth.value["starCount"])

@@ -8,7 +8,7 @@ enum NativeBrowserGoal: String { case login, oneTapLogin, challenge, manage, tel
 
 struct NativeBrowser: View {
     let url: String
-    var title: String = "Sign in"
+    var title: String = String(localized: "action_sign_in")
     var goal: NativeBrowserGoal = .login
     var onFinished: () -> Void = {}
     @EnvironmentObject private var app: NativeAppModel
@@ -39,11 +39,11 @@ struct NativeBrowser: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { closeRequested = true }.disabled(closeRequested)
+                    Button("action_close") { closeRequested = true }.disabled(closeRequested)
                 }
                 if goal == .manage {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { externalSignal += 1 } label: { Label("Open in browser", systemImage: "safari") }
+                        Button { externalSignal += 1 } label: { Label("action_open_in_browser", systemImage: "safari") }
                     }
                 }
             }
@@ -125,7 +125,7 @@ private final class AuthenticationController: UIViewController, WKNavigationDele
             guard let self, !self.closed else { return }
             guard let context, error == nil else {
                 self.progress.stopAnimating()
-                self.onFailure("The sign-in browser could not start. Close and try again.")
+                self.onFailure(String(localized: "native_browser_start_failed"))
                 return
             }
             if !context.usesDefaultUserAgent { web.customUserAgent = context.userAgent }
@@ -135,7 +135,7 @@ private final class AuthenticationController: UIViewController, WKNavigationDele
             case .oneTapLogin:
                 guard let path = context.oneTapSignInPath else {
                     self.progress.stopAnimating()
-                    self.onFailure("One-tap sign in is not available for this site.")
+                    self.onFailure(String(localized: "native_browser_one_tap_unavailable"))
                     return
                 }
                 defaultPath = path
@@ -148,7 +148,7 @@ private final class AuthenticationController: UIViewController, WKNavigationDele
                    ? context.baseUrl + self.initialURL : self.initialURL)
             guard NativePlatform.shared.isTrustedBrowserUrl(url: value), let url = URL(string: value) else {
                 self.progress.stopAnimating()
-                self.onFailure("This address is not allowed in the sign-in browser.")
+                self.onFailure(String(localized: "native_browser_address_blocked"))
                 return
             }
             web.load(URLRequest(url: url)) // seed and observer registration have completed
@@ -202,7 +202,7 @@ private final class AuthenticationController: UIViewController, WKNavigationDele
             // Restore/publish is part of close; retain the public presenter until
             // final drain completes, including an unchanged-cookie cancellation.
             onTeardown()
-            if error != nil { onFailure("Cookies could not be synchronized. Please try again.") }
+            if error != nil { onFailure(String(localized: "native_browser_cookie_sync_failed")) }
             if notify { onClosed() }
         }
     }
@@ -251,11 +251,11 @@ private final class AuthenticationController: UIViewController, WKNavigationDele
     private func navigationFailed(_ error: Error) {
         if (error as NSError).code == NSURLErrorCancelled { return }
         progress.stopAnimating()
-        onFailure("The page could not load. Close and try again.")
+        onFailure(String(localized: "native_browser_page_failed"))
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         progress.stopAnimating()
-        onFailure("The browser stopped. Close and try again.")
+        onFailure(String(localized: "native_browser_stopped"))
     }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {

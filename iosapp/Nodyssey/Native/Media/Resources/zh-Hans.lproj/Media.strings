@@ -18,7 +18,7 @@
 "configured" = "本地配置已保存";
 "notConfigured" = "尚未配置";
 "problem" = "配置问题";
-"saveNotTest" = "保存不代表远端凭证有效。浏览或上传前需选用此图床。";
+"saveNotTest" = "保存后请测试连接或浏览，确认凭证有效。";
 "selected" = "当前上传图床";
 "selectHost" = "选用此图床";
 "testBrowse" = "测试连接并浏览";
@@ -120,7 +120,7 @@
 "photos" = "选择照片";
 "imageFiles" = "选择图片文件";
 "keepOriginal" = "保留原始格式与画质";
-"uploadHelp" = "每次最多选 20 张，每个文件最多 64 MB。GIF 保留动画；关闭原图时，普通图片由共享处理器缩放至 2048 像素、JPEG 86。离开页面后队列继续。";
+"uploadHelp" = "每次最多选 20 张，单个文件不超过 64 MB。GIF 保留动画；关闭原图时普通图片会压缩到 2048 像素。离开页面后仍会继续上传。";
 "uploadConfirm" = "将所选文件上传至当前图床？上传链接会加入我的表情。";
 "queued" = "已入队，尚未完成";
 "mine" = "我的表情";

@@ -18,7 +18,7 @@
 "configured" = "Configured locally";
 "notConfigured" = "Not configured";
 "problem" = "Configuration issue";
-"saveNotTest" = "Saving does not verify remote credentials. Select this host before browsing or uploading.";
+"saveNotTest" = "After saving, test the connection or open the gallery to confirm the credentials work.";
 "selected" = "Current upload host";
 "selectHost" = "Use this host";
 "testBrowse" = "Test connection and browse";
@@ -120,7 +120,7 @@
 "photos" = "Choose photos";
 "imageFiles" = "Choose image files";
 "keepOriginal" = "Keep original format and quality";
-"uploadHelp" = "Up to 20 images per selection, 64 MB per file. GIFs retain animation. Otherwise the shared preparer resizes to 2048 px / JPEG 86 when original is off. Queued uploads continue after leaving this screen.";
+"uploadHelp" = "Up to 20 images per selection, 64 MB per file. GIFs keep their animation; with Original off, other images are resized to 2048 px. Uploads continue after you leave this screen.";
 "uploadConfirm" = "Upload these files to the currently selected image host? Uploaded links will be added to your stickers.";
 "queued" = "Queued, not yet complete";
 "mine" = "My stickers";

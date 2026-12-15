@@ -19,18 +19,18 @@ struct NativeCodeBlock: View {
                     Text(language).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button { copySource() } label: { Label("Copy", systemImage: "doc.on.doc") }
-                    .labelStyle(.iconOnly).accessibilityLabel("Copy code")
+                Button { copySource() } label: { Label("action_copy", systemImage: "doc.on.doc") }
+                    .labelStyle(.iconOnly).accessibilityLabel(Text("native_code_copy"))
                 Button {
                     if let onCode = actions.onCode { onCode(code, .source) }
                     else { showingSource = true }
-                } label: { Label("Full source", systemImage: "arrow.up.left.and.arrow.down.right") }
-                .labelStyle(.iconOnly).accessibilityLabel("Full source")
+                } label: { Label("native_code_full_source", systemImage: "arrow.up.left.and.arrow.down.right") }
+                .labelStyle(.iconOnly).accessibilityLabel(Text("native_code_full_source"))
                 if let onCode = actions.onCode {
                     Menu {
-                        Button("Adapted report") { onCode(code, .adaptedReport) }
-                        Button("Add to report comparison") { onCode(code, .compare) }
-                    } label: { Label("Report", systemImage: "chart.bar.doc.horizontal") }
+                        Button("settings_report_format_adapted") { onCode(code, .adaptedReport) }
+                        Button("report_compare_add") { onCode(code, .compare) }
+                    } label: { Label("settings_report_format", systemImage: "chart.bar.doc.horizontal") }
                 }
             }
             NativeAnsiText(code: code)
@@ -40,13 +40,13 @@ struct NativeCodeBlock: View {
         .sheet(isPresented: $showingSource) {
             NavigationStack {
                 ScrollView(.vertical) { NativeAnsiText(code: code).padding() }
-                    .navigationTitle(code.language ?? "Source")
+                    .navigationTitle(code.language ?? String(localized: "settings_report_format_source"))
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showingSource = false }
+                            Button("action_done") { showingSource = false }
                         }
                         ToolbarItem(placement: .automatic) {
-                            Button("Copy") { copySource() }
+                            Button("action_copy") { copySource() }
                         }
                     }
             }

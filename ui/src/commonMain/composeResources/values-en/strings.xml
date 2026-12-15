@@ -128,7 +128,7 @@
     <string name="composer_emoji_group_acn">AC Niang</string>
     <string name="composer_emoji_group_onion">Onion Head</string>
     <string name="composer_emoji_group_chick">Little Yellow Chick</string>
-    <string name="composer_emoji_stickers_pending">The forum stickers are not wired up yet — the two emoji groups below are what there is</string>
+    <string name="composer_emoji_stickers_pending">Forum stickers are not available yet — use the emoji groups below for now</string>
 
     <string name="post_comments_header">Comments · %1$d</string>
     <string name="post_body_empty">This post has no body</string>
@@ -180,7 +180,7 @@
     <string name="post_reply_draft_saved">Draft saved %1$s</string>
     <string name="post_reply_quote_remove">Clear the floor being replied to</string>
     <string name="post_reply_publish_failed">Could not publish: %1$s. Your draft is kept.</string>
-    <string name="post_reply_publish_unavailable">Posting comments is not wired up yet</string>
+    <string name="post_reply_publish_unavailable">Posting comments is not supported in this version</string>
     <string name="post_reaction_like">Like</string>
     <string name="post_reaction_chicken">Send a drumstick</string>
     <string name="post_reaction_dislike">Dislike</string>
@@ -210,7 +210,7 @@
     <string name="search_posts_tab">Posts</string>
     <string name="search_users_tab">Users</string>
     <string name="search_all_boards">All boards</string>
-    <string name="search_board_section">Board · pick one</string>
+    <string name="search_board_section">Board</string>
     <string name="search_history_empty">No searches yet</string>
     <string name="search_history_scope">Posts · all boards</string>
     <string name="search_user_history_scope">Users</string>
@@ -604,7 +604,7 @@
     <string name="licenses_summary">Nodyssey is GPL-3.0 open-source software and uses the main open-source components below. Tap an entry for its source and licence.</string>
     <string name="licenses_app_section">This app</string>
     <string name="licenses_dependencies_section">Main runtime dependencies</string>
-    <string name="licenses_lockfile_note">The complete and exact transitive versions are whatever app/gradle.lockfile in the source repository says.</string>
+    <string name="licenses_lockfile_note">See the project source repository for the complete dependency list and versions.</string>
 
     <string name="notify_settings_title">Notifications</string>
     <string name="notify_master_title">Tell me about new messages</string>
@@ -696,7 +696,7 @@
     <string name="account_email_change_on_site">Changing the address needs the site’s human check before the code is sent, so this step happens on the %1$s website.</string>
     <string name="account_phone_section">Phone</string>
     <string name="account_phone_add">Add a phone</string>
-    <string name="account_phone_disabled_reason">The SMS verification API is unavailable for now</string>
+    <string name="account_phone_disabled_reason">Phone number changes are not available in the app yet. Please use the website.</string>
     <string name="account_phone_unavailable">Unavailable</string>
 
     <string name="account_telegram_title">Telegram alerts</string>
@@ -743,7 +743,7 @@
     <string name="account_board_trade">Trade</string>
     <string name="account_board_life">Life</string>
     <string name="account_board_photo">Photos</string>
-    <string name="account_storage_legend">Local = this device only · Remote = kept with your account on the server</string>
+    <string name="account_storage_legend">This device only · synced with your account on the server</string>
 
     <string name="status_empty_feed_title">No posts here yet</string>
     <string name="status_empty_feed_body">This board is empty for now — try another one</string>
@@ -812,8 +812,8 @@
     <string name="status_unknown_title">Could not load</string>
     <string name="status_generic_body">Try again, or have a look at the web version.</string>
 
-    <string name="status_not_wired_title">This page is not wired into the app yet</string>
-    <string name="status_not_wired_body">%1$s renders this one on the web with no readable API behind it, and the app will not fob you off with guessed data. Read it on the web for now; it lands here as soon as there is an API to read.</string>
+    <string name="status_not_wired_title">This feature is not available yet</string>
+    <string name="status_not_wired_body">%1$s is not supported in this version yet. Please view it on the web.</string>
 
     <string name="home_pane_empty">Pick a post and it opens here</string>
     <string name="search_pane_empty">Pick a result and it opens here</string>
@@ -831,7 +831,7 @@
     <string name="space_message">Message</string>
     <string name="space_follow">Follow</string>
     <string name="space_following">Following</string>
-    <string name="space_readme_empty">No readme found 🙄</string>
+    <string name="space_readme_empty">No bio yet</string>
     <string name="space_readme_expand">Show all</string>
     <string name="space_readme_collapse">Collapse</string>
     <string name="space_end_topics">That is all · %1$d posts</string>
@@ -993,7 +993,7 @@
     <string name="invite_short_title">Not enough drumsticks</string>
     <string name="invite_shortfall_label">Short by</string>
     <string name="invite_short_hint">Replies, new posts and daily check-ins all earn drumsticks.</string>
-    <string name="invite_opened_web">The app has no code-buying API yet, so the invite page is open on the web.</string>
+    <string name="invite_opened_web">The invite page is open in your browser.</string>
     <string name="invite_chicken_balance">Drumsticks %1$d</string>
 
     <string name="ruling_title">Moderation log</string>
@@ -1207,7 +1207,7 @@
     <string name="imagehost_error_unparsable">The host’s answer could not be read; for a custom host, check the path to the URL</string>
     <string name="imagehost_error_insecure_link">The host returned an http link; stickers need https</string>
 
-    <string name="composer_upload_not_configured">No image host connected — pick one and fill in its key under Me › Account settings › Image host</string>
+    <string name="composer_upload_not_configured">No image host is configured. Choose one and enter its key under Me › Account settings › Image host.</string>
     <string name="composer_upload_invalid_key">The image host key is invalid — enter it again under Account settings › Image host</string>
     <string name="composer_upload_rejected">The host refused this file</string>
     <string name="composer_upload_challenge">A human check stopped the host — try again later</string>
@@ -1287,7 +1287,7 @@
     <string name="offline_done">Done</string>
 
     <string name="sign_in_title">Sign in to %1$s</string>
-    <string name="sign_in_subtitle">Sign in with your forum account. The password goes to the official API and nowhere else.</string>
+    <string name="sign_in_subtitle">Sign in with your forum account. Your password is sent only to the forum server.</string>
     <string name="sign_in_one_tap_subtitle">Have a %1$s account? You can sign in with it</string>
     <string name="sign_in_account">Username or email</string>
     <string name="sign_in_password">Password</string>
@@ -1307,7 +1307,7 @@
     <string name="sign_in_session_not_stored">The forum accepted your account and password, but this device could not store the session. Sign in on the web instead.</string>
 
     <string name="sign_in_verify_expired">The check has expired — do it again</string>
-    <string name="sign_in_verify_not_wired">The human check is not wired into the app yet, so signing in here is unavailable</string>
+    <string name="sign_in_verify_not_wired">Human verification is not available in the app yet. Please sign in on the web first.</string>
     <string name="sign_in_verify_not_required">No human check needed this time</string>
 
     <string name="sign_in_2fa_title">Two-step verification</string>
@@ -1315,7 +1315,7 @@
     <string name="sign_in_2fa_countdown">%1$d seconds left on this code</string>
     <string name="sign_in_2fa_submit">Verify and sign in</string>
     <string name="sign_in_2fa_rejected">That code is wrong — try again</string>
-    <string name="sign_in_2fa_note">This step only appears for an account with two-factor verification on; without it the sign-in API returns the session straight away.</string>
+    <string name="sign_in_2fa_note">Only accounts with two-factor verification need a code here.</string>
     <string name="proxy_type_title">Proxy type</string>
     <string name="doh_test_result">%1$s → %2$s (%3$s ms)</string>
     <!-- 新手引导 and the 使用帮助 page it hands off to; see the base file for what each screen says. -->
@@ -1350,7 +1350,7 @@
     <string name="help_replay">Show the guide again</string>
     <string name="help_replay_hint">Five screens, skippable at any point</string>
 
-    <string name="help_section_confusing">Things that look like bugs</string>
+    <string name="help_section_confusing">What may look like a bug</string>
     <string name="help_one_hand_title">A big blank under the title bar</string>
     <string name="help_one_hand_body">This is one-handed mode; switch it off under Settings › Appearance.</string>
     <string name="help_app_links_title">Forum links keep opening in a browser</string>
@@ -1615,4 +1615,30 @@
     <string name="messages_scam_warning_low_level">This account has a low level (Lv.%1$d). Private message scams are common — avoid advance payments, off-site chats, or unverified transfers, and use an official forum escrow for large trades.</string>
     <string name="messages_scam_warning_new_account">This account registered less than 100 days ago (%1$d d). Private message scams are common — avoid advance payments, off-site chats, or unverified transfers, and use an official forum escrow for large trades.</string>
     <string name="messages_scam_caution_general">Private message scams are common, and even high-level or older accounts may be compromised. Avoid advance payments, off-site chats, or unverified transfers, and use an official forum escrow for large trades.</string>
+    <string name="native_browser_start_failed">The sign-in page could not start. Close and try again.</string>
+    <string name="native_browser_one_tap_unavailable">One-tap sign in is not available for this site.</string>
+    <string name="native_browser_address_blocked">This address is not allowed in the sign-in browser.</string>
+    <string name="native_browser_cookie_sync_failed">Cookies could not be synchronized. Please try again.</string>
+    <string name="native_browser_page_failed">The page could not load. Close and try again.</string>
+    <string name="native_browser_stopped">The browser stopped. Close and try again.</string>
+    <string name="native_image_viewer_title">Image</string>
+    <string name="native_image_loading">Loading image</string>
+    <string name="native_image_load_metered">Load using mobile data</string>
+    <string name="native_image_retry">Retry image</string>
+    <string name="native_image_zoom_hint">Image. Pinch to zoom.</string>
+    <string name="native_image_gallery_empty">No images to show</string>
+    <string name="native_image_open_gallery">Open in gallery</string>
+    <string name="native_images_unavailable">Image unavailable</string>
+    <string name="native_code_copy">Copy code</string>
+    <string name="native_code_full_source">Full source</string>
+    <string name="native_poll_view">View poll</string>
+    <string name="native_stardust_request">Stardust request</string>
+    <string name="native_stardust_member_ref">Member #%1$s · Reference #%2$s</string>
+    <string name="native_stardust_one_time">One payment per account</string>
+    <string name="native_stardust_review">Review payment</string>
+    <string name="native_fold_details">Details</string>
+    <string name="account_bio">Bio</string>
+    <string name="space_bio">Bio</string>
+    <string name="space_readme">About</string>
+    <string name="block_search_hint">Search users or titles</string>
 </resources>

@@ -239,18 +239,28 @@ private struct NativeWelcomeView: View {
     @State private var busy = false
     @State private var failure: NativeFailure?
     var body: some View {
-        Form {
-            Section {
-                Text("onboarding_welcome_title").font(.title2)
-                Text("native_foundation_welcome", tableName: "Foundation")
-            }
-            Section {
-                Button { app.open("Help") } label: { Text("native_foundation_help", tableName: "Foundation") }
-                Button { app.open("Privacy") } label: { Text("native_foundation_privacy", tableName: "Foundation") }
-            }
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
+                Spacer(minLength: 48)
+                VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
+                    Text("onboarding_welcome_title")
+                        .font(.title.weight(.bold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text("native_foundation_welcome", tableName: "Foundation")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                NativeCard(spacing: 0) {
+                    Button { app.open("Help") } label: {
+                        welcomeRow("native_foundation_help", "questionmark.circle")
+                    }.buttonStyle(.plain)
+                    Divider().opacity(0.45)
+                    Button { app.open("Privacy") } label: {
+                        welcomeRow("native_foundation_privacy", "hand.raised")
+                    }.buttonStyle(.plain)
+                }
                 if let failure { NativeFailureView(failure: failure) }
-                Button("onboarding_done") {
+                Button {
                     busy = true
                     Task {
                         defer { busy = false }
@@ -266,11 +276,33 @@ private struct NativeWelcomeView: View {
                             failure = nativeSafeFailure(error)
                         }
                     }
+                } label: {
+                    HStack(spacing: NativeUI.Gap.item) {
+                        if busy { ProgressView().controlSize(.small) }
+                        Text("onboarding_done")
+                    }.frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
                 }
+                .nativePrimaryAction()
                 .disabled(busy)
                 .accessibilityIdentifier("native.onboarding.continue")
-                if busy { ProgressView() }
             }
+            .padding(NativeFeedLayout.horizontalInset)
+            .padding(.bottom, NativeUI.Gap.section)
         }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
+    }
+
+    private func welcomeRow(_ key: String, _ symbol: String) -> some View {
+        HStack(spacing: NativeUI.Gap.item) {
+            Image(systemName: symbol).font(.body).foregroundStyle(.tint)
+                .frame(width: 24).accessibilityHidden(true)
+            Text(LocalizedStringKey(key), tableName: "Foundation").foregroundStyle(.primary)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
     }
 }

@@ -390,7 +390,7 @@ struct LibraryHistoryScreen: View {
             }
         }
         .sheet(isPresented: $managing) {
-            NavigationStack { Form {
+            NavigationStack { NativeCardForm {
             Section(libraryL("retention")) {
                 NativeStoreStatus(style: .plain, store: settings)
                 Picker(libraryL("historyLimit"), selection: Binding(get: { settings.value["readHistoryLimit"]?.int ?? 300 }, set: { value in

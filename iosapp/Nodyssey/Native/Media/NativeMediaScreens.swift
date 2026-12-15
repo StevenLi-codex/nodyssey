@@ -156,7 +156,7 @@ private struct MediaHostConfiguration: View {
     @State private var retry = 0
 
     var body: some View {
-        Form {
+        NativeCardForm {
             if let failure = store.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
             if store.isLoading { ProgressView() }
             if draft != nil {

@@ -23,7 +23,6 @@ struct SettingsThemeScreen: View {
             VStack(spacing: 0) {
                 nativeCommandStatus(busy: action.busy, failure: action.failure)
                     .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
-                NativeSectionTitle(Text("settings_theme_mode"))
                 NativeCard(spacing: NativeUI.Gap.item) {
                     SettingsChoice(action: action, key: "themeMode", title: "settings_theme_mode", choices: [
                         ("SYSTEM", "settings_theme_system"), ("LIGHT", "settings_theme_light"), ("DARK", "settings_theme_dark")
@@ -32,7 +31,6 @@ struct SettingsThemeScreen: View {
                         Text("settings_theme_eink_hint").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                NativeSectionTitle(Text("settings_color_source"))
                 NativeCard(spacing: NativeUI.Gap.item) {
                     SettingsChoice(action: action, key: "colorSource", title: "settings_color_source", choices: [
                         ("PRESET", "settings_color_source_preset"), ("CUSTOM", "settings_color_source_custom")
@@ -40,7 +38,6 @@ struct SettingsThemeScreen: View {
                     Divider().opacity(0.45)
                     SettingsRouteRow(title: "settings_dynamic_color", route: "DynamicColor")
                 }
-                NativeSectionTitle(Text("settings_color_source_preset"))
                 NativeCard(spacing: NativeUI.Gap.item) {
                     SettingsChoice(action: action, key: "presetId", title: "settings_color_source_preset", choices: [
                         ("graphite", "settings_preset_graphite"), ("miku", "settings_preset_miku"), ("twins", "settings_preset_twins"),
@@ -81,7 +78,6 @@ struct SettingsThemeScreen: View {
                         }
                     }.disabled(action.busy || SettingsColor.argb(hex) == nil)
                 }
-                NativeSectionTitle(Text("settings_palette_style"))
                 NativeCard(spacing: NativeUI.Gap.item) {
                     SettingsChoice(action: action, key: "paletteStyle", title: "settings_palette_style", choices: [
                         ("SOFT", "settings_palette_style_soft"), ("MONOCHROME", "settings_palette_style_monochrome")
@@ -102,6 +98,7 @@ struct SettingsThemeScreen: View {
                                 }
                                 Spacer()
                                 Button(role: .destructive) { deleteColor = color } label: { Image(systemName: "trash") }
+                                    .frame(minWidth: 44, minHeight: 44)
                                     .accessibilityLabel(Text("action_delete"))
                             }.disabled(action.busy)
                         }
@@ -160,9 +157,21 @@ private func settingsColor(_ argb: Int64) -> Color {
 
 struct SettingsWallpaperScreen: View {
     var body: some View {
-        Form {
-            Section { settingsText("native_settings_wallpaper_limit") }
-            SettingsRouteRow(title: "settings_seed_sheet_title", route: "ThemeSettings")
-        }.navigationTitle("settings_dynamic_color")
+        ScrollView {
+            VStack(spacing: 0) {
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    settingsText("native_settings_wallpaper_limit")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Divider().opacity(0.45)
+                    SettingsRouteRow(title: "settings_seed_sheet_title", route: "ThemeSettings")
+                }
+            }
+            .padding(.vertical, NativeUI.Gap.item)
+        }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
+        .navigationTitle("settings_dynamic_color")
+        .nativeHomeChrome()
     }
 }

@@ -16,7 +16,7 @@ struct SettingsProxyScreen: View {
     }
 
     var body: some View {
-        Form {
+        NativeCardForm {
             NativeStoreStatus(style: .plain, store: store) { revision += 1 }
             nativeCommandStatus(busy: action.busy, failure: action.failure)
             if loaded {
@@ -27,10 +27,12 @@ struct SettingsProxyScreen: View {
                     })) { Text("proxy_master_title") }
                     Text("proxy_master_hint").font(.footnote).foregroundStyle(.secondary)
                 }.disabled(action.busy)
-                Section("proxy_title") {
-                    Picker("proxy_type_title", selection: $draft.type) {
-                        Text("proxy_type_http").tag("HTTP")
-                        Text("proxy_type_socks").tag("SOCKS")
+                Section {
+                    LabeledContent("proxy_type_title") {
+                        Picker("proxy_type_title", selection: $draft.type) {
+                            Text("proxy_type_http").tag("HTTP")
+                            Text("proxy_type_socks").tag("SOCKS")
+                        }.labelsHidden()
                     }
                     TextField("proxy_host_label", text: $draft.host).autocorrectionDisabled()
                         #if os(iOS)
@@ -114,7 +116,7 @@ struct SettingsDohScreen: View {
     private var enabled: Bool { config["enabled"]?.bool == true }
 
     var body: some View {
-        Form {
+        NativeCardForm {
             NativeStoreStatus(style: .plain, store: store) { revision += 1 }
             nativeCommandStatus(busy: action.busy, failure: action.failure)
             if config.object != nil {
@@ -125,12 +127,14 @@ struct SettingsDohScreen: View {
                     })).disabled(action.busy)
                     Text("doh_master_hint").font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("doh_provider_title") {
-                    Picker("doh_provider_title", selection: Binding(get: { selected }, set: { selected = $0; edited = true; result = .null })) {
-                        Text("doh_no_server").tag("")
-                        ForEach(servers, id: \.settingsIdentity) { row in
-                            if let id = row["id"]?.string { Text(verbatim: row["preset"]?.string ?? row["customUrl"]?.string ?? id).tag(id) }
-                        }
+                Section {
+                    LabeledContent("doh_provider_title") {
+                        Picker("doh_provider_title", selection: Binding(get: { selected }, set: { selected = $0; edited = true; result = .null })) {
+                            Text("doh_no_server").tag("")
+                            ForEach(servers, id: \.settingsIdentity) { row in
+                                if let id = row["id"]?.string { Text(verbatim: row["preset"]?.string ?? row["customUrl"]?.string ?? id).tag(id) }
+                            }
+                        }.labelsHidden()
                     }
                     ForEach(Array(servers.enumerated()), id: \.element.settingsIdentity) { index, row in
                         DisclosureGroup {
@@ -225,7 +229,7 @@ struct SettingsDohScreen: View {
 
 struct SettingsNetworkScreen: View {
     var body: some View {
-        Form {
+        NativeCardForm {
             Section { settingsText("native_settings_diagnostics_limit") }
             Section {
                 SettingsRouteRow(title: "proxy_test", route: "ProxySettings")

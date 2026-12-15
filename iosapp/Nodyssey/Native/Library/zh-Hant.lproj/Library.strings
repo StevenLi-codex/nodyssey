@@ -2,7 +2,7 @@
 "library.sourceReport" = "來源報告";
 "library.addReport" = "加入比較籃";
 "library.reportSaved" = "報告已存入本機比較籃。";
-"library.notReport" = "共用解析器未識別出 NodeQuality 或 YABS 報告，可在來源文章查看原始程式碼。";
+"library.notReport" = "沒有識別出 NodeQuality 或 YABS 報告，可在來源文章檢視原始程式碼。";
 "library.partialFailures" = "部分內容未能變更";
 "library.bookmarks" = "收藏";
 "library.history" = "閱讀記錄";
@@ -112,7 +112,7 @@
 "library.selfPayment" = "不能向自己付款。";
 "library.alreadyPaid" = "此一次性付款已完成。";
 "library.pay" = "付款";
-"library.readbackRequired" = "付款結果需要核對。可以關閉表單並使用其他標籤頁，但確認結果前需保留此星塵頁面。重新確認只更新記錄，不會重複付款；記錄為空也不能證明付款失敗。";
+"library.readbackRequired" = "付款結果需要核對。請保留此頁並等待結果，不要重複付款。";
 "library.receipts" = "收款記錄";
 "library.receiveCode" = "產生收款碼";
 "library.description" = "說明";

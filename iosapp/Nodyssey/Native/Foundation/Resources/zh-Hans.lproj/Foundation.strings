@@ -4,7 +4,7 @@
 "native_foundation_internal" = "应用处理请求时出错。";
 "native_foundation_failure" = "操作未能完成。";
 "native_foundation_invalid" = "请求的数据或地址无效。";
-"native_foundation_welcome" = "社区的原生阅读客户端。登录、已保存数据及网络访问继续使用现有共享服务。";
+"native_foundation_welcome" = "社区的原生阅读客户端。登录、已保存数据和网络访问由现有服务提供。";
 "native_foundation_help" = "使用帮助";
 "native_foundation_privacy" = "隐私政策";
 

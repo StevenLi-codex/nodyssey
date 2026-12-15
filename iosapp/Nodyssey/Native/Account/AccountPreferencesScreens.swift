@@ -7,7 +7,7 @@ struct AccountPreferencesScreen: View {
     @StateObject private var action = AccountAction()
     @State private var pending: AccountPendingWrite?
     var body: some View {
-        Form {
+        NativeCardForm {
             if app.isSignedIn {
                 NativeStoreStatus(style: .account, store: store) { reload() }
                 if let holiday = store.value.nativeBool("holidayTheme") {
@@ -26,7 +26,6 @@ struct AccountPreferencesScreen: View {
                         Text("account_home_boards_hint").font(.caption)
                     }
                 }
-                Text("account_preferences_omitted_note").font(.caption)
                 AccountActionStatus(action: action)
             } else { AccountRequireSignIn() }
         }

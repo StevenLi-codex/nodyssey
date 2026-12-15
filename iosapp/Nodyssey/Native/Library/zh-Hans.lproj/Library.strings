@@ -2,7 +2,7 @@
 "library.sourceReport" = "来源报告";
 "library.addReport" = "加入对比篮";
 "library.reportSaved" = "报告已存入本地对比篮。";
-"library.notReport" = "共享解析器未识别出 NodeQuality 或 YABS 报告，可在来源帖子查看原始代码。";
+"library.notReport" = "没有识别出 NodeQuality 或 YABS 报告，可在来源帖子查看原始代码。";
 "library.partialFailures" = "部分内容未能更改";
 "library.bookmarks" = "收藏";
 "library.history" = "阅读历史";
@@ -112,7 +112,7 @@
 "library.selfPayment" = "不能向自己付款。";
 "library.alreadyPaid" = "此一次性付款已完成。";
 "library.pay" = "付款";
-"library.readbackRequired" = "付款结果需要核对。可以关闭表单并使用其他标签页，但确认结果前需保留此星尘页面。重新审核只刷新记录，不会重复付款；记录为空也不能证明付款失败。";
+"library.readbackRequired" = "付款结果需要核对。请保留此页并等待结果，不要重复付款。";
 "library.receipts" = "收款记录";
 "library.receiveCode" = "生成收款码";
 "library.description" = "说明";

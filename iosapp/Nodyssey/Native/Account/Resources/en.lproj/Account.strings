@@ -5,7 +5,7 @@
 "native.account.reconcile" = "Reload status (read only)";
 "native.account.profile_unavailable" = "Your profile is not available yet. Reload to try again.";
 "native.account.one_tap" = "One-tap sign-in";
-"native.account.totp_boundary" = "Enrolment is completed in the authenticator/site flow. Refresh the status after returning; opening the app does not enable two-factor verification.";
+"native.account.totp_boundary" = "Finish binding in your authenticator, then return and refresh. Opening the authenticator does not enable two-factor authentication.";
 "native.account.note" = "Private user note";
 "native.account.sort_newest" = "Newest first";
 "native.account.sort_oldest" = "Oldest first";
@@ -24,7 +24,7 @@
 "native.account.quick_card.registered" = "Registered";
 "native.account.quick_card.notes_unavailable" = "Notes unavailable";
 "native.account.quick_card.no_note" = "No note saved";
-"native.account.quick_card.credit" = "Native read-only feature inspired by NodeSeek Pro Max 1.2.6 · 用蚊香买榄菊 (GPL-3.0). No userscript runs; no safety score or identity verification.";
+"native.account.quick_card.credit" = "Author card inspired by NodeSeek Pro Max 1.2.6 · 用蚊香买榄菊 (GPL-3.0).";
 "native.account.email_unverified" = "Unverified";
 "native.account.attendance_fixed" = "Fixed 5 drumsticks";
 "native.account.attendance_random" = "Random reward";

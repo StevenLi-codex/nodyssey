@@ -119,21 +119,23 @@ private struct NativeRichBlock: View {
                 .frame(maxWidth: .infinity)
         case .vote(let voteId):
             VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
-                Label("Poll", systemImage: "chart.bar.xaxis")
+                Label("vote_placeholder_title", systemImage: "chart.bar.xaxis")
                 Text("#\(String(voteId))").font(.caption).foregroundStyle(.secondary)
-                Button("View poll") { actions.onVote?(voteId) }
+                Button("native_poll_view") { actions.onVote?(voteId) }
                     .disabled(actions.onVote == nil)
             }
             .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: NativeUI.Radius.block))
         case .stardust(let receive):
             VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
-                Label("Stardust request", systemImage: "sparkles")
-                Text("\(receive.amount) Stardust").font(role == .signature ? .footnote.bold() : .headline)
+                Label("native_stardust_request", systemImage: "sparkles")
+                Text(verbatim: String(format: String(localized: "stardust_receive_confirm_amount"), receive.amount))
+                    .font(role == .signature ? .footnote.bold() : .headline)
                 if !receive.description.isEmpty { Text(receive.description).textSelection(.enabled) }
-                Text("Member #\(String(receive.memberId)) · Reference #\(String(receive.refId))")
+                Text(verbatim: String(format: String(localized: "native_stardust_member_ref"),
+                                      String(receive.memberId), String(receive.refId)))
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                if receive.onetime { Text("One payment per account").font(.caption) }
-                Button("Review payment") { actions.onStardust?(receive) }
+                if receive.onetime { Text("native_stardust_one_time").font(.caption) }
+                Button("native_stardust_review") { actions.onStardust?(receive) }
                     .disabled(actions.onStardust == nil)
             }
             .padding().background(.quaternary, in: RoundedRectangle(cornerRadius: NativeUI.Radius.block))
@@ -209,7 +211,7 @@ private struct NativeRichFold: View {
                 .environment(\.nativeRichSelectionLifetimes, parentLifetimes + [selection])
                 .padding(.top, 8)
         } label: {
-            if title.isEmpty { Text("Details") } else { Text(title) }
+            if title.isEmpty { Text("native_fold_details") } else { Text(title) }
         }
     }
 }
@@ -338,14 +340,14 @@ struct NativeRichImage: View {
             NativeRemoteImage(url: url, aspectFit: true, onOpen: actions.imageTapUsesOwner ? actions.onImage.map { open in
                 { open(url, alt) }
             } : nil)
-                .accessibilityLabel(alt.flatMap { $0.isEmpty ? nil : $0 } ?? "Image")
+                .accessibilityLabel(alt.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "native_image_viewer_title"))
                 .contextMenu {
                     if let onImage = actions.onImage {
-                        Button("Open in gallery") { onImage(url, alt) }
+                        Button("native_image_open_gallery") { onImage(url, alt) }
                     }
                 }
         } else {
-            Label(alt ?? "Image unavailable", systemImage: "photo.badge.exclamationmark")
+            Label(alt ?? String(localized: "native_images_unavailable"), systemImage: "photo.badge.exclamationmark")
                 .foregroundStyle(.secondary)
         }
     }

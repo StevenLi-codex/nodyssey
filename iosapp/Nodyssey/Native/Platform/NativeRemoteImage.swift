@@ -50,11 +50,12 @@ struct NativeRemoteImage: View {
                 }
             } else if state.url == url, state.scope == scope, state.failure {
                 Button { state.load(url, allowMetered: state.deferredForWifi, scope: scope, maxPixel: targetPixel) } label: {
-                    Label(state.deferredForWifi ? "Load using mobile data" : "Retry image", systemImage: "arrow.clockwise")
+                    Label(state.deferredForWifi ? String(localized: "native_image_load_metered") : String(localized: "native_image_retry"),
+                          systemImage: "arrow.clockwise")
                 }.buttonStyle(.plain)
                     .nativeRichInteractionBoundary(.imageRetryConsent)
             } else {
-                ProgressView().accessibilityLabel("Loading image")
+                ProgressView().accessibilityLabel(Text("native_image_loading"))
             }
         }
         .onAppear { state.load(url, scope: scope, maxPixel: targetPixel) }
@@ -70,7 +71,7 @@ struct NativeRemoteImage: View {
             .aspectRatio(state.aspectRatio ?? (image.size.width / max(image.size.height, 1)), contentMode: aspectFit ? .fit : .fill)
             .clipped()
             .contentShape(Rectangle())
-            .accessibilityLabel("Image")
+            .accessibilityLabel(Text("native_image_viewer_title"))
     }
 }
 
@@ -89,9 +90,9 @@ struct NativeImageGallery: View {
     }
     var body: some View {
         if urls.isEmpty {
-            VStack {
-                Text("No images")
-                Button("Close") { close() }
+            VStack(spacing: NativeUI.Gap.section) {
+                NativeEmptyView("native_image_gallery_empty")
+                Button("action_close") { close() }.nativePrimaryAction()
             }
         } else {
             TabView(selection: $index) {
@@ -147,7 +148,7 @@ struct NativeImageViewer: View {
                     NativeZoomImage(image: image, onDismiss: { close() }, reduceMotion: reduceMotion || motionDisabled)
                         .nativeRichInteractionBoundary(.imageZoom)
                 } else if state.scope == scope, state.failure {
-                    Button(state.deferredForWifi ? "Load using mobile data" : "Retry image") {
+                    Button(state.deferredForWifi ? String(localized: "native_image_load_metered") : String(localized: "native_image_retry")) {
                         state.load(url, allowMetered: state.deferredForWifi, scope: scope)
                     }
                 } else {
@@ -156,17 +157,17 @@ struct NativeImageViewer: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemBackground))
-            .navigationTitle("Image")
+            .navigationTitle(Text("native_image_viewer_title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { close() } }
+                ToolbarItem(placement: .cancellationAction) { Button("action_close") { close() } }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button { browsing = true } label: { Label("Open in browser", systemImage: "safari") }
+                    Button { browsing = true } label: { Label("action_open_in_browser", systemImage: "safari") }
                         .disabled(!NativePlatform.shared.isExternalBrowserUrl(url: url) || saving)
-                    Button { sharing = true } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                    Button { sharing = true } label: { Label("action_share", systemImage: "square.and.arrow.up") }
                         .disabled(state.scope != scope || state.image == nil || saving)
                     Button { save() } label: {
-                        if saving { ProgressView() } else { Label("Save image", systemImage: "square.and.arrow.down") }
+                        if saving { ProgressView() } else { Label("viewer_save", systemImage: "square.and.arrow.down") }
                     }.disabled(state.scope != scope || state.data == nil || saving)
                 }
             }
@@ -176,8 +177,8 @@ struct NativeImageViewer: View {
             .sheet(isPresented: $browsing) {
                 if let target = URL(string: url) { NativeExternalBrowser(url: target) }
             }
-            .alert("Image", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK", role: .cancel) { message = nil }
+            .alert(Text("native_image_viewer_title"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("action_done", role: .cancel) { message = nil }
             } message: { Text(message ?? "") }
         }
         .onAppear { state.load(url, scope: scope) }
@@ -204,16 +205,16 @@ struct NativeImageViewer: View {
             let permission = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
             guard app.nativeImageScope == acceptedScope else { return }
             guard permission == .authorized || permission == .limited else {
-                message = "Photo access was denied. You can allow adding photos in Settings."
+                message = String(localized: "viewer_save_no_permission")
                 return
             }
             do {
                 try await PHPhotoLibrary.shared().performChanges {
                     PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil)
                 }
-                message = "Image saved."
+                message = String(localized: "viewer_saved")
             } catch {
-                message = "The image could not be saved."
+                message = String(localized: "viewer_save_failed")
             }
         }
     }
@@ -277,7 +278,7 @@ private struct NativeZoomImage: UIViewRepresentable {
         let imageView = context.coordinator.imageView
         imageView.contentMode = .scaleAspectFit
         imageView.isAccessibilityElement = true
-        imageView.accessibilityLabel = "Image. Pinch to zoom."
+        imageView.accessibilityLabel = String(localized: "native_image_zoom_hint")
         imageView.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(imageView)
         NSLayoutConstraint.activate([

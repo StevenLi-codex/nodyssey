@@ -18,7 +18,7 @@
 "configured" = "本機設定已儲存";
 "notConfigured" = "尚未設定";
 "problem" = "設定問題";
-"saveNotTest" = "儲存不代表遠端憑證有效。瀏覽或上傳前需選用此圖床。";
+"saveNotTest" = "儲存後請測試連線或瀏覽，確認憑證有效。";
 "selected" = "目前上傳圖床";
 "selectHost" = "選用此圖床";
 "testBrowse" = "測試連線並瀏覽";
@@ -120,7 +120,7 @@
 "photos" = "選取照片";
 "imageFiles" = "選取圖片檔案";
 "keepOriginal" = "保留原始格式與畫質";
-"uploadHelp" = "每次最多選 20 張，每個檔案最多 64 MB。GIF 保留動畫；關閉原圖時，一般圖片由共享處理器縮放至 2048 像素、JPEG 86。離開頁面後佇列繼續。";
+"uploadHelp" = "每次最多選 20 張，單個檔案不超過 64 MB。GIF 保留動畫；關閉原圖時一般圖片會壓縮到 2048 像素。離開頁面後仍會繼續上傳。";
 "uploadConfirm" = "將所選檔案上傳至目前圖床？上傳連結會加入我的表情。";
 "queued" = "已排入佇列，尚未完成";
 "mine" = "我的表情";

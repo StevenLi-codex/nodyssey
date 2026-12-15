@@ -154,7 +154,7 @@ struct EditorPanelView: View {
     }
 
     private var inputForm: some View {
-        Form {
+        NativeCardForm {
             if let failure = store.failure { NativeFailureView(failure: failure, retry: { loadID += 1 }) }
             if let failure = model.failure { NativeFailureView(failure: failure) }
             if busy || store.isLoading { ProgressView() }

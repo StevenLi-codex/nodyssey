@@ -59,7 +59,7 @@ struct NativeSearchBar<Trailing: View>: View {
                     Button { text = "" } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(NativeUI.secondary)
-                            .frame(width: 32, height: 44)
+                            .frame(width: 44, height: 44)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("search_clear_query"))
@@ -178,5 +178,41 @@ struct NativeSectionTitle: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
             .padding(.top, NativeUI.Gap.item)
+    }
+}
+
+/// Preserve section boundaries and control identities while sharing profile chrome.
+struct NativeCardForm<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(sections: content()) { section in
+                    if !section.header.isEmpty {
+                        section.header
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
+                            .padding(.top, NativeUI.Gap.item)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    if !section.content.isEmpty {
+                        NativeCard(spacing: NativeUI.Gap.item) {
+                            section.content
+                            if !section.footer.isEmpty {
+                                section.footer.font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            .padding(.vertical, NativeUI.Gap.item)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
+        .nativeHomeChrome()
     }
 }

@@ -100,6 +100,7 @@ struct SettingsRouteRow: View {
     var body: some View {
         Button { app.open(route, arguments) } label: {
             nativeRowLabel(settingsText(title)).foregroundStyle(.primary)
+                .frame(minHeight: 44).contentShape(Rectangle())
         }
     }
 }

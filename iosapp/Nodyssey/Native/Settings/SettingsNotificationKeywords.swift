@@ -66,7 +66,7 @@ struct SettingsKeywordsScreen: View {
     private var kind: String { alerts ? "ALERT" : regex ? "BLOCK_REGEX" : "BLOCK" }
 
     var body: some View {
-        Form {
+        NativeCardForm {
             NativeStoreStatus(style: .plain, store: store) { revision += 1 }
             nativeCommandStatus(busy: action.busy, failure: action.failure)
             if !alerts { Text("keywords_block_footer").font(.footnote) }

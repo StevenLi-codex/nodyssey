@@ -19,7 +19,7 @@ struct AccountProfileFieldsScreen: View {
     @State private var photoTask: Task<Void, Never>?
 
     var body: some View {
-        Form {
+        NativeCardForm {
             if app.isSignedIn {
                 NativeStoreStatus(style: .account, store: store) { Task { await load() } }
                 if store.value != .null {
@@ -147,7 +147,7 @@ struct AccountSecurityScreen: View {
     @State private var missingAuthenticator = false
 
     var body: some View {
-        Form {
+        NativeCardForm {
             if app.isSignedIn {
                 Section("account_change_password") {
                     SecureField("account_password_current", text: $current).textContentType(.password)
@@ -222,7 +222,7 @@ struct AccountContactScreen: View {
     @State private var confirmation: String?
     @State private var browser: AccountBrowserChoice?
     var body: some View {
-        Form {
+        NativeCardForm {
             if app.isSignedIn {
                 Section("account_email_section") {
                     NativeStoreStatus(style: .account, store: contact) { reload() }

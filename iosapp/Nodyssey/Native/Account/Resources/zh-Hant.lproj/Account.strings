@@ -5,7 +5,7 @@
 "native.account.reconcile" = "重新讀取狀態（唯讀）";
 "native.account.profile_unavailable" = "個人資料暫不可用，請重新載入。";
 "native.account.one_tap" = "一鍵登入";
-"native.account.totp_boundary" = "綁定需要在驗證器及網站流程中完成。返回後重新整理狀態；開啟驗證器不代表已啟用雙重驗證。";
+"native.account.totp_boundary" = "在驗證器中完成綁定後返回本頁重新整理狀態。開啟驗證器不代表已啟用雙重驗證。";
 "native.account.note" = "使用者私人備註";
 "native.account.sort_newest" = "最新在前";
 "native.account.sort_oldest" = "最早在前";
@@ -24,7 +24,7 @@
 "native.account.quick_card.registered" = "註冊日期";
 "native.account.quick_card.notes_unavailable" = "備註暫不可用";
 "native.account.quick_card.no_note" = "尚無備註";
-"native.account.quick_card.credit" = "原生唯讀功能靈感來自 NodeSeek Pro Max 1.2.6 · 用蚊香买榄菊（GPL-3.0）。未執行使用者腳本；不提供安全評分或身分認證。";
+"native.account.quick_card.credit" = "資料卡靈感來自 NodeSeek Pro Max 1.2.6 · 用蚊香买榄菊（GPL-3.0）。";
 "native.account.email_unverified" = "未驗證";
 "native.account.attendance_fixed" = "固定 5 支雞腿";
 "native.account.attendance_random" = "隨機獎勵";
