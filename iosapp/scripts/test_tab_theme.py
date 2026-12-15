@@ -18,7 +18,8 @@ class TabAndTheme(unittest.TestCase):
         self.assertIn('hex =', task)
         self.assertNotIn('action.setting(', task)
         self.assertIn('UIImage(cgImage: image)', task)
-        self.assertNotIn('image.sampling(', task)
+        self.assertNotIn('sampling(', task)
+        self.assertIn('context.draw(image,', task)
 
     def test_style_applies_to_every_preset(self):
         appearance = (NATIVE / 'Foundation/NativeSettingsAppearance.swift').read_text()
