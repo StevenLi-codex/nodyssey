@@ -9,6 +9,7 @@ import Combine
 /// containment below owns the two live surfaces and their visual commit/cancel.
 struct NativeOwnedNavigation: UIViewControllerRepresentable {
     @Environment(\.self) private var environment
+    @Environment(\.nativeSettingsAccent) private var accent
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var direction
@@ -25,6 +26,8 @@ struct NativeOwnedNavigation: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ owner: NativeOwnedNavigationController, context: Context) {
+        let tint = UIColor(accent)
+        if owner.view.tintColor != tint { owner.view.tintColor = tint }
         owner.apply(rootID: rootID, path: path, active: isActive && scenePhase == .active,
                     rightToLeft: direction == .rightToLeft, reduceMotion: reduceMotion || motionDisabled) { [weak owner] id, destination in
             let screen = destination.map { AnyView(NativeScreen(destination: $0)) } ?? root
@@ -47,6 +50,7 @@ struct NativeOwnedNavigation: UIViewControllerRepresentable {
                     }
                 }
             }
+            .nativeAccent(accent)
             .modifier(NativeOwnedPageEnvironment(inherited: environment))
             .environmentObject(app))
         }

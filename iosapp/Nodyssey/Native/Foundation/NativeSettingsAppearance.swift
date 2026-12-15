@@ -72,15 +72,20 @@ struct NativeSettingsAppearance: ViewModifier {
         return sizes[min(sizes.count - 1, max(0, index + offset))]
     }
     func body(content: Content) -> some View {
+        let resolved = accent
         content
             .preferredColorScheme(scheme)
-            .tint(accent)
-            // Explicit Color.accentColor consumers (rich links, badges, paging)
-            // read a different environment from TintShapeStyle/native controls.
-            .accentColor(accent)
-            .environment(\.nativeSettingsAccent, accent)
+            .nativeAccent(resolved)
             .environment(\.locale, locale)
             .dynamicTypeSize(typeSize)
             .transaction { if reduceMotion || eink { $0.disablesAnimations = true; $0.animation = nil } }
+    }
+}
+
+extension View {
+    // TintShapeStyle, explicit Color.accentColor and custom labels must
+    // receive the same resolved value at every independent hosting root.
+    func nativeAccent(_ color: Color) -> some View {
+        tint(color).accentColor(color).environment(\.nativeSettingsAccent, color)
     }
 }

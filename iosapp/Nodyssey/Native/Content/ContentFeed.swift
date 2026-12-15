@@ -49,7 +49,6 @@ struct ContentPostList: View {
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { app.open("Profile") } label: { Label("tab_profile", systemImage: "person.crop.circle") }
                 Button(action: composePost) { Image(systemName: "square.and.pencil") }
                     .accessibilityLabel(Text(String(localized: "content.compose", table: "Content")))
                 Menu {

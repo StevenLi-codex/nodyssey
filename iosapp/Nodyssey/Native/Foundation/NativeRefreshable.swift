@@ -169,7 +169,7 @@ private struct NativeRefreshScrollBridge: UIViewRepresentable {
     private weak var presentation: NativeRefreshPresentation?
     private var environment: EnvironmentValues?
     private var motion = NativeRefreshMotionPolicy(reduceMotion: false, appMotionDisabled: false)
-    private var host: UIHostingController<AnyView>?
+    private var host: (UIView & UIContentView)?
     private var rendered: (phase: NativeRefreshState.Phase, progress: Double, traits: UITraitCollection)?
     private var savedTint: UIColor?
     private var savedTintWasNil = false
@@ -276,26 +276,19 @@ private struct NativeRefreshScrollBridge: UIViewRepresentable {
         savedTintWasNil = refresh.tintColor == nil
         savedTint = refresh.tintColor
         refresh.tintColor = .clear
-        let host = UIHostingController(rootView: AnyView(EmptyView()))
-        host.view.backgroundColor = .clear
-        var responder: UIResponder? = self
-        while let next = responder?.next {
-            if let parent = next as? UIViewController {
-                parent.addChild(host)
-                break
-            }
-            responder = next
-        }
-        host.view.isUserInteractionEnabled = false
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-        refresh.addSubview(host.view)
+        // UIKit can move the refresh control outside the anchor's controller
+        // during navigation. A view-only host follows it without a stale parent.
+        let host = configuration(AnyView(EmptyView())).makeContentView()
+        host.backgroundColor = .clear
+        host.isUserInteractionEnabled = false
+        host.translatesAutoresizingMaskIntoConstraints = false
+        refresh.addSubview(host)
         NSLayoutConstraint.activate([
-            host.view.centerXAnchor.constraint(equalTo: refresh.centerXAnchor),
-            host.view.centerYAnchor.constraint(equalTo: refresh.centerYAnchor),
-            host.view.widthAnchor.constraint(equalToConstant: 32),
-            host.view.heightAnchor.constraint(equalToConstant: 32)
+            host.centerXAnchor.constraint(equalTo: refresh.centerXAnchor),
+            host.centerYAnchor.constraint(equalTo: refresh.centerYAnchor),
+            host.widthAnchor.constraint(equalToConstant: 32),
+            host.heightAnchor.constraint(equalToConstant: 32)
         ])
-        host.didMove(toParent: host.parent)
         self.host = host
         controlObservation = refresh.observe(\.isRefreshing, options: [.new]) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.sample() }
@@ -326,18 +319,19 @@ private struct NativeRefreshScrollBridge: UIViewRepresentable {
         }
         render(presentation.state)
     }
+    private func configuration(_ content: AnyView) -> some UIContentConfiguration {
+        UIHostingConfiguration { content }.margins(.all, 0)
+    }
     private func render(_ state: NativeRefreshState) {
         guard let environment, let host else { return }
         let traits = control?.traitCollection ?? traitCollection
         guard rendered?.phase != state.phase || rendered?.progress != state.progress || rendered?.traits != traits else { return }
         rendered = (state.phase, state.progress, traits)
-        host.rootView = AnyView(NativeRefreshRing(background: Color(uiColor: UIColor.systemBackground.resolvedColor(with: traits)), state: state, motion: motion).environment(\.self, environment))
+        host.configuration = configuration(AnyView(NativeRefreshRing(background: Color(uiColor: UIColor.systemBackground.resolvedColor(with: traits)), state: state, motion: motion).environment(\.self, environment)))
     }
     private func restoreControl() {
         controlObservation?.invalidate(); controlObservation = nil
-        host?.willMove(toParent: nil)
-        host?.view.removeFromSuperview()
-        host?.removeFromParent()
+        host?.removeFromSuperview()
         host = nil; rendered = nil
         if let control { control.tintColor = savedTintWasNil ? nil : savedTint }
         control = nil; savedTint = nil

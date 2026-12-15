@@ -9,7 +9,9 @@ struct NativeRootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if app.isReady || app.activeSite != nil {
+            // site.get precedes settings.observe. Don't mount retained pages
+            // with the fallback palette while the first settings read is pending.
+            if app.isReady || (app.activeSite != nil && app.settings.object != nil) {
                 if let failure = app.lifecycleFailure {
                     NativeFailureView(failure: failure, retry: { restart += 1 })
                 }
