@@ -1,8 +1,13 @@
 # iOS 版本与交付记录
 
-**1.2.47 build104 已预留**（2026-12-15，iOS 26+）。下一可用编号为 1.2.48 build105。
+**1.2.47 build104 已归档，未签名**（2026-12-15，iOS 26+）。下一可用编号为 1.2.48 build105。
 
-## 2026-12-15 · 1.2.47 build104 已预留
+## 2026-12-15 · 1.2.47 build104 已归档，未签名
+
+- 构建提交 `8a2f1eacd9be4d4785f06d8f8b7c1ce2c62556c5`，annotated tag `ios-v1.2.47-build104`。Mac 本地 Xcode 27.2 Release `-O`，归档前后 1,582 个文件一致，无 Actions run。
+- `Nodyssey-1.2.47-build104-unsigned.ipa`，24,100,045 字节，arm64 iPhoneOS，最低 26.0，安装前需签名。
+- SHA-256 `3ce2d9c230c6b6bdf42a44a7ebf4381116e3047a652eacf347f1e29740122ae5`。
+- 15 处 Form 迁移到共享卡片，去掉主题重复标题，修正文案、游客通知入口及星辰流水回退。Swift 11 个测试入口通过，脚本 37/37，iOS 27.2 Duo 离线 fixture 56 页浅深色及 10 页补拍通过。Kotlin/Native 75/76，WebKitSvgRasterizerTest 与 build99 同一失败，应用宿主 SVG 像素测试通过。图床 API 令牌的“保留已保存值”在 Duo 窄栏换行，和下方提示局部挤压；归档后复核确认，未替换原包，需下一编号修复。未测真机或真实账号写入。
 
 ## 2026-12-15 · 1.2.46 build103 已归档，未签名
 
