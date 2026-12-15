@@ -9,40 +9,40 @@ struct AccountFollowScreen: View {
     init(followers: Bool) { _followers = State(initialValue: followers) }
     private var operation: String { followers ? "social.followers" : "social.following" }
     var body: some View {
-        VStack(spacing: 0) {
+        List {
+            if app.isSignedIn {
+                NativeStoreStatus(style: .content, store: store) { Task { await store.load(app, operation) } }
+                let rows = AccountUserRow.rows(store.value, query: query)
+                if rows.isEmpty && !store.isLoading && store.failure == nil {
+                    if query.isEmpty { NativeEmptyView(followers ? "follow_empty_followers_title" : "follow_empty_following_title") }
+                    else { NativeEmptyView(String(localized: "native.account.no_matches", table: "Account")) }
+                }
+                ForEach(rows) { row in
+                    Button { app.open("UserSpace", ["uid": .integer(row.id)]) } label: {
+                        NativeCard {
+                            HStack(spacing: NativeUI.Gap.group) {
+                                ZStack {
+                                    Circle().fill(.secondary.opacity(0.10))
+                                    if let url = row.avatar { NativeRemoteImage(url: url) }
+                                    else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
+                                }.frame(width: 40, height: 40).clipShape(Circle()).accessibilityHidden(true)
+                                Text(row.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                        }
+                    }.buttonStyle(NativeCardPressStyle())
+                    .nativeCardListRow()
+                }
+            } else {
+                NativeCard { AccountRequireSignIn() }.nativeCardListRow()
+            }
+        }
+        .nativeCardListStyle()
+        .nativeHomeBar {
             NativeSearchBar(text: $query, prompt: String(localized: "search_user_hint"))
                 .padding(.vertical, NativeUI.Gap.tight)
             followTabs
-            List {
-                if app.isSignedIn {
-                    NativeStoreStatus(style: .content, store: store) { Task { await store.load(app, operation) } }
-                    let rows = AccountUserRow.rows(store.value, query: query)
-                    if rows.isEmpty && !store.isLoading && store.failure == nil {
-                        if query.isEmpty { NativeEmptyView(followers ? "follow_empty_followers_title" : "follow_empty_following_title") }
-                        else { NativeEmptyView(String(localized: "native.account.no_matches", table: "Account")) }
-                    }
-                    ForEach(rows) { row in
-                        Button { app.open("UserSpace", ["uid": .integer(row.id)]) } label: {
-                            NativeCard {
-                                HStack(spacing: NativeUI.Gap.group) {
-                                    ZStack {
-                                        Circle().fill(.secondary.opacity(0.10))
-                                        if let url = row.avatar { NativeRemoteImage(url: url) }
-                                        else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
-                                    }.frame(width: 40, height: 40).clipShape(Circle()).accessibilityHidden(true)
-                                    Text(row.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                                    Spacer(minLength: 0)
-                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                                }
-                            }
-                        }.buttonStyle(NativeCardPressStyle())
-                        .nativeCardListRow()
-                    }
-                } else {
-                    NativeCard { AccountRequireSignIn() }.nativeCardListRow()
-                }
-            }
-            .nativeCardListStyle()
         }
         .nativePageCanvas()
         .navigationTitle(LocalizedStringKey(followers ? "follow_tab_followers" : "follow_tab_following"))
@@ -57,7 +57,6 @@ struct AccountFollowScreen: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
-        .background(NativePageSurface(canvas: true))
     }
     private func followTab(_ title: LocalizedStringKey, value: Bool) -> some View {
         Button { followers = value } label: {
@@ -259,7 +258,32 @@ struct AccountPostPage: View {
         return result.sorted { $0.1.localizedCaseInsensitiveCompare($1.1) == .orderedAscending }
     }
     var body: some View {
-        VStack(spacing: 0) {
+        List {
+            Group {
+                if loading && page.items.isEmpty { NativeBusyView() }
+                if let failure { NativeFailureView(failure: failure, retry: { Task { await load() } }) }
+                let rows = visibleRows
+                if rows.isEmpty && !loading && failure == nil {
+                    if !query.isEmpty || !board.isEmpty {
+                        NativeEmptyView(String(localized: "native.account.no_matches", table: "Account"))
+                    } else {
+                        let key = mode == "comments" ? "space_empty_comments" : mode == "collections" ? "space_empty_collections" : "space_empty_topics"
+                        NativeEmptyView(NSLocalizedString(key, comment: ""))
+                    }
+                }
+                ForEach(rows) { row in
+                    Button { open(row.value) } label: {
+                        AccountSpacePostCard(value: row.value, mode: mode)
+                    }.buttonStyle(NativeCardPressStyle())
+                    .nativeCardListRow()
+                }
+                if !loading && failure == nil && (!page.items.isEmpty || page.page > 1) {
+                    pagination.nativeCardListRow()
+                }
+            }
+        }
+        .nativeCardListStyle()
+        .nativeHomeBar {
             NativeSearchBar(text: $query, prompt: searchPrompt) {
                 if mode != "comments" {
                     NativeChromeFilterMenu(label: String(localized: "native.account.board_filter", table: "Account")) {
@@ -287,31 +311,6 @@ struct AccountPostPage: View {
                 }
             }
             .padding(.vertical, NativeUI.Gap.tight)
-            List {
-                Group {
-                    if loading && page.items.isEmpty { NativeBusyView() }
-                    if let failure { NativeFailureView(failure: failure, retry: { Task { await load() } }) }
-                    let rows = visibleRows
-                    if rows.isEmpty && !loading && failure == nil {
-                        if !query.isEmpty || !board.isEmpty {
-                            NativeEmptyView(String(localized: "native.account.no_matches", table: "Account"))
-                        } else {
-                            let key = mode == "comments" ? "space_empty_comments" : mode == "collections" ? "space_empty_collections" : "space_empty_topics"
-                            NativeEmptyView(NSLocalizedString(key, comment: ""))
-                        }
-                    }
-                    ForEach(rows) { row in
-                        Button { open(row.value) } label: {
-                            AccountSpacePostCard(value: row.value, mode: mode)
-                        }.buttonStyle(NativeCardPressStyle())
-                        .nativeCardListRow()
-                    }
-                    if !loading && failure == nil && (!page.items.isEmpty || page.page > 1) {
-                        pagination.nativeCardListRow()
-                    }
-                }
-            }
-            .nativeCardListStyle()
         }
         .nativePageCanvas()
         .task(id: requestKey) { await load() }

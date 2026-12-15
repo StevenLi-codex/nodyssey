@@ -60,36 +60,36 @@ struct LibraryCommunityPage: View {
         }
     }
     var body: some View {
-        VStack(spacing: 0) {
-            NativeSearchBar(text: $query, prompt: libraryL("search"))
-                .padding(.vertical, NativeUI.Gap.tight)
-            List {
-                NativeStoreStatus(style: .content, store: store) { attempt += 1 }
-                if filtered.isEmpty && !store.isLoading && store.failure == nil {
-                    NativeEmptyView(libraryL(query.isEmpty ? "empty" : "emptySearch"))
+        List {
+            NativeStoreStatus(style: .content, store: store) { attempt += 1 }
+            if filtered.isEmpty && !store.isLoading && store.failure == nil {
+                NativeEmptyView(libraryL(query.isEmpty ? "empty" : "emptySearch"))
+            }
+            if ruling {
+                ForEach(Array(filtered.enumerated()), id: \.offset) { _, row in
+                    NativeCard { LibraryRulingRow(row: row) }.nativeCardListRow()
                 }
-                if ruling {
-                    ForEach(Array(filtered.enumerated()), id: \.offset) { _, row in
-                        NativeCard { LibraryRulingRow(row: row) }.nativeCardListRow()
-                    }
-                } else {
-                    ForEach(filtered.compactMap(LibraryIdentifiedRow.init)) { item in
-                        Button {
-                            guard let arguments = LibraryRows.threadArguments(item.value) else { return }
-                            app.open("PostDetail", arguments)
-                        } label: {
-                            NativeCard { LibraryPostRow(row: item.value) }
-                        }.buttonStyle(NativeCardPressStyle())
-                        .nativeCardListRow()
-                    }
-                }
-                if hasNext || page > 1 {
-                    NativeCard(verticalPadding: NativeUI.Gap.tight) {
-                        LibraryPageControls(page: page, total: store.value["totalPages"]?.int, hasNext: hasNext, busy: store.isLoading) { page = $0 }
-                    }.nativeCardListRow()
+            } else {
+                ForEach(filtered.compactMap(LibraryIdentifiedRow.init)) { item in
+                    Button {
+                        guard let arguments = LibraryRows.threadArguments(item.value) else { return }
+                        app.open("PostDetail", arguments)
+                    } label: {
+                        NativeCard { LibraryPostRow(row: item.value) }
+                    }.buttonStyle(NativeCardPressStyle())
+                    .nativeCardListRow()
                 }
             }
-            .nativeCardListStyle()
+            if hasNext || page > 1 {
+                NativeCard(verticalPadding: NativeUI.Gap.tight) {
+                    LibraryPageControls(page: page, total: store.value["totalPages"]?.int, hasNext: hasNext, busy: store.isLoading) { page = $0 }
+                }.nativeCardListRow()
+            }
+        }
+        .nativeCardListStyle()
+        .nativeHomeBar {
+            NativeSearchBar(text: $query, prompt: libraryL("search"))
+                .padding(.vertical, NativeUI.Gap.tight)
         }
         .nativePageCanvas()
         .navigationTitle(libraryL(ruling ? "ruling" : "award"))

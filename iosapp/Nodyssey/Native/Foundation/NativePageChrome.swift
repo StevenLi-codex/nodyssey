@@ -13,7 +13,9 @@ extension View {
 
     @ViewBuilder func nativeHomeBar<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         #if os(iOS)
-        self.safeAreaBar(edge: .top, spacing: 0) { content() }
+        self.safeAreaBar(edge: .top, spacing: 0) {
+            VStack(spacing: 0) { content() }
+        }
         #else
         VStack(spacing: 0) { content(); self }
         #endif
