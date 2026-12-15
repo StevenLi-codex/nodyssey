@@ -1,6 +1,13 @@
 # iOS 版本与交付记录
 
-**1.2.48 build105 已预留**（2026-12-15，个人页浮动搜索栏和图床令牌布局）。下一可用编号为 1.2.49 build106。
+**1.2.48 build105 已归档，未签名**（2026-12-15，iOS 26+）。下一可用编号为 1.2.49 build106。
+
+## 2026-12-15 · 1.2.48 build105 已归档，未签名
+
+- 构建提交 `f3b68eb5bffc952ede362ea0ea10dacb1faaa751`，annotated tag `ios-v1.2.48-build105`。Mac 本地 Xcode 27.2 Release `-O`，无 Actions run。归档前后 1,583 个文件校验一致。
+- `Nodyssey-1.2.48-build105-unsigned.ipa`，24,097,426 字节，arm64 iPhoneOS，最低 26.0，安装前需签名。
+- SHA-256 `374a14d295e911cc8c6f352bf0e6eefb6c86c6a1b1288323a49ba4e101d14fee`。
+- 六处搜索栏改用主页式浮动玻璃，图床密钥选择器独占一行。iOS 27.2 Duo 离线浅深色截图及主题帖拖动录屏验证。Swift 11 个入口通过，脚本 39/39。Kotlin/Native 75/76，WebKitSvgRasterizerTest 与 build99 同一失败，应用宿主像素测试通过。未测真机或真实账号写入。
 
 ## 2026-12-15 · 1.2.47 build104 已归档，未签名
 
