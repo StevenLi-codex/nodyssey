@@ -43,6 +43,7 @@ struct AccountProfileDirectory: View {
                     .padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56)
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain)
+                    .accessibilityIdentifier(entry.title)
             }
         }.padding(.vertical, 4)
     }

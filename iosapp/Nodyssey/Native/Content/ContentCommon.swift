@@ -109,7 +109,7 @@ struct ContentPostRow: View {
         }
         .padding(.horizontal, NativeUI.Gap.group).padding(.vertical, summary.nativeBool("isPinned") == true ? 0 : NativeUI.Gap.item)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        .background { ContentPostCardSurface().allowsHitTesting(false) }
+        .background { NativeCardSurface().allowsHitTesting(false) }
     }
     @ViewBuilder private func postAction<Label: View>(@ViewBuilder label: () -> Label) -> some View {
         if let openPost {
@@ -152,20 +152,6 @@ struct ContentPostRow: View {
     }
     @ViewBuilder private func views(_ summary: JSONValue) -> some View {
         if let views = summary.nativeInt("viewCount") { Label("\(views)", systemImage: "eye") }
-    }
-}
-
-/// Match the My-page group's continuous boundary/depth, but keep reading opaque.
-private struct ContentPostCardSurface: View {
-    @Environment(\.colorSchemeContrast) private var contrast
-    private let shape = RoundedRectangle(cornerRadius: NativeUI.Radius.card, style: .continuous)
-    var body: some View {
-        NativeUI.reading
-            .overlay { shape.fill(.tint).opacity(0.025) }
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.25 : 0.08), lineWidth: NativeUI.hairline) }
-            .shadow(color: .black.opacity(0.04), radius: 3, y: 1)
-            .accessibilityHidden(true)
     }
 }
 

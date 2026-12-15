@@ -4,6 +4,8 @@
 
 私信气泡、输入菜单和帖子首楼布局参考同一版本的 `Inbox/Messages/MessageBubble.swift`、`MessageComposer.swift` 和 `Posts/Thread/ThreadHeader.swift`，复用 Nodyssey 回复栏与导航转场。
 
+个人页 18 个子页的卡片列表与筛选排序胶囊参考同一版本的 `Features/Collections/AccountPostsView.swift`、`Features/Collections/AccountPostRow.swift`、`Features/Members/Profile/ConnectionsView.swift`、`Features/CommunityTools/CommunitySectionComponents.swift`、`Features/CommunityTools/RulingsView.swift` 和 `Features/Account/AccountView.swift`；仅借鉴分组列表、卡片密度、搜索胶囊与菜单的布局方式，数据、导航与写操作仍由 Nodyssey 原生实现。
+
 MIT License
 
 Copyright (c) 2026 chentyke

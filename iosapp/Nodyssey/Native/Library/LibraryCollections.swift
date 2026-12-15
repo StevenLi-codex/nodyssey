@@ -26,104 +26,128 @@ struct LibraryBookmarksScreen: View {
     private var visible: [JSONValue] { LibraryRows.visible(rows, offline: offline.value, query: query, filter: filter, sort: sort) }
     private var available: Bool { offline.value["isAvailable"]?.bool == true }
     private var selectedIDs: [Int64] { selection.selected.sorted() }
+    private var filterTitle: String {
+        filter == "downloaded" ? libraryL("downloaded") : filter == "new" ? libraryL("newReplies") : libraryL("all")
+    }
+    private var sortTitle: String {
+        sort == "replies" ? libraryL("replies") : sort == "pending" ? libraryL("pendingFirst") : libraryL("siteOrder")
+    }
 
     var body: some View {
-        List {
-            NativeStoreStatus(style: .plain, store: snapshot) { watchAttempt += 1 }
-            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
-            if truncated { Text(libraryL("truncated")).font(.footnote) }
-            Section {
-                Picker(libraryL("filter"), selection: $filter) {
-                    Text("\(libraryL("all")) · \(rows.count)").tag("all")
+        VStack(spacing: 0) {
+            NativeSearchBar(text: $query, prompt: libraryL("search")) {
+                NativeChromeMenu(title: filterTitle) {
+                    Button { filter = "all" } label: {
+                        if filter == "all" { Label("\(libraryL("all")) · \(rows.count)", systemImage: "checkmark") }
+                        else { Text("\(libraryL("all")) · \(rows.count)") }
+                    }
                     if available {
-                        Text("\(libraryL("downloaded")) · \(filterCount("downloaded"))").tag("downloaded")
-                        Text("\(libraryL("newReplies")) · \(filterCount("new"))").tag("new")
+                        Button { filter = "downloaded" } label: {
+                            if filter == "downloaded" { Label("\(libraryL("downloaded")) · \(filterCount("downloaded"))", systemImage: "checkmark") }
+                            else { Text("\(libraryL("downloaded")) · \(filterCount("downloaded"))") }
+                        }
+                        Button { filter = "new" } label: {
+                            if filter == "new" { Label("\(libraryL("newReplies")) · \(filterCount("new"))", systemImage: "checkmark") }
+                            else { Text("\(libraryL("newReplies")) · \(filterCount("new"))") }
+                        }
                     }
                 }
-                if selecting {
-                    Text("\(libraryL("selected")): \(selection.selected.count)")
-                    Button(libraryL("selectVisible")) { selection.selectVisible(visible.compactMap { $0["postId"]?.int }) }
-                    Button(libraryL("delete"), role: .destructive) { confirmDelete = true }.disabled(selectedIDs.isEmpty || action.busy)
-                    if available {
-                        Button(libraryL("estimate")) {
-                            let ids = selectedIDs
-                            action.run {
-                                let result = try await app.request("offline.estimate", ["postIds": .array(ids.map(JSONValue.integer))])
-                                estimate = result["bytes"]?.int
+                NativeChromeMenu(title: sortTitle) {
+                    Button { sort = "site" } label: {
+                        if sort == "site" { Label(libraryL("siteOrder"), systemImage: "checkmark") }
+                        else { Text(libraryL("siteOrder")) }
+                    }
+                    Button { sort = "replies" } label: {
+                        if sort == "replies" { Label(libraryL("replies"), systemImage: "checkmark") }
+                        else { Text(libraryL("replies")) }
+                    }
+                    Button { sort = "pending" } label: {
+                        if sort == "pending" { Label(libraryL("pendingFirst"), systemImage: "checkmark") }
+                        else { Text(libraryL("pendingFirst")) }
+                    }
+                }
+            }
+            .padding(.vertical, NativeUI.Gap.tight)
+            List {
+                NativeStoreStatus(style: .content, store: snapshot, initialLoading: true, silentRefresh: true) { watchAttempt += 1 }
+                nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
+                if truncated {
+                    Text(libraryL("truncated")).font(.footnote).foregroundStyle(.secondary)
+                        .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
+                        .nativeCardListRow()
+                }
+                if selecting || !selection.undoIDs.isEmpty {
+                    NativeCard(verticalPadding: NativeUI.Gap.item) {
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
+                            if selecting {
+                                HStack {
+                                    Text("\(libraryL("selected")): \(selection.selected.count)").font(.subheadline.weight(.semibold))
+                                    Spacer(minLength: 0)
+                                    Button(libraryL("selectVisible")) { selection.selectVisible(visible.compactMap { $0["postId"]?.int }) }
+                                        .font(.footnote)
+                                }
+                                HStack(spacing: NativeUI.Gap.group) {
+                                    Button(libraryL("delete"), role: .destructive) { confirmDelete = true }.disabled(selectedIDs.isEmpty || action.busy)
+                                    if available {
+                                        Button(libraryL("estimate")) {
+                                            let ids = selectedIDs
+                                            action.run {
+                                                let result = try await app.request("offline.estimate", ["postIds": .array(ids.map(JSONValue.integer))])
+                                                estimate = result["bytes"]?.int
+                                            }
+                                        }.disabled(selectedIDs.isEmpty || action.busy)
+                                        Button(libraryL("downloadSelected")) { download(selectedIDs) }.disabled(selectedIDs.isEmpty || action.busy)
+                                    }
+                                    Spacer(minLength: 0)
+                                }.font(.footnote)
+                                if available {
+                                    Text(estimate.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? libraryL("estimateUnknown"))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                             }
-                        }.disabled(selectedIDs.isEmpty || action.busy)
-                        Text(estimate.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? libraryL("estimateUnknown"))
-                        Button(libraryL("downloadSelected")) { download(selectedIDs) }.disabled(selectedIDs.isEmpty || action.busy)
-                    }
+                            if !selection.undoIDs.isEmpty {
+                                Button(libraryL("undo")) { changeCollection(selection.undoIDs.sorted(), collected: true) }.disabled(action.busy)
+                                    .font(.footnote.weight(.semibold))
+                            }
+                        }
+                    }.nativeCardListRow()
                 }
-                if !selection.undoIDs.isEmpty {
-                    Button(libraryL("undo")) { changeCollection(selection.undoIDs.sorted(), collected: true) }.disabled(action.busy)
-                }
-            }
-            if !failures.isEmpty {
-                Section(libraryL("partialFailures")) {
+                if !failures.isEmpty {
                     ForEach(failures.keys.sorted(), id: \.self) { id in
-                        VStack(alignment: .leading) {
-                            Text("#\(id)")
-                            if let failure = failures[id] { NativeFailureView(failure: failure) }
-                        }
+                        NativeCard {
+                            VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+                                Text(libraryL("partialFailures")).font(.subheadline.weight(.semibold))
+                                Text("#\(id)").font(.caption).foregroundStyle(.secondary)
+                                if let failure = failures[id] { NativeFailureView(failure: failure) }
+                            }
+                        }.nativeCardListRow()
                     }
                 }
-            }
-            if visible.isEmpty && !snapshot.isLoading && snapshot.failure == nil {
-                NativeEmptyView(libraryL(!query.isEmpty ? "emptySearch" : filter != "all" ? "emptyFilter" : "empty"))
-            }
-            ForEach(visible.compactMap(LibraryIdentifiedRow.init)) { item in
-                VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
-                    HStack {
-                        if selecting {
-                            Button {
-                                if selection.selected.contains(item.id) { selection.selected.remove(item.id) }
-                                else { selection.selected.insert(item.id) }
-                            } label: { Image(systemName: selection.selected.contains(item.id) ? "checkmark.circle.fill" : "circle") }
-                            .buttonStyle(.borderless).accessibilityLabel(libraryL("select"))
-                        }
-                        LibraryPostRow(row: item.value, select: selecting ? { toggle(item.id) } : nil)
-                            .font(.body.weight(.semibold))
-                    }
-                    if let state = LibraryRows.state(item.id, offline: offline.value) {
-                        offlineState(state, id: item.id)
-                    }
-                    if let failure = failures[item.id] { NativeFailureView(failure: failure) }
+                if visible.isEmpty && !snapshot.isLoading && snapshot.failure == nil {
+                    NativeEmptyView(libraryL(!query.isEmpty ? "emptySearch" : filter != "all" ? "emptyFilter" : "empty"))
                 }
-                .onLongPressGesture { selecting = true; toggle(item.id) }
-                .swipeActions {
-                    Button(libraryL("delete"), role: .destructive) {
-                        selection.selected = [item.id]; confirmDelete = true
-                    }
-                    if available { Button(libraryL("download")) { download([item.id]) }.tint(.blue) }
+                ForEach(visible.compactMap(LibraryIdentifiedRow.init)) { item in
+                    bookmarkRow(item)
                 }
             }
+            .nativeCardListStyle()
         }
+        .nativePageCanvas()
         .navigationTitle(libraryL("bookmarks"))
-        .searchable(text: $query, prompt: libraryL("search"))
+        .nativeHomeChrome()
         .nativeRefreshable(generation: app.generation, failure: { snapshot.failure != nil }, completion: { refreshSucceeded }) {
             refreshSucceeded = false
             refreshSucceeded = await refresh()
         }
         .toolbar {
-            ToolbarItemGroup {
-                Menu(libraryL("sort")) {
-                Picker(libraryL("sort"), selection: $sort) {
-                    Text(libraryL("siteOrder")).tag("site")
-                    Text(libraryL("replies")).tag("replies")
-                    Text(libraryL("pendingFirst")).tag("pending")
-                }
-                }
-                if !selecting {
-                    Button(libraryL("select")) { selecting = true }
-                } else {
-                    Button(libraryL("done")) { selecting = false; selection.selected.removeAll() }
-                }
-                if available {
-                    Button(libraryL("offlineManage")) { managingOffline = true }
-                }
-                Button(libraryL("refresh")) { action.run { await refresh() } }.disabled(action.busy || refreshRead.isLoading)
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(selecting ? libraryL("done") : libraryL("select")) {
+                        selecting.toggle(); if !selecting { selection.selected.removeAll() }
+                    }
+                    if available { Button(libraryL("offlineManage")) { managingOffline = true } }
+                    Button(libraryL("refresh")) { action.run { await refresh() } }.disabled(action.busy || refreshRead.isLoading)
+                } label: { Image(systemName: "ellipsis").accessibilityLabel(Text(libraryL("manage"))) }
             }
         }
         .confirmationDialog(libraryL("deleteConfirm"), isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -169,6 +193,42 @@ struct LibraryBookmarksScreen: View {
     private func toggle(_ id: Int64) {
         if selection.selected.contains(id) { selection.selected.remove(id) }
         else { selection.selected.insert(id) }
+    }
+    private func bookmarkRow(_ item: LibraryIdentifiedRow) -> some View {
+        NativeCard {
+            bookmarkContent(item)
+        }
+        .onLongPressGesture { selecting = true; toggle(item.id) }
+        .swipeActions {
+            Button(libraryL("delete"), role: .destructive) {
+                selection.selected = [item.id]; confirmDelete = true
+            }
+            if available { Button(libraryL("download")) { download([item.id]) }.tint(.blue) }
+        }
+        .nativeCardListRow()
+    }
+    @ViewBuilder private func bookmarkContent(_ item: LibraryIdentifiedRow) -> some View {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
+            Button {
+                if selecting { toggle(item.id); return }
+                guard let arguments = LibraryRows.threadArguments(item.value) else { return }
+                app.open("PostDetail", arguments)
+            } label: {
+                HStack(alignment: .top, spacing: NativeUI.Gap.item) {
+                    if selecting {
+                        Image(systemName: selection.selected.contains(item.id) ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(selection.selected.contains(item.id) ? NativeUI.accent : NativeUI.secondary)
+                            .font(.title3)
+                            .accessibilityHidden(true)
+                    }
+                    LibraryPostRow(row: item.value)
+                }
+            }.buttonStyle(.plain)
+            if let state = LibraryRows.state(item.id, offline: offline.value) {
+                offlineState(state, id: item.id)
+            }
+            if let failure = failures[item.id] { NativeFailureView(failure: failure) }
+        }
     }
     private func filterCount(_ value: String) -> Int {
         LibraryRows.visible(rows, offline: offline.value, query: "", filter: value, sort: "site").count
@@ -267,38 +327,66 @@ struct LibraryHistoryScreen: View {
     @State private var clear = false
     @State private var attempt = 0
     @State private var managing = false
+    @State private var query = ""
     @State private var refreshSucceeded = false
     private var groups: [(Int, [JSONValue])] {
-        let grouped = Dictionary(grouping: store.value.array ?? []) { LibraryRows.historyBucket($0) }
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rows = (store.value.array ?? []).filter { row in
+            needle.isEmpty || ["title", "authorName"].contains { row[$0]?.string?.localizedCaseInsensitiveContains(needle) == true }
+        }
+        let grouped = Dictionary(grouping: rows) { LibraryRows.historyBucket($0) }
         return grouped.keys.sorted().map { ($0, (grouped[$0] ?? []).sorted { ($0["lastReadAtMillis"]?.int ?? 0) > ($1["lastReadAtMillis"]?.int ?? 0) }) }
     }
     var body: some View {
-        List {
-            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
-            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
-            if undo.latest != nil {
-                Button(libraryL("undo")) {
-                    action.run {
-                        store.value = try await undo.restore(request: app.request)
-                    }
-                }.disabled(action.busy)
-            }
-            nativeEmptyArray(store, libraryL("empty"))
-            ForEach(groups, id: \.0) { day, entries in
-                Section(libraryL(["today", "yesterday", "week", "earlier"][day])) {
+        VStack(spacing: 0) {
+            NativeSearchBar(text: $query, prompt: libraryL("search"))
+                .padding(.vertical, NativeUI.Gap.tight)
+            List {
+                NativeStoreStatus(style: .content, store: store) { attempt += 1 }
+                nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
+                if undo.latest != nil {
+                    NativeCard(verticalPadding: NativeUI.Gap.tight) {
+                        Button(libraryL("undo")) {
+                            action.run {
+                                store.value = try await undo.restore(request: app.request)
+                            }
+                        }.disabled(action.busy)
+                    }.nativeCardListRow()
+                }
+                if groups.isEmpty && !store.isLoading && store.failure == nil {
+                    NativeEmptyView(libraryL(query.isEmpty ? "empty" : "emptySearch"))
+                }
+                ForEach(groups, id: \.0) { day, entries in
+                    Text(libraryL(["today", "yesterday", "week", "earlier"][day]))
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
+                        .padding(.top, NativeUI.Gap.item)
+                        .nativeCardListRow()
                     ForEach(entries.compactMap(LibraryIdentifiedRow.init)) { item in
-                        LibraryPostRow(row: item.value, showsReadTime: true).font(.body.weight(.semibold)).swipeActions {
+                        Button {
+                            guard let arguments = LibraryRows.threadArguments(item.value) else { return }
+                            app.open("PostDetail", arguments)
+                        } label: {
+                            NativeCard { LibraryPostRow(row: item.value, showsReadTime: true) }
+                        }.buttonStyle(NativeCardPressStyle())
+                        .swipeActions {
                             Button(libraryL("delete"), role: .destructive) { removing = item.id }
                         }
+                        .nativeCardListRow()
                     }
                 }
             }
+            .nativeCardListStyle()
         }
+        .nativePageCanvas()
         .navigationTitle(libraryL("history"))
+        .nativeHomeChrome()
         .toolbar {
-            Menu(libraryL("manage")) {
-                Button(libraryL("retention")) { managing = true }
-                Button(libraryL("clearHistory"), role: .destructive) { clear = true }.disabled(action.busy)
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button(libraryL("retention")) { managing = true }
+                    Button(libraryL("clearHistory"), role: .destructive) { clear = true }.disabled(action.busy)
+                } label: { Image(systemName: "ellipsis").accessibilityLabel(Text(libraryL("manage"))) }
             }
         }
         .sheet(isPresented: $managing) {
@@ -354,16 +442,25 @@ struct LibraryTrackedScreen: View {
     @State private var attempt = 0
     var body: some View {
         List {
-            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
+            NativeStoreStatus(style: .content, store: store) { attempt += 1 }
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             nativeEmptyArray(store, libraryL("empty"))
             ForEach((store.value.array ?? []).compactMap(LibraryIdentifiedRow.init)) { item in
-                LibraryPostRow(row: item.value, countKey: "lastKnownCount").swipeActions {
+                Button {
+                    guard let arguments = LibraryRows.threadArguments(item.value) else { return }
+                    app.open("PostDetail", arguments)
+                } label: {
+                    NativeCard { LibraryPostRow(row: item.value, countKey: "lastKnownCount") }
+                }.buttonStyle(NativeCardPressStyle())
+                .swipeActions {
                     Button(libraryL("untrack"), role: .destructive) { removing = item.id }
                 }
+                .nativeCardListRow()
             }
         }
+        .nativeCardListStyle()
         .navigationTitle(libraryL("tracked"))
+        .nativeHomeChrome()
         .task(id: "\(app.generation)-\(attempt)") { await store.observe(app, "tracked.observe") }
         .confirmationDialog(libraryL("untrack"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(libraryL("untrack"), role: .destructive) {

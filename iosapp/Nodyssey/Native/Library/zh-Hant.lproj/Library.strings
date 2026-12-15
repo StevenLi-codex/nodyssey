@@ -143,14 +143,14 @@
 "library.ruling.Pin" = "置頂";
 "library.ruling.Suspend" = "封鎖";
 "library.ruling.unknown" = "未知操作";
-"library.luckyHint" = "透過共用業務邏輯在本機產生抽獎連結，不會執行或發佈抽獎。";
+"library.luckyHint" = "依貼文樓層產生抽獎連結。";
 "library.postID" = "文章編號";
 "library.drawAt" = "開獎時間";
 "library.prizes" = "獎品數量";
 "library.startFloor" = "起始樓層";
 "library.dedupe" = "樓層去重";
 "library.open" = "開啟";
-"library.inviteHint" = "邀請碼購買由官方網站處理，開啟此頁不會購買。";
+"library.inviteHint" = "邀請碼可在官方網站兌換或購買。";
 "library.purchaseInvite" = "前往官方邀請碼購買頁";
 "library.inviteConfirm" = "前往官方購買頁？購買前請核對價格。";
 "library.continue" = "繼續";

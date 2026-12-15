@@ -21,18 +21,23 @@ struct SettingsSupportScreen: View {
         }
     }
     var body: some View {
-        Form {
-            NativeStoreStatus(style: .plain, store: store) { revision += 1 }
-            switch route {
-            case "Privacy": privacy
-
-            case "Help": help
-            case "OpenSourceLicenses": licenses
-            default: about
+        ScrollView {
+            VStack(spacing: 0) {
+                NativeStoreStatus(style: .plain, store: store) { revision += 1 }
+                switch route {
+                case "Privacy": privacy
+                case "Help": help
+                case "OpenSourceLicenses": licenses
+                default: about
+                }
             }
+            .padding(.vertical, NativeUI.Gap.item)
         }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
         .navigationTitle(Text(LocalizedStringKey(title)))
-        .toolbar { Button("action_refresh") { revision += 1 } }
+        .nativeHomeChrome()
+        .toolbar { ToolbarItem(placement: .primaryAction) { Button("action_refresh") { revision += 1 } } }
         .task(id: "\(app.generation)-\(revision)") {
             if route == "Privacy" { await metadata.load(app, "settings.metadata") }
             await store.load(app, route == "Privacy" ? "settings.privacy" : "settings.metadata")
@@ -41,27 +46,29 @@ struct SettingsSupportScreen: View {
     }
 
     @ViewBuilder private var about: some View {
-        Section {
+        NativeCard(spacing: NativeUI.Gap.item) {
             if let version = store.value["label"]?.string { Text(verbatim: "Nodyssey · " + version).font(.headline) }
-            settingsText("native_settings_attribution")
-            settingsText("native_settings_native_adaptation").font(.footnote).foregroundStyle(.secondary)
+            settingsText("native_settings_attribution").font(.subheadline).foregroundStyle(.secondary)
             publicLink("about_project_home", "project")
             publicLink("about_feedback", "issues")
             publicLink("about_app_channel", "telegramChannel")
             publicLink("about_app_group", "telegramGroup")
         }
-        Section {
+        NativeCard(spacing: NativeUI.Gap.item) {
             SettingsRouteRow(title: "about_help", route: "Help")
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "about_community", route: "AboutCommunity")
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "about_privacy", route: "Privacy")
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "about_changelog", route: "Changelog")
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "settings_licenses", route: "OpenSourceLicenses")
         }
-        Section { settingsText("native_settings_updates_crash_limit").font(.footnote).foregroundStyle(.secondary) }
     }
 
     @ViewBuilder private var privacy: some View {
-        Section {
+        NativeCard(spacing: NativeUI.Gap.item) {
             NativeStoreStatus(style: .plain, store: metadata) { revision += 1 }
             if let raw = metadata.value["terms"]?.string, let url = URL(string: raw),
                url.scheme == "https", url.user == nil, url.password == nil {
@@ -69,20 +76,21 @@ struct SettingsSupportScreen: View {
             }
         }
         if let title = store.value["title"]?.string {
-            Section {
+            NativeCard(spacing: NativeUI.Gap.item) {
                 Text(verbatim: title).font(.headline)
                 if let date = store.value["effectiveDate"]?.string { Text(verbatim: date).font(.caption) }
-                settingsText("native_settings_privacy_provenance").font(.footnote).foregroundStyle(.secondary)
             }
-            ForEach(Array((store.value["blocks"]?.array ?? []).enumerated()), id: \.offset) { _, block in
-                switch block["type"]?.string {
-                case "Heading": Text(verbatim: block["text"]?.string ?? "").font(.headline).accessibilityAddTraits(.isHeader)
-                case "Paragraph": Text(verbatim: block["text"]?.string ?? "").textSelection(.enabled)
-                case "ListBlock":
-                    ForEach(Array((block["items"]?.array?.compactMap(\.string) ?? []).enumerated()), id: \.offset) { index, text in
-                        Text(verbatim: (block["ordered"]?.bool == true ? "\(index + 1). " : "• ") + text).textSelection(.enabled)
+            NativeCard(spacing: NativeUI.Gap.item) {
+                ForEach(Array((store.value["blocks"]?.array ?? []).enumerated()), id: \.offset) { _, block in
+                    switch block["type"]?.string {
+                    case "Heading": Text(verbatim: block["text"]?.string ?? "").font(.headline).accessibilityAddTraits(.isHeader)
+                    case "Paragraph": Text(verbatim: block["text"]?.string ?? "").textSelection(.enabled)
+                    case "ListBlock":
+                        ForEach(Array((block["items"]?.array?.compactMap(\.string) ?? []).enumerated()), id: \.offset) { index, text in
+                            Text(verbatim: (block["ordered"]?.bool == true ? "\(index + 1). " : "• ") + text).textSelection(.enabled)
+                        }
+                    default: settingsText("native_settings_document_unknown").foregroundStyle(.secondary)
                     }
-                default: settingsText("native_settings_document_unknown").foregroundStyle(.secondary)
                 }
             }
         }
@@ -90,35 +98,43 @@ struct SettingsSupportScreen: View {
 
 
     @ViewBuilder private var help: some View {
-        Section("help_section_confusing") {
+        NativeSectionTitle(Text("help_section_confusing"))
+        NativeCard(spacing: NativeUI.Gap.item) {
             Text("help_native_title").font(.headline)
-            Text("help_native_body")
-            settingsText("native_settings_help_navigation")
+            Text("help_native_body").font(.subheadline).foregroundStyle(.secondary)
+            settingsText("native_settings_help_navigation").font(.footnote).foregroundStyle(.secondary)
         }
-        Section("help_section_home") {
+        NativeSectionTitle(Text("help_section_home"))
+        NativeCard(spacing: NativeUI.Gap.item) {
             Text("action_sort").font(.headline)
-            settingsText("native_settings_content_limits")
-            settingsText("native_settings_help_library")
+            settingsText("native_settings_help_library").font(.footnote).foregroundStyle(.secondary)
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "native_settings_bookmarks", route: "Bookmarks")
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "keywords_block_title", route: "TitleKeywords", arguments: ["alerts": .bool(false)])
         }
-        Section("help_section_composer") {
-            settingsText("native_settings_help_editor")
+        NativeSectionTitle(Text("help_section_composer"))
+        NativeCard(spacing: NativeUI.Gap.item) {
+            settingsText("native_settings_help_editor").font(.footnote).foregroundStyle(.secondary)
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "native_settings_image_host", route: "ImageHost")
+            Divider().opacity(0.45)
             SettingsRouteRow(title: "native_settings_stickers", route: "StickerManage")
         }
-        Section {
+        NativeCard(spacing: NativeUI.Gap.item) {
             Button("help_replay") { guide = true }
+            Divider().opacity(0.45)
             publicLink("about_project_home", "help")
             publicLink("about_feedback", "issues")
         }
     }
 
     @ViewBuilder private var licenses: some View {
-        Section("licenses_app_section") {
-            settingsText("native_settings_attribution")
+        NativeSectionTitle(Text("licenses_app_section"))
+        NativeCard(spacing: NativeUI.Gap.item) {
+            settingsText("native_settings_attribution").font(.subheadline).foregroundStyle(.secondary)
             Text(verbatim: "GNU General Public License v3.0")
-            settingsText("native_settings_no_warranty")
+            settingsText("native_settings_no_warranty").font(.footnote).foregroundStyle(.secondary)
             publicLink("about_project_home", "project")
             publicLink("settings_licenses", "license")
             DisclosureGroup {
@@ -126,10 +142,11 @@ struct SettingsSupportScreen: View {
                 else { settingsText("native_settings_license_unavailable").foregroundStyle(.secondary) }
             } label: { settingsText("native_settings_full_license") }
         }
-        Section("licenses_dependencies_section") {
+        NativeSectionTitle(Text("licenses_dependencies_section"))
+        NativeCard(spacing: NativeUI.Gap.item) {
             ForEach(Array((store.value["licenses"]?.array ?? []).enumerated()), id: \.offset) { _, license in
                 if let name = license["name"]?.string {
-                    VStack(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
                         if let raw = license["url"]?.string, let url = URL(string: raw), url.scheme == "https" {
                             Link(destination: url) { Text(verbatim: name) }
                         } else { Text(verbatim: name) }

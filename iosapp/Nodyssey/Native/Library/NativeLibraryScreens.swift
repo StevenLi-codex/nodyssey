@@ -80,32 +80,33 @@ func libraryScalar(_ value: JSONValue?) -> String {
 }
 
 struct LibraryPostRow: View {
-    @EnvironmentObject private var app: NativeAppModel
     let row: JSONValue
     var countKey = "commentCount"
     var showsReadTime = false
-    var select: (() -> Void)? = nil
     var body: some View {
-        if let id = row["postId"]?.int, id > 0 {
-            Button {
-                if let select { select(); return }
-                guard let arguments = LibraryRows.threadArguments(row) else { return }
-                app.open("PostDetail", arguments)
-            } label: {
-                VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
-                    Text(row["title"]?.string ?? "#\(id)").foregroundStyle(.primary)
-                    HStack {
-                        if let author = row["authorName"]?.string { Text(author) }
-                        if let category = row["categoryTitle"]?.string { Text(category) }
-                        if !showsReadTime, let count = row[countKey]?.int, count >= 0 { Label(String(count), systemImage: "bubble.right") }
-                    }.font(.caption).foregroundStyle(.secondary)
-                    if showsReadTime, let millis = row["lastReadAtMillis"]?.int {
-                        Text(Date(timeIntervalSince1970: Double(millis) / 1000).formatted(date: .abbreviated, time: .shortened))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+        let id = row["postId"]?.int ?? 0
+        VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
+            HStack(spacing: NativeUI.Gap.compact) {
+                if let author = row["authorName"]?.string { Text(author).fontWeight(.semibold) }
+                if let category = row["categoryTitle"]?.string { Text(category).fontWeight(.medium).foregroundStyle(.tint) }
+                Spacer(minLength: 0)
+            }
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(row["title"]?.string ?? "#\(id)")
+                .font(.body.weight(.semibold)).foregroundStyle(.primary)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: NativeUI.Gap.row) {
+                if !showsReadTime, let count = row[countKey]?.int, count >= 0 {
+                    Label(String(count), systemImage: "bubble.right")
                 }
-            }.buttonStyle(.plain)
+                Spacer(minLength: 0)
+                if showsReadTime, let millis = row["lastReadAtMillis"]?.int {
+                    Text(Date(timeIntervalSince1970: Double(millis) / 1000).formatted(date: .abbreviated, time: .shortened))
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

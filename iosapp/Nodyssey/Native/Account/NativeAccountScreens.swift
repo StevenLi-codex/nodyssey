@@ -246,25 +246,41 @@ struct AccountSettingsScreen: View {
     @StateObject private var action = AccountAction()
     @State private var signOut = false
     var body: some View {
-        Form {
-            if app.isSignedIn {
-                AccountProfileHeader(profile: profile.value)
-                NativeStoreStatus(style: .account, store: profile) { reload() }
-                Text("account_storage_legend").font(.footnote).foregroundStyle(.secondary)
-                row("account_profile_title", "AccountProfileFields")
-                row("account_security_title", "AccountSecurity")
-                row("account_contact_title", "AccountContact")
-                row("account_block_title", "AccountBlockList")
-                row("account_preferences_title", "AccountPreferences")
-                Button("action_sign_out", role: .destructive) { signOut = true }.disabled(action.blocked)
-                AccountActionStatus(action: action)
-            } else { AccountRequireSignIn() }
+        ScrollView {
+            VStack(spacing: 0) {
+                if app.isSignedIn {
+                    NativeCard(spacing: NativeUI.Gap.item) {
+                        AccountProfileHeader(profile: profile.value)
+                        NativeStoreStatus(style: .plain, store: profile) { reload() }
+                    }
+                    NativeCard(verticalPadding: NativeUI.Gap.tight) {
+                        VStack(spacing: 0) {
+                            settingsRow("account_profile_title", "AccountProfileFields")
+                            Divider().opacity(0.45)
+                            settingsRow("account_security_title", "AccountSecurity")
+                            Divider().opacity(0.45)
+                            settingsRow("account_contact_title", "AccountContact")
+                            Divider().opacity(0.45)
+                            settingsRow("account_block_title", "AccountBlockList")
+                            Divider().opacity(0.45)
+                            settingsRow("account_preferences_title", "AccountPreferences")
+                        }
+                    }
+                    NativeCard {
+                        Button("action_sign_out", role: .destructive) { signOut = true }.disabled(action.blocked)
+                    }
+                    NativeCard { AccountActionStatus(action: action) }
+                } else {
+                    NativeCard { AccountRequireSignIn() }
+                }
+            }
+            .padding(.vertical, NativeUI.Gap.item)
         }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
         .disabled(action.state.phase == .writing || action.state.phase == .reading)
         .navigationTitle("account_title")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .nativeHomeChrome()
         .task(id: app.generation) { action.cancel(); await profile.load(app, "profile.self", ["refresh": .bool(true)]) }
         .nativeRefreshable(generation: app.generation, failure: { profile.failure != nil }) { await profile.load(app, "profile.self", ["refresh": .bool(true)]) }
         .confirmationDialog("action_sign_out", isPresented: $signOut, titleVisibility: .visible) {
@@ -277,9 +293,11 @@ struct AccountSettingsScreen: View {
         .onDisappear { action.cancel() }
     }
     private func reload() { Task { await profile.load(app, "profile.self", ["refresh": .bool(true)]) } }
-    private func row(_ title: String, _ route: String) -> some View {
+    private func settingsRow(_ title: String, _ route: String) -> some View {
         Button { app.open(route) } label: {
-            nativeRowLabel(Text(LocalizedStringKey(title)))
-        }
+            nativeRowLabel(Text(LocalizedStringKey(title))).font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }

@@ -32,7 +32,7 @@
 "native_settings_system_permission" = "系统通知授权";
 "native_settings_open_system_settings" = "打开系统设置";
 "native_settings_permission_not_delivery" = "授权状态不等于后台投递能力。本页不会为了一个尚不可用的功能请求权限。";
-"native_settings_attribution" = "Nodyssey 原项目：5151561 与所有贡献者。原有作者署名、源代码与许可证完整保留。";
+"native_settings_attribution" = "Nodyssey 基于原项目 5151561 及贡献者，遵循 GPL-3.0 许可。";
 "native_settings_native_adaptation" = "此版本使用原生 SwiftUI 界面，继续使用原项目的 Kotlin 业务与存储层；不是论坛官方客户端。";
 "native_settings_updates_crash_limit" = "此 iOS 版本不提供 APK 安装、应用内自动更新或崩溃日志采集/导出功能。";
 "native_settings_privacy_provenance" = "以下为原项目 TermsRepository 返回的论坛条款文档，不是新编写的隐私政策。";

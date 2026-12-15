@@ -81,7 +81,7 @@
 "account_block_add_placeholder" = "对方用户名";
 "account_block_added" = "已加入屏蔽列表";
 "account_block_empty" = "你还没有屏蔽任何用户";
-"account_block_footer" = "被屏蔽用户的帖子在列表中隐藏，评论显示为「已屏蔽用户的评论」折叠行；解除立即生效。";
+"account_block_footer" = "被屏蔽用户的帖子和评论会被隐藏。";
 "account_block_row_hint" = "已屏蔽 · 不再显示其帖子与评论";
 "account_block_section" = "屏蔽用户";
 "account_block_show_temporarily" = "临时显示被屏蔽内容";
@@ -145,7 +145,6 @@
 "account_security_title" = "安全";
 "account_signature" = "签名";
 "account_signature_helper" = "帖子内容下显示 · 支持 Markdown · 不支持图片和引用";
-"account_storage_legend" = "Local = 仅本机生效 · Remote = 跟随账号同步（服务端存储）";
 "account_telegram_bind" = "立即绑定";
 "account_telegram_bind_hint" = "绑定 telegram 后可以及时提醒未读消息，@我、回复与私信都会转发到你的 Telegram。";
 "account_telegram_bound" = "已绑定";
@@ -1044,6 +1043,7 @@
 "search_remove_recent" = "删除搜索历史：%1$@";
 "search_user_comments" = "评论 %1$d";
 "search_user_hint" = "搜索用户名";
+"block_search_hint" = "搜索用户或规则";
 "search_user_history_scope" = "用户";
 "search_user_joined" = "加入 %1$@";
 "search_user_topics" = "主题 %1$d";

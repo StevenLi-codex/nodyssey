@@ -19,92 +19,108 @@ struct SettingsThemeScreen: View {
     #endif
 
     var body: some View {
-        Form {
-            nativeCommandStatus(busy: action.busy, failure: action.failure)
-            Section("settings_theme_mode") {
-                SettingsChoice(action: action, key: "themeMode", title: "settings_theme_mode", choices: [
-                    ("SYSTEM", "settings_theme_system"), ("LIGHT", "settings_theme_light"), ("DARK", "settings_theme_dark")
-                ])
-                if app.settings["einkMode"]?.bool == true { Text("settings_theme_eink_hint").foregroundStyle(.secondary) }
-            }
-            Section("settings_color_source") {
-                SettingsChoice(action: action, key: "colorSource", title: "settings_color_source", choices: [
-                    ("PRESET", "settings_color_source_preset"), ("CUSTOM", "settings_color_source_custom")
-                ])
-                SettingsRouteRow(title: "settings_dynamic_color", route: "DynamicColor")
-            }
-            Section("settings_color_source_preset") {
-                SettingsChoice(action: action, key: "presetId", title: "settings_color_source_preset", choices: [
-                    ("graphite", "settings_preset_graphite"), ("miku", "settings_preset_miku"), ("twins", "settings_preset_twins"),
-                    ("tianyi", "settings_preset_tianyi"), ("reimu", "settings_preset_reimu"), ("marisa", "settings_preset_marisa")
-                ])
-            }
-            Section("settings_seed_sheet_title") {
-                TextField("settings_seed_hex", text: $hex).autocorrectionDisabled()
-                if let argb = SettingsColor.argb(hex) {
-                    settingsColor(argb).frame(height: 40).accessibilityLabel(Text(verbatim: hex))
-                }
-                #if canImport(UIKit)
-                ColorPicker("settings_seed_edit", selection: Binding(get: {
-                    settingsColor(SettingsColor.argb(hex) ?? app.settings["seedColor"]?.int ?? -16777216)
-                }, set: { color in
-                    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-                    if UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a) {
-                        hex = String(format: "#%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
-                    } else {
-                        action.failure = NativeFailure(code: "INVALID_DATA", message: "Could not convert selected color")
-                    }
-                }), supportsOpacity: false).disabled(action.busy)
-                PhotosPicker(selection: $photo, matching: .images) { Text("settings_seed_pick_from_image") }
-                if let preview {
-                    Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 240)
-                    settingsText("native_settings_photo_eyedropper").font(.footnote)
-                }
-                if photoFailure { settingsText("native_settings_photo_failed").foregroundStyle(.red) }
-                #endif
-                Button("action_save") {
-                    if let color = SettingsColor.argb(hex) { action.setting(app, "seedColor", .integer(color)) }
-                }.disabled(action.busy || SettingsColor.argb(hex) == nil)
-                settingsText("native_settings_custom_source_hint").font(.footnote).foregroundStyle(.secondary)
-                TextField("settings_seed_name", text: $name)
-                Button("settings_seed_save") {
-                    if let color = SettingsColor.argb(hex) {
-                        action.run(app, "settings.theme.save", ["name": .string(name), "color": .integer(color)]) { app.settings = $0 }
-                    }
-                }.disabled(action.busy || SettingsColor.argb(hex) == nil)
-            }
-            Section("settings_palette_style") {
-                SettingsChoice(action: action, key: "paletteStyle", title: "settings_palette_style", choices: [
-                    ("SOFT", "settings_palette_style_soft"), ("MONOCHROME", "settings_palette_style_monochrome")
-                ])
-                settingsText("native_settings_palette_limits").font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("settings_my_themes") {
-                ForEach(Array((app.settings["savedThemes"]?.array ?? []).enumerated()), id: \.offset) { _, theme in
-                    if let color = theme["color"]?.int {
-                        HStack {
-                            settingsColor(color).frame(width: 28, height: 28).clipShape(Circle())
-                            Button {
-                                hex = SettingsColor.hex(color)
-                                name = theme["name"]?.string ?? ""
-                                action.setting(app, "seedColor", .integer(color))
-                            } label: {
-                                Text(verbatim: (theme["name"]?.string).flatMap { $0.isEmpty ? nil : $0 } ?? SettingsColor.hex(color))
-                            }
-                            Spacer()
-                            Button(role: .destructive) { deleteColor = color } label: { Image(systemName: "trash") }
-                                .accessibilityLabel(Text("action_delete"))
-                        }.disabled(action.busy)
+        ScrollView {
+            VStack(spacing: 0) {
+                nativeCommandStatus(busy: action.busy, failure: action.failure)
+                    .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
+                NativeSectionTitle(Text("settings_theme_mode"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    SettingsChoice(action: action, key: "themeMode", title: "settings_theme_mode", choices: [
+                        ("SYSTEM", "settings_theme_system"), ("LIGHT", "settings_theme_light"), ("DARK", "settings_theme_dark")
+                    ])
+                    if app.settings["einkMode"]?.bool == true {
+                        Text("settings_theme_eink_hint").font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                NativeSectionTitle(Text("settings_color_source"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    SettingsChoice(action: action, key: "colorSource", title: "settings_color_source", choices: [
+                        ("PRESET", "settings_color_source_preset"), ("CUSTOM", "settings_color_source_custom")
+                    ])
+                    Divider().opacity(0.45)
+                    SettingsRouteRow(title: "settings_dynamic_color", route: "DynamicColor")
+                }
+                NativeSectionTitle(Text("settings_color_source_preset"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    SettingsChoice(action: action, key: "presetId", title: "settings_color_source_preset", choices: [
+                        ("graphite", "settings_preset_graphite"), ("miku", "settings_preset_miku"), ("twins", "settings_preset_twins"),
+                        ("tianyi", "settings_preset_tianyi"), ("reimu", "settings_preset_reimu"), ("marisa", "settings_preset_marisa")
+                    ])
+                }
+                NativeSectionTitle(Text("settings_seed_sheet_title"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    TextField("settings_seed_hex", text: $hex).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                    if let argb = SettingsColor.argb(hex) {
+                        settingsColor(argb).frame(height: 40).clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.block, style: .continuous))
+                            .accessibilityLabel(Text(verbatim: hex))
+                    }
+                    #if canImport(UIKit)
+                    ColorPicker("settings_seed_edit", selection: Binding(get: {
+                        settingsColor(SettingsColor.argb(hex) ?? app.settings["seedColor"]?.int ?? -16777216)
+                    }, set: { color in
+                        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                        if UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a) {
+                            hex = String(format: "#%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
+                        } else {
+                            action.failure = NativeFailure(code: "INVALID_DATA", message: "Could not convert selected color")
+                        }
+                    }), supportsOpacity: false).disabled(action.busy)
+                    PhotosPicker(selection: $photo, matching: .images) { Text("settings_seed_pick_from_image") }
+                    if let preview {
+                        Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 240)
+                    }
+                    if photoFailure { settingsText("native_settings_photo_failed").foregroundStyle(.red) }
+                    #endif
+                    Button("action_save") {
+                        if let color = SettingsColor.argb(hex) { action.setting(app, "seedColor", .integer(color)) }
+                    }.disabled(action.busy || SettingsColor.argb(hex) == nil)
+                    TextField("settings_seed_name", text: $name).textFieldStyle(.roundedBorder)
+                    Button("settings_seed_save") {
+                        if let color = SettingsColor.argb(hex) {
+                            action.run(app, "settings.theme.save", ["name": .string(name), "color": .integer(color)]) { app.settings = $0 }
+                        }
+                    }.disabled(action.busy || SettingsColor.argb(hex) == nil)
+                }
+                NativeSectionTitle(Text("settings_palette_style"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    SettingsChoice(action: action, key: "paletteStyle", title: "settings_palette_style", choices: [
+                        ("SOFT", "settings_palette_style_soft"), ("MONOCHROME", "settings_palette_style_monochrome")
+                    ])
+                }
+                NativeSectionTitle(Text("settings_my_themes"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    ForEach(Array((app.settings["savedThemes"]?.array ?? []).enumerated()), id: \.offset) { _, theme in
+                        if let color = theme["color"]?.int {
+                            HStack {
+                                settingsColor(color).frame(width: 28, height: 28).clipShape(Circle())
+                                Button {
+                                    hex = SettingsColor.hex(color)
+                                    name = theme["name"]?.string ?? ""
+                                    action.setting(app, "seedColor", .integer(color))
+                                } label: {
+                                    Text(verbatim: (theme["name"]?.string).flatMap { $0.isEmpty ? nil : $0 } ?? SettingsColor.hex(color))
+                                }
+                                Spacer()
+                                Button(role: .destructive) { deleteColor = color } label: { Image(systemName: "trash") }
+                                    .accessibilityLabel(Text("action_delete"))
+                            }.disabled(action.busy)
+                        }
+                    }
+                }
+                NativeSectionTitle(Text("settings_theme_preview"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    Text("settings_theme_preview_title").font(.headline)
+                    Text("settings_theme_preview_meta").foregroundStyle(.secondary)
+                    Label("settings_theme_preview_accent", systemImage: "paintpalette.fill").foregroundStyle(.tint)
+                }
+                Spacer(minLength: NativeUI.Gap.section)
             }
-            Section("settings_theme_preview") {
-                Text("settings_theme_preview_title").font(.headline)
-                Text("settings_theme_preview_meta").foregroundStyle(.secondary)
-                Label("settings_theme_preview_accent", systemImage: "paintpalette.fill").foregroundStyle(.tint)
-            }
+            .padding(.vertical, NativeUI.Gap.item)
         }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
         .navigationTitle("settings_theme")
+        .nativeHomeChrome()
         .onAppear { if hex.isEmpty, let color = app.settings["seedColor"]?.int { hex = SettingsColor.hex(color) } }
         .confirmationDialog(Text("action_delete"), isPresented: Binding(get: { deleteColor != nil }, set: { if !$0 { deleteColor = nil } })) {
             Button("action_delete", role: .destructive) {

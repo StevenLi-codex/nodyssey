@@ -143,14 +143,14 @@
 "library.ruling.Pin" = "Pinned";
 "library.ruling.Suspend" = "Suspension";
 "library.ruling.unknown" = "Unknown action";
-"library.luckyHint" = "Generate a shared-domain lottery link locally. This does not run or publish a draw.";
+"library.luckyHint" = "Generate a local lucky-draw link from the thread's floors.";
 "library.postID" = "Thread ID";
 "library.drawAt" = "Draw time";
 "library.prizes" = "Number of prizes";
 "library.startFloor" = "Starting floor";
 "library.dedupe" = "Deduplicate floors";
 "library.open" = "Open";
-"library.inviteHint" = "Invitation purchases are handled by the official site. No purchase is made by opening this screen.";
+"library.inviteHint" = "Invitation codes are obtained on the official site.";
 "library.purchaseInvite" = "Go to official invitation purchase";
 "library.inviteConfirm" = "Continue to the official purchase page? Review its price before purchasing.";
 "library.continue" = "Continue";

@@ -49,20 +49,51 @@ struct LibraryCommunityPage: View {
     @StateObject private var store = NativeStore()
     @State private var page: Int64 = 1
     @State private var attempt = 0
+    @State private var query = ""
+    private var items: [JSONValue] { store.value["items"]?.array ?? [] }
+    private var filtered: [JSONValue] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return items }
+        return items.filter { row in
+            let keys = ruling ? ["reason", "targetName", "moderatorName"] : ["title", "authorName", "categoryTitle"]
+            return keys.contains { row[$0]?.string?.localizedCaseInsensitiveContains(needle) == true }
+        }
+    }
     var body: some View {
-        List {
-            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
-            if let rows = store.value["items"]?.array {
-                if rows.isEmpty { NativeEmptyView(libraryL("empty")) }
+        VStack(spacing: 0) {
+            NativeSearchBar(text: $query, prompt: libraryL("search"))
+                .padding(.vertical, NativeUI.Gap.tight)
+            List {
+                NativeStoreStatus(style: .content, store: store) { attempt += 1 }
+                if filtered.isEmpty && !store.isLoading && store.failure == nil {
+                    NativeEmptyView(libraryL(query.isEmpty ? "empty" : "emptySearch"))
+                }
                 if ruling {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in LibraryRulingRow(row: row) }
+                    ForEach(Array(filtered.enumerated()), id: \.offset) { _, row in
+                        NativeCard { LibraryRulingRow(row: row) }.nativeCardListRow()
+                    }
                 } else {
-                    ForEach(rows.compactMap(LibraryIdentifiedRow.init)) { item in LibraryPostRow(row: item.value) }
+                    ForEach(filtered.compactMap(LibraryIdentifiedRow.init)) { item in
+                        Button {
+                            guard let arguments = LibraryRows.threadArguments(item.value) else { return }
+                            app.open("PostDetail", arguments)
+                        } label: {
+                            NativeCard { LibraryPostRow(row: item.value) }
+                        }.buttonStyle(NativeCardPressStyle())
+                        .nativeCardListRow()
+                    }
+                }
+                if hasNext || page > 1 {
+                    NativeCard(verticalPadding: NativeUI.Gap.tight) {
+                        LibraryPageControls(page: page, total: store.value["totalPages"]?.int, hasNext: hasNext, busy: store.isLoading) { page = $0 }
+                    }.nativeCardListRow()
                 }
             }
-            LibraryPageControls(page: page, total: store.value["totalPages"]?.int, hasNext: hasNext, busy: store.isLoading) { page = $0 }
+            .nativeCardListStyle()
         }
+        .nativePageCanvas()
         .navigationTitle(libraryL(ruling ? "ruling" : "award"))
+        .nativeHomeChrome()
         .task(id: "\(app.generation)-\(page)-\(attempt)") { await load() }
         .nativeRefreshable(generation: app.generation, failure: { store.failure != nil }) { await load() }
     }
@@ -74,27 +105,39 @@ struct LibraryRulingRow: View {
     @EnvironmentObject private var app: NativeAppModel
     let row: JSONValue
     var body: some View {
-        VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
             if let uid = row["targetUid"]?.int {
-                Button(row["targetName"]?.string ?? String(uid)) { app.open("UserSpace", ["uid": .integer(uid)]) }
-            } else { Text(row["targetName"]?.string ?? libraryL("unknown")).font(.headline) }
-            if let reason = row["reason"]?.string { Text(reason).textSelection(.enabled) }
+                Button(row["targetName"]?.string ?? String(uid)) {
+                    app.open("UserSpace", ["uid": .integer(uid)])
+                }
+                .font(.body.weight(.semibold))
+            } else { Text(row["targetName"]?.string ?? libraryL("unknown")).font(.body.weight(.semibold)) }
+            if let reason = row["reason"]?.string {
+                Text(reason).font(.subheadline).foregroundStyle(.primary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             ForEach(Array((row["actions"]?.array ?? []).enumerated()), id: \.offset) { _, action in
                 HStack(alignment: .top) {
                     Text(libraryL("ruling." + (action["type"]?.string ?? "unknown")))
-                    Spacer()
+                    Spacer(minLength: 0)
                     Text(actionDetail(action)).foregroundStyle(.secondary)
+                }.font(.caption)
+            }
+            HStack(spacing: NativeUI.Gap.compact) {
+                if let name = row["moderatorName"]?.string { Text(name) }
+                if let date = row["createdAtMillis"]?.int {
+                    Text(Date(timeIntervalSince1970: Double(date) / 1000), style: .date)
+                }
+                Spacer(minLength: 0)
+                if let id = row["postId"]?.int {
+                    Button(libraryL("openThread")) {
+                        var args: [String: JSONValue] = ["postId": .integer(id)]
+                        if let floor = row["floor"], floor != .null { args["floor"] = floor }
+                        app.open("PostDetail", args)
+                    }.font(.caption.weight(.semibold)).foregroundStyle(.tint)
                 }
             }
-            if let name = row["moderatorName"]?.string { Text(name).font(.caption) }
-            if let date = row["createdAtMillis"]?.int { Text(Date(timeIntervalSince1970: Double(date) / 1000), style: .date).font(.caption) }
-            if let id = row["postId"]?.int {
-                Button(libraryL("openThread")) {
-                    var args: [String: JSONValue] = ["postId": .integer(id)]
-                    if let floor = row["floor"], floor != .null { args["floor"] = floor }
-                    app.open("PostDetail", args)
-                }
-            }
+            .font(.caption).foregroundStyle(.secondary)
         }
     }
     private func actionDetail(_ value: JSONValue) -> String {
@@ -123,34 +166,67 @@ struct LibraryLuckyScreen: View {
     @State private var dedupe = true
     @State private var generated: String?
     var body: some View {
-        Form {
-            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
-            Text(libraryL("luckyHint")).font(.footnote)
-            TextField(libraryL("postID"), text: $post)
-            DatePicker(libraryL("drawAt"), selection: $date)
-            TextField(libraryL("prizes"), text: $prizes)
-            TextField(libraryL("startFloor"), text: $floor)
-            Toggle(libraryL("dedupe"), isOn: $dedupe)
-            Button(libraryL("generate")) {
-                action.run {
-                    guard let id = Int64(post), id > 0, let count = Int64(prizes), count > 0, let start = Int64(floor), start >= 0 else { throw NativeFailure(code: "INVALID_ARGUMENT", message: "") }
-                    let result = try await app.request("community.lucky", ["postId": .integer(id), "drawAtMillis": .integer(Int64(date.timeIntervalSince1970 * 1000)), "prizeCount": .integer(count), "startFloor": .integer(start), "dedupeFloors": .bool(dedupe)])
-                    guard let url = result["url"]?.string else { throw NativeFailure(code: "INVALID_DATA", message: "") }
-                    generated = url
+        ScrollView {
+            VStack(spacing: 0) {
+                nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
+                    .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
+                NativeSectionTitle(verbatim: libraryL("luckyHint"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    field(libraryL("postID"), text: $post)
+                    Divider().opacity(0.45)
+                    HStack {
+                        Text(libraryL("drawAt")).font(.subheadline)
+                        Spacer(minLength: 0)
+                        DatePicker(libraryL("drawAt"), selection: $date, displayedComponents: [.date, .hourAndMinute])
+                            .labelsHidden()
+                    }
+                    Divider().opacity(0.45)
+                    field(libraryL("prizes"), text: $prizes)
+                    Divider().opacity(0.45)
+                    field(libraryL("startFloor"), text: $floor)
+                    Divider().opacity(0.45)
+                    Toggle(libraryL("dedupe"), isOn: $dedupe)
+                    Button {
+                        action.run {
+                            guard let id = Int64(post), id > 0, let count = Int64(prizes), count > 0, let start = Int64(floor), start >= 0 else { throw NativeFailure(code: "INVALID_ARGUMENT", message: "") }
+                            let result = try await app.request("community.lucky", ["postId": .integer(id), "drawAtMillis": .integer(Int64(date.timeIntervalSince1970 * 1000)), "prizeCount": .integer(count), "startFloor": .integer(start), "dedupeFloors": .bool(dedupe)])
+                            guard let url = result["url"]?.string else { throw NativeFailure(code: "INVALID_DATA", message: "") }
+                            generated = url
+                        }
+                    } label: {
+                        Text(libraryL("generate")).frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
+                    }.nativePrimaryAction().disabled(action.busy)
                 }
-            }.disabled(action.busy)
-            if let generated {
-                Text(generated).textSelection(.enabled)
-                ShareLink(item: generated)
-                Button(libraryL("open")) { app.openLink(generated) }
+                if let generated {
+                    NativeCard(spacing: NativeUI.Gap.item) {
+                        Text(generated).font(.subheadline).textSelection(.enabled)
+                        HStack(spacing: NativeUI.Gap.section) {
+                            ShareLink(item: generated)
+                            Button(libraryL("open")) { app.openLink(generated) }
+                        }
+                    }
+                }
             }
-        }.navigationTitle(libraryL("lucky"))
+            .padding(.vertical, NativeUI.Gap.item)
+        }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
+        .navigationTitle(libraryL("lucky"))
+        .nativeHomeChrome()
         .onChange(of: post) { _ in generated = nil }
         .onChange(of: prizes) { _ in generated = nil }
         .onChange(of: floor) { _ in generated = nil }
         .onChange(of: date) { _ in generated = nil }
         .onChange(of: dedupe) { _ in generated = nil }
         .onDisappear { action.cancel() }
+    }
+    private func field(_ label: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            TextField(label, text: text)
+                .keyboardType(.numberPad)
+                .textFieldStyle(.roundedBorder)
+        }
     }
 }
 
@@ -160,15 +236,26 @@ struct LibraryInviteScreen: View {
     @State private var confirm = false
     @State private var attempt = 0
     var body: some View {
-        Form {
-            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
-            LibraryField(label: "chickenCount", value: store.value["chickenCount"])
-            Text(libraryL("inviteHint"))
-            if store.value["purchaseRequiresWeb"]?.bool == true, store.value["url"]?.string != nil {
-                Button(libraryL("purchaseInvite")) { if app.isSignedIn { confirm = true } else { app.showSignIn() } }
-            }
+        ScrollView {
+            VStack(spacing: 0) {
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
+                    LibraryField(label: "chickenCount", value: store.value["chickenCount"])
+                    Text(libraryL("inviteHint")).font(.footnote).foregroundStyle(.secondary)
+                    if store.value["purchaseRequiresWeb"]?.bool == true, store.value["url"]?.string != nil {
+                        Button {
+                            if app.isSignedIn { confirm = true } else { app.showSignIn() }
+                        } label: {
+                            Text(libraryL("purchaseInvite")).frame(maxWidth: .infinity, minHeight: NativeUI.rowHeight)
+                        }.nativePrimaryAction()
+                    }
+                }
+            }.padding(.vertical, NativeUI.Gap.item)
         }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
         .navigationTitle(libraryL("invite"))
+        .nativeHomeChrome()
         .task(id: "\(app.generation)-\(attempt)") { await store.load(app, "community.invite") }
         .nativeRefreshable(generation: app.generation, failure: { store.failure != nil }) { await store.load(app, "community.invite") }
         .confirmationDialog(libraryL("inviteConfirm"), isPresented: $confirm, titleVisibility: .visible) {
@@ -193,36 +280,48 @@ struct LibraryAboutScreen: View {
         ("HostLoc", "https://hostloc.com"), ("ServerHunter", "https://www.serverhunter.com")
     ]
     var body: some View {
-        List {
-            Section(currentSite?["displayName"]?.string ?? libraryL("aboutCommunity")) {
-                NativeStoreStatus(style: .plain, store: site)
-                Text(libraryL("communityIntro"))
-                if let url = LibraryRows.communityURL(site.value, path: "/about") {
-                    Button(libraryL("aboutCommunity")) { app.openLink(url) }
+        ScrollView {
+            VStack(spacing: 0) {
+                NativeSectionTitle(verbatim: currentSite?["displayName"]?.string ?? libraryL("aboutCommunity"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    NativeStoreStatus(style: .plain, store: site)
+                    Text(libraryL("communityIntro")).font(.subheadline).foregroundStyle(.secondary)
+                    if let url = LibraryRows.communityURL(site.value, path: "/about") {
+                        Button(libraryL("aboutCommunity")) { app.openLink(url) }.font(.subheadline.weight(.semibold))
+                    }
+                    NativeStoreStatus(style: .plain, store: stats) { attempt += 1 }
+                    LibraryField(label: "memberCount", value: stats.value["memberCount"])
+                    Button(libraryL("refresh")) { attempt += 1 }.font(.subheadline.weight(.semibold))
                 }
-                NativeStoreStatus(style: .plain, store: stats) { attempt += 1 }
-                LibraryField(label: "memberCount", value: stats.value["memberCount"])
-                Button(libraryL("refresh")) { attempt += 1 }
-            }
-            Section("NodeSeek") {
-                Button(libraryL("privacy")) { app.open("Privacy") }
-                if let url = LibraryRows.communityURL(site.value, path: "/rss.xml") {
-                    Text(url).textSelection(.enabled)
-                    ShareLink(item: url) { Text(libraryL("rss")) }
-                }
-                ForEach(links, id: \.1) { label, url in
-                    Button(libraryL(label)) {
-                        if url.hasPrefix("mailto:"), let address = URL(string: url) { openURL(address) }
-                        else { app.openLink(url) }
+                NativeSectionTitle(verbatim: "NodeSeek")
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    Button(libraryL("privacy")) { app.open("Privacy") }
+                        .font(.subheadline.weight(.semibold))
+                    if let url = LibraryRows.communityURL(site.value, path: "/rss.xml") {
+                        Text(url).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        ShareLink(item: url) { Text(libraryL("rss")) }
+                    }
+                    ForEach(links, id: \.1) { label, url in
+                        Button(libraryL(label)) {
+                            if url.hasPrefix("mailto:"), let address = URL(string: url) { openURL(address) }
+                            else { app.openLink(url) }
+                        }.font(.subheadline)
                     }
                 }
+                NativeSectionTitle(Text("library.attribution", tableName: "Library"))
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    Text("Nodyssey · 5151561 · GPL-3.0").font(.subheadline)
+                    Button(libraryL("originalProject")) { app.openLink("https://github.com/5151561/nodyssey") }
+                        .font(.subheadline.weight(.semibold))
+                }
+                .padding(.bottom, NativeUI.Gap.section)
             }
-            Section(libraryL("attribution")) {
-                Text("Nodyssey · 5151561 · GPL-3.0")
-                Button(libraryL("originalProject")) { app.openLink("https://github.com/5151561/nodyssey") }
-            }
+            .padding(.vertical, NativeUI.Gap.item)
         }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
         .navigationTitle(libraryL("aboutCommunity"))
+        .nativeHomeChrome()
         .task(id: app.generation) { await site.load(app, "site.get") }
         .task(id: "\(app.generation)-\(attempt)") { await stats.load(app, "community.memberCount") }
         .nativeRefreshable(generation: app.generation, failure: { stats.failure != nil }) { await stats.load(app, "community.memberCount") }

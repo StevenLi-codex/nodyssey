@@ -81,7 +81,7 @@
 "account_block_add_placeholder" = "Their username";
 "account_block_added" = "Added to the block list";
 "account_block_empty" = "You have not blocked anyone";
-"account_block_footer" = "Posts by a blocked user are hidden from lists and their comments collapse into a Comment from a blocked user row; unblocking takes effect at once.";
+"account_block_footer" = "Posts and comments from blocked users are hidden.";
 "account_block_row_hint" = "Blocked · their posts and comments are hidden";
 "account_block_section" = "Blocked users";
 "account_block_show_temporarily" = "Show blocked content for now";
@@ -145,7 +145,6 @@
 "account_security_title" = "Security";
 "account_signature" = "Signature";
 "account_signature_helper" = "Shown under your posts · Markdown works · no images or quotes";
-"account_storage_legend" = "Local = this device only · Remote = kept with your account on the server";
 "account_telegram_bind" = "Link it now";
 "account_telegram_bind_hint" = "Linking telegram gets unread messages to you promptly: mentions, replies and direct messages are all forwarded to your Telegram.";
 "account_telegram_bound" = "Linked";
@@ -1044,6 +1043,7 @@
 "search_remove_recent" = "Remove from history: %1$@";
 "search_user_comments" = "%1$d comments";
 "search_user_hint" = "Search usernames";
+"block_search_hint" = "Search users or rules";
 "search_user_history_scope" = "Users";
 "search_user_joined" = "Joined %1$@";
 "search_user_topics" = "%1$d topics";

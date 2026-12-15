@@ -7,8 +7,13 @@
 "native.account.one_tap" = "One-tap sign-in";
 "native.account.totp_boundary" = "Enrolment is completed in the authenticator/site flow. Refresh the status after returning; opening the app does not enable two-factor verification.";
 "native.account.note" = "Private user note";
-"native.account.page_filter" = "Search, board filter and reverse order apply to this loaded page only. The server does not expose global filters for this endpoint.";
-"native.account.server_order" = "Server order";
+"native.account.sort_newest" = "Newest first";
+"native.account.sort_oldest" = "Oldest first";
+"native.account.board_filter" = "Board filter";
+"native.account.all_boards" = "All boards";
+"native.account.search_posts" = "Search title or content";
+"native.account.search_comments" = "Search comments";
+"native.account.floor_label" = "Floor";
 "native.account.page" = "Page";
 "native.account.member_since" = "Joined %1$@/%2$@ · UID %3$@";
 "native.account.joined" = "Joined %@";
@@ -27,6 +32,6 @@
 "native.account.attendance_view_board" = "View leaderboard";
 "native.account.attendance_unknown" = "Couldn’t confirm today’s check-in status.";
 "native.account.attendance_amount_unavailable" = "Checked in today (reward amount not provided)";
-"native.account.no_matches" = "No matching results on this page.";
+"native.account.no_matches" = "No matching results.";
 "native.account.empty_rules" = "No title rules.";
 "native.account.empty_blocked" = "No blocked users.";

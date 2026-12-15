@@ -32,7 +32,7 @@
 "native_settings_system_permission" = "System notification permission";
 "native_settings_open_system_settings" = "Open system settings";
 "native_settings_permission_not_delivery" = "Permission is not delivery capability. This screen does not request permission for a feature that is not available.";
-"native_settings_attribution" = "Original Nodyssey project: 5151561 and all contributors. Original attribution, source and licensing are retained.";
+"native_settings_attribution" = "Nodyssey is based on the original project by 5151561 and contributors, under GPL-3.0.";
 "native_settings_native_adaptation" = "This adaptation uses native SwiftUI screens over the original Kotlin domain and storage. It is not an official forum client.";
 "native_settings_updates_crash_limit" = "This iOS build does not install APKs, update itself in-app, or collect/export crash logs.";
 "native_settings_privacy_provenance" = "This is the forum document returned by the original TermsRepository, not a newly invented privacy policy.";

@@ -9,31 +9,68 @@ struct AccountFollowScreen: View {
     init(followers: Bool) { _followers = State(initialValue: followers) }
     private var operation: String { followers ? "social.followers" : "social.following" }
     var body: some View {
-        List {
-            if app.isSignedIn {
-                Picker("follow_title", selection: $followers) {
-                    Text("follow_tab_following").tag(false); Text("follow_tab_followers").tag(true)
-                }.pickerStyle(.segmented)
-                NativeStoreStatus(style: .account, store: store) { Task { await store.load(app, operation) } }
-                let rows = AccountUserRow.rows(store.value, query: query)
-                if rows.isEmpty && !store.isLoading && store.failure == nil {
-                    if query.isEmpty { Text(LocalizedStringKey(followers ? "follow_empty_followers_title" : "follow_empty_following_title")) }
-                    else { Text("native.account.no_matches", tableName: "Account") }
-                }
-                ForEach(rows) { row in
-                    Button { app.open("UserSpace", ["uid": .integer(row.id)]) } label: {
-                        HStack {
-                            if let url = row.avatar { NativeRemoteImage(url: url).frame(width: 40, height: 40).clipShape(Circle()) }
-                            Text(row.name)
-                        }
+        VStack(spacing: 0) {
+            NativeSearchBar(text: $query, prompt: String(localized: "search_user_hint"))
+                .padding(.vertical, NativeUI.Gap.tight)
+            followTabs
+            List {
+                if app.isSignedIn {
+                    NativeStoreStatus(style: .content, store: store) { Task { await store.load(app, operation) } }
+                    let rows = AccountUserRow.rows(store.value, query: query)
+                    if rows.isEmpty && !store.isLoading && store.failure == nil {
+                        if query.isEmpty { NativeEmptyView(followers ? "follow_empty_followers_title" : "follow_empty_following_title") }
+                        else { NativeEmptyView(String(localized: "native.account.no_matches", table: "Account")) }
                     }
+                    ForEach(rows) { row in
+                        Button { app.open("UserSpace", ["uid": .integer(row.id)]) } label: {
+                            NativeCard {
+                                HStack(spacing: NativeUI.Gap.group) {
+                                    ZStack {
+                                        Circle().fill(.secondary.opacity(0.10))
+                                        if let url = row.avatar { NativeRemoteImage(url: url) }
+                                        else { Image(systemName: "person.fill").foregroundStyle(.secondary) }
+                                    }.frame(width: 40, height: 40).clipShape(Circle()).accessibilityHidden(true)
+                                    Text(row.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                                }
+                            }
+                        }.buttonStyle(NativeCardPressStyle())
+                        .nativeCardListRow()
+                    }
+                } else {
+                    NativeCard { AccountRequireSignIn() }.nativeCardListRow()
                 }
-            } else { AccountRequireSignIn() }
+            }
+            .nativeCardListStyle()
         }
-        .navigationTitle("follow_title")
-        .searchable(text: $query, prompt: "search_user_hint")
+        .nativePageCanvas()
+        .navigationTitle(LocalizedStringKey(followers ? "follow_tab_followers" : "follow_tab_following"))
+        .nativeHomeChrome()
         .task(id: operation + String(app.generation)) { store.invalidate(); await store.load(app, operation) }
         .nativeRefreshable(generation: app.generation, failure: { store.failure != nil }) { await store.load(app, operation) }
+    }
+    private var followTabs: some View {
+        HStack(spacing: NativeUI.Gap.section) {
+            followTab("follow_tab_following", value: false)
+            followTab("follow_tab_followers", value: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
+        .background(NativePageSurface(canvas: true))
+    }
+    private func followTab(_ title: LocalizedStringKey, value: Bool) -> some View {
+        Button { followers = value } label: {
+            Text(title)
+                .font(.subheadline.weight(followers == value ? .semibold : .regular))
+                .foregroundStyle(followers == value ? NativeFeedLayout.controlForeground : NativeUI.secondary)
+                .frame(minWidth: 44, minHeight: 44)
+                .overlay(alignment: .bottom) {
+                    if followers == value { Capsule().fill(.tint).frame(width: 22, height: 3) }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(followers == value ? [.isSelected] : [])
     }
 }
 
@@ -51,6 +88,7 @@ struct AccountOwnPostsScreen: View {
             }
         }
         .navigationTitle(LocalizedStringKey(comments ? "profile_tile_comments" : "profile_tile_topics"))
+        .nativeHomeChrome()
         .task(id: app.generation) {
             if app.isSignedIn { await profile.run(using: app.transport, currentGeneration: { app.generation }) }
             else { profile.invalidate() }
@@ -208,53 +246,107 @@ struct AccountPostPage: View {
     @State private var refreshSucceeded = false
     private var requestKey: String { "\(uid):\(mode):\(requested):\(app.generation)" }
     private var operation: String { mode == "collections" ? "space.collections" : mode == "comments" ? "space.comments" : "space.topics" }
+    private var searchPrompt: String {
+        String(localized: mode == "comments" ? "native.account.search_comments" : "native.account.search_posts", table: "Account")
+    }
+    private var boardOptions: [(slug: String, title: String)] {
+        var seen = Set<String>()
+        var result: [(String, String)] = []
+        for item in page.items {
+            guard let slug = item.nativeString("categorySlug"), !slug.isEmpty, seen.insert(slug).inserted else { continue }
+            result.append((slug, item.nativeString("categoryTitle") ?? slug))
+        }
+        return result.sorted { $0.1.localizedCaseInsensitiveCompare($1.1) == .orderedAscending }
+    }
     var body: some View {
-        List {
-            Section {
-                Text("native.account.page_filter", tableName: "Account").font(.caption)
+        VStack(spacing: 0) {
+            NativeSearchBar(text: $query, prompt: searchPrompt) {
                 if mode != "comments" {
-                    Picker("search_board_section", selection: $board) {
-                        Text("search_all_boards").tag("")
-                        ForEach(Array(Set(page.items.compactMap { $0.nativeString("categorySlug") })).sorted(), id: \.self) { slug in Text(slug).tag(slug) }
+                    NativeChromeFilterMenu(label: String(localized: "native.account.board_filter", table: "Account")) {
+                        Button { board = "" } label: {
+                            if board.isEmpty { Label(String(localized: "native.account.all_boards", table: "Account"), systemImage: "checkmark") }
+                            else { Text(String(localized: "native.account.all_boards", table: "Account")) }
+                        }
+                        ForEach(boardOptions, id: \.slug) { option in
+                            Button { board = option.slug } label: {
+                                if board == option.slug { Label(option.title, systemImage: "checkmark") }
+                                else { Text(option.title) }
+                            }
+                        }
                     }
                 }
-                Toggle(String(localized: "native.account.server_order", table: "Account"), isOn: $newestFirst)
-            }
-            if loading { ProgressView() }
-            if let failure { NativeFailureView(failure: failure, retry: { Task { await load() } }) }
-            let rows = visibleRows
-            if rows.isEmpty && !loading && failure == nil {
-                if !query.isEmpty || !board.isEmpty { Text("native.account.no_matches", tableName: "Account") }
-                else { Text(LocalizedStringKey(mode == "comments" ? "space_empty_comments" : mode == "collections" ? "space_empty_collections" : "space_empty_topics")) }
-            }
-            ForEach(rows) { row in
-                Button { open(row.value) } label: {
-                    AccountSpacePostCard(value: row.value)
-                }.buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                .listRowSeparator(.hidden).listRowBackground(NativePageSurface(canvas: true))
-            }
-            Section {
-                HStack {
-                    Button { requested = max(1, page.page - 1) } label: { Image(systemName: "chevron.left").accessibilityLabel(Text("action_back")) }.disabled(page.page <= 1 || loading)
-                    Spacer(); Text(String(page.page)); Spacer()
-                    Button { requested = page.page + 1 } label: { Image(systemName: "chevron.right").accessibilityLabel(Text("action_more")) }.disabled(!page.hasNext || loading)
-                }
-                HStack {
-                    TextField(String(localized: "native.account.page", table: "Account"), text: $jump).keyboardType(.numberPad)
-                    Button("action_done") { if let value = Int64(jump), value > 0 { if requested == value { Task { await load() } } else { requested = value } } }.disabled(Int64(jump).map { $0 <= 0 } ?? true)
+                NativeChromeMenu(title: String(localized: newestFirst ? "native.account.sort_newest" : "native.account.sort_oldest", table: "Account")) {
+                    Button { newestFirst = true } label: {
+                        if newestFirst { Label(String(localized: "native.account.sort_newest", table: "Account"), systemImage: "checkmark") }
+                        else { Text(String(localized: "native.account.sort_newest", table: "Account")) }
+                    }
+                    Button { newestFirst = false } label: {
+                        if !newestFirst { Label(String(localized: "native.account.sort_oldest", table: "Account"), systemImage: "checkmark") }
+                        else { Text(String(localized: "native.account.sort_oldest", table: "Account")) }
+                    }
                 }
             }
+            .padding(.vertical, NativeUI.Gap.tight)
+            List {
+                Group {
+                    if loading && page.items.isEmpty { NativeBusyView() }
+                    if let failure { NativeFailureView(failure: failure, retry: { Task { await load() } }) }
+                    let rows = visibleRows
+                    if rows.isEmpty && !loading && failure == nil {
+                        if !query.isEmpty || !board.isEmpty {
+                            NativeEmptyView(String(localized: "native.account.no_matches", table: "Account"))
+                        } else {
+                            let key = mode == "comments" ? "space_empty_comments" : mode == "collections" ? "space_empty_collections" : "space_empty_topics"
+                            NativeEmptyView(NSLocalizedString(key, comment: ""))
+                        }
+                    }
+                    ForEach(rows) { row in
+                        Button { open(row.value) } label: {
+                            AccountSpacePostCard(value: row.value, mode: mode)
+                        }.buttonStyle(NativeCardPressStyle())
+                        .nativeCardListRow()
+                    }
+                    if !loading && failure == nil && (!page.items.isEmpty || page.page > 1) {
+                        pagination.nativeCardListRow()
+                    }
+                }
+            }
+            .nativeCardListStyle()
         }
-        .listStyle(.plain).scrollContentBackground(.hidden).nativePageCanvas()
-        .searchable(text: $query)
+        .nativePageCanvas()
         .task(id: requestKey) { await load() }
         .nativeRefreshable(generation: app.generation, failure: { failure != nil }, completion: { refreshSucceeded }) {
             refreshSucceeded = false
             refreshSucceeded = await load()
         }
-        .onChange(of: app.generation) { _ in readFlight.cancel(); failure = nil; page.invalidate(); requested = 1; query = ""; board = "" }
+        .onChange(of: app.generation) { _ in readFlight.cancel(); failure = nil; page.invalidate(); requested = 1; query = ""; board = ""; newestFirst = true }
         .onDisappear { readFlight.cancel(); page.suspend() }
+    }
+    private var pagination: some View {
+        NativeCard(horizontalPadding: NativeUI.Gap.group, verticalPadding: NativeUI.Gap.tight) {
+            HStack(spacing: NativeUI.Gap.item) {
+                Button { requested = max(1, page.page - 1) } label: {
+                    Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                }.buttonStyle(.plain).accessibilityLabel(Text("action_back"))
+                    .disabled(page.page <= 1 || loading)
+                Text(String(page.page)).font(.subheadline.weight(.semibold).monospacedDigit())
+                Button { requested = page.page + 1 } label: {
+                    Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                }.buttonStyle(.plain).accessibilityLabel(Text("action_more"))
+                    .disabled(!page.hasNext || loading)
+                Spacer(minLength: 0)
+                TextField(String(localized: "native.account.page", table: "Account"), text: $jump)
+                    .keyboardType(.numberPad)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 64)
+                    .accessibilityIdentifier("native.account.pageJump")
+                Button("action_done") {
+                    if let value = Int64(jump), value > 0 {
+                        if requested == value { Task { await load() } } else { requested = value }
+                    }
+                }.disabled(Int64(jump).map { $0 <= 0 } ?? true)
+            }
+        }
     }
     private var visibleRows: [AccountPostRow] {
         var seen = Set<String>()
@@ -295,30 +387,69 @@ struct AccountPostRow: Identifiable { let id: String; let value: JSONValue }
 
 struct AccountSpacePostCard: View {
     let value: JSONValue
+    var mode: String = "topics"
+
     var body: some View {
-        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
-            if let date = value.nativeString("createdAtText") { Text(date).font(.caption).foregroundStyle(.secondary) }
-            Text(value.nativeString("title") ?? value.nativeString("postTitle") ?? value.nativeInt("postId").map { "#\($0)" } ?? "")
-                .font(.body.weight(.semibold)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-            if let excerpt = value.nativeString("excerpt"), !excerpt.isEmpty {
-                Text(excerpt).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Divider().opacity(0.45)
-            ViewThatFits(in: .horizontal) {
-                HStack { metadata }
-                VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
-                    if let board = value.nativeString("categoryTitle") { Text(board).foregroundStyle(.tint) }
-                    if let count = value.nativeInt("commentCount") { Label(String(count), systemImage: "bubble.right") }
-                }
-            }.font(.caption).foregroundStyle(.secondary)
+        NativeCard {
+            if mode == "comments" { commentCard } else { postCard }
         }
-        .padding(.horizontal, NativeFeedLayout.horizontalInset).padding(.vertical, NativeUI.Gap.group)
-        .frame(maxWidth: .infinity, alignment: .leading).background(NativeUI.reading)
-        .padding(.bottom, 8).background(NativePageSurface(canvas: true)).contentShape(Rectangle())
     }
-    @ViewBuilder private var metadata: some View {
-        if let board = value.nativeString("categoryTitle") { Text(board).foregroundStyle(.tint) }
-        Spacer(minLength: 8)
-        if let count = value.nativeInt("commentCount") { Label(String(count), systemImage: "bubble.right") }
+
+    @ViewBuilder private var commentCard: some View {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
+            HStack(spacing: NativeUI.Gap.item) {
+                if let floor = floorText {
+                    Text(floor)
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.tint)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Capsule().fill(.tint.opacity(NativeUI.tintFill)))
+                        .accessibilityLabel(Text(String(localized: "native.account.floor_label", table: "Account") + " " + floor))
+                }
+                Spacer(minLength: 0)
+                if let date = value.nativeString("createdAtText") {
+                    Text(date).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text(value.nativeString("postTitle") ?? value.nativeString("title") ?? value.nativeInt("postId").map { "#\($0)" } ?? "")
+                .font(.body.weight(.semibold)).foregroundStyle(.primary)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            if let excerpt = value.nativeString("excerpt"), !excerpt.isEmpty {
+                HStack(alignment: .top, spacing: NativeUI.Gap.item) {
+                    Capsule().fill(.tint.opacity(0.55)).frame(width: 3)
+                        .accessibilityHidden(true)
+                    Text(excerpt)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var postCard: some View {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
+            HStack(spacing: NativeUI.Gap.compact) {
+                if let author = value.nativeString("authorName") { Text(author).fontWeight(.semibold) }
+                if let board = value.nativeString("categoryTitle") { Text(board).fontWeight(.medium).foregroundStyle(.tint) }
+                Spacer(minLength: 0)
+            }
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(value.nativeString("title") ?? value.nativeString("postTitle") ?? value.nativeInt("postId").map { "#\($0)" } ?? "")
+                .font(.body.weight(.semibold)).foregroundStyle(.primary)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: NativeUI.Gap.row) {
+                if let count = value.nativeInt("commentCount") { Label(String(count), systemImage: "bubble.right") }
+                if let views = value.nativeInt("viewCount") { Label(String(views), systemImage: "eye") }
+                Spacer(minLength: 0)
+                if let date = value.nativeString("createdAtText") { Text(date) }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var floorText: String? {
+        if let text = value.nativeString("floor"), !text.isEmpty { return text.hasPrefix("#") ? text : "#\(text)" }
+        if let number = value.nativeInt("floor"), number > 0 { return "#\(number)" }
+        return nil
     }
 }

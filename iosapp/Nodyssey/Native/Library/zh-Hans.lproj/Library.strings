@@ -143,14 +143,14 @@
 "library.ruling.Pin" = "置顶";
 "library.ruling.Suspend" = "封禁";
 "library.ruling.unknown" = "未知操作";
-"library.luckyHint" = "通过共享业务逻辑在本地生成抽奖链接，不会执行或发布抽奖。";
+"library.luckyHint" = "根据帖子楼层生成抽奖链接。";
 "library.postID" = "帖子编号";
 "library.drawAt" = "开奖时间";
 "library.prizes" = "奖品数量";
 "library.startFloor" = "起始楼层";
 "library.dedupe" = "楼层去重";
 "library.open" = "打开";
-"library.inviteHint" = "邀请码购买由官方网站处理，打开此页不会购买。";
+"library.inviteHint" = "邀请码可在官方网站兑换或购买。";
 "library.purchaseInvite" = "前往官方邀请码购买页";
 "library.inviteConfirm" = "前往官方购买页？购买前请核对价格。";
 "library.continue" = "继续";

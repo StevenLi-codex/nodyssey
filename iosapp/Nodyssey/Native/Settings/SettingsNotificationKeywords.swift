@@ -10,25 +10,35 @@ struct SettingsNotificationScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var permissionKey = "native_settings_permission_unknown"
     var body: some View {
-        Form {
-            Section { settingsText("native_settings_notification_limit") }
-            Section {
-                LabeledContent { settingsText(permissionKey) } label: { settingsText("native_settings_system_permission") }
-                #if canImport(UIKit)
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                } label: { settingsText("native_settings_open_system_settings") }
-                #endif
-                settingsText("native_settings_permission_not_delivery").font(.footnote).foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing: 0) {
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    LabeledContent { settingsText(permissionKey) } label: { settingsText("native_settings_system_permission") }
+                    #if canImport(UIKit)
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        settingsText("native_settings_open_system_settings")
+                    }
+                    #endif
+                }
+                NativeCard(spacing: NativeUI.Gap.item) {
+                    SettingsRouteRow(title: "keywords_alert_title", route: "TitleKeywords", arguments: ["alerts": .bool(true)])
+                    Divider().opacity(0.45)
+                    SettingsRouteRow(title: "notify_tracked_threads", route: "TrackedThreads")
+                    Divider().opacity(0.45)
+                    SettingsRouteRow(title: "notify_telegram_title", route: "AccountContact")
+                    Text("notify_telegram_body").font(.caption).foregroundStyle(.secondary)
+                    Divider().opacity(0.45)
+                    SettingsRouteRow(title: "notify_settings_title", route: "Notifications")
+                }
             }
-            Section {
-                SettingsRouteRow(title: "keywords_alert_title", route: "TitleKeywords", arguments: ["alerts": .bool(true)])
-                SettingsRouteRow(title: "notify_tracked_threads", route: "TrackedThreads")
-                SettingsRouteRow(title: "notify_telegram_title", route: "AccountContact")
-                Text("notify_telegram_body").font(.footnote)
-                SettingsRouteRow(title: "notify_settings_title", route: "Notifications")
-            }
-        }.navigationTitle("notify_settings_title")
+            .padding(.vertical, NativeUI.Gap.item)
+        }
+        .background(NativePageSurface(canvas: true))
+        .nativePageCanvas()
+        .navigationTitle("notify_settings_title")
+        .nativeHomeChrome()
         .task { await refreshPermission() }
         .onChange(of: scenePhase) { phase in if phase == .active { Task { await refreshPermission() } } }
     }
@@ -59,8 +69,7 @@ struct SettingsKeywordsScreen: View {
         Form {
             NativeStoreStatus(style: .plain, store: store) { revision += 1 }
             nativeCommandStatus(busy: action.busy, failure: action.failure)
-            if alerts { settingsText("native_settings_notification_limit").font(.footnote) }
-            else { Text("keywords_block_footer").font(.footnote) }
+            if !alerts { Text("keywords_block_footer").font(.footnote) }
             Section {
                 if !alerts { Toggle("keywords_regex_toggle", isOn: $regex).disabled(action.busy) }
                 TextField(LocalizedStringKey(regex ? "keywords_regex_placeholder" : "keywords_add_placeholder"), text: $draft.text)

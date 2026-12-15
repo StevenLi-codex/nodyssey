@@ -7,8 +7,13 @@
 "native.account.one_tap" = "一鍵登入";
 "native.account.totp_boundary" = "綁定需要在驗證器及網站流程中完成。返回後重新整理狀態；開啟驗證器不代表已啟用雙重驗證。";
 "native.account.note" = "使用者私人備註";
-"native.account.page_filter" = "搜尋、看板篩選及倒序僅針對目前已載入頁。此介面未提供全域篩選。";
-"native.account.server_order" = "伺服器順序";
+"native.account.sort_newest" = "最新在前";
+"native.account.sort_oldest" = "最早在前";
+"native.account.board_filter" = "看板篩選";
+"native.account.all_boards" = "全部看板";
+"native.account.search_posts" = "搜尋標題或內容";
+"native.account.search_comments" = "搜尋我的評論";
+"native.account.floor_label" = "樓層";
 "native.account.page" = "頁碼";
 "native.account.member_since" = "%1$@年%2$@月 註冊 · UID %3$@";
 "native.account.joined" = "%@ 加入";
@@ -27,6 +32,6 @@
 "native.account.attendance_view_board" = "檢視簽到榜";
 "native.account.attendance_unknown" = "暫時無法確認今日簽到狀態。";
 "native.account.attendance_amount_unavailable" = "今日已簽到（回執未提供獎勵數量）";
-"native.account.no_matches" = "本頁沒有符合的結果。";
+"native.account.no_matches" = "沒有符合的結果。";
 "native.account.empty_rules" = "暫無標題規則。";
 "native.account.empty_blocked" = "暫無封鎖使用者。";

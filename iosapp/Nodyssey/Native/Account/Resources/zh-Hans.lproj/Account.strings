@@ -7,8 +7,13 @@
 "native.account.one_tap" = "一键登录";
 "native.account.totp_boundary" = "绑定需要在验证器及站点流程中完成。返回后刷新状态；打开验证器不代表已启用双重验证。";
 "native.account.note" = "用户私密备注";
-"native.account.page_filter" = "搜索、版块筛选及倒序仅针对当前已加载页。此接口未提供全局筛选。";
-"native.account.server_order" = "服务器顺序";
+"native.account.sort_newest" = "最新在前";
+"native.account.sort_oldest" = "最早在前";
+"native.account.board_filter" = "版块筛选";
+"native.account.all_boards" = "全部版块";
+"native.account.search_posts" = "搜索标题或内容";
+"native.account.search_comments" = "搜索我的评论";
+"native.account.floor_label" = "楼层";
 "native.account.page" = "页码";
 "native.account.member_since" = "%1$@年%2$@月 注册 · UID %3$@";
 "native.account.joined" = "%@ 加入";
@@ -27,6 +32,6 @@
 "native.account.attendance_view_board" = "查看签到榜";
 "native.account.attendance_unknown" = "暂时无法确认今日签到状态。";
 "native.account.attendance_amount_unavailable" = "今日已签到（回执未提供奖励数量）";
-"native.account.no_matches" = "本页没有匹配结果。";
+"native.account.no_matches" = "没有匹配结果。";
 "native.account.empty_rules" = "暂无标题规则。";
 "native.account.empty_blocked" = "暂无屏蔽用户。";
