@@ -77,12 +77,14 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     private final class Page: UIHostingController<AnyView> {
         let id: UUID?
         let hidesTabBar: Bool
+        let transitionSource: NativePostTransitionSource?
         let surface = UIView()
         let selection: NativeRichSelectionLifetime
         private var content: AnyView
         private var selectionActive = false
         init(id: UUID?, destination: NativeDestination?, content: AnyView) {
             hidesTabBar = destination?.hidesTabBar == true
+            transitionSource = destination?.transitionSource
             let lifetime = NativeRichSelectionLifetime()
             self.id = id; self.content = content; selection = lifetime
             super.init(rootView: AnyView(content.environment(\.nativeRichSelectionActive, false)
@@ -108,6 +110,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         let to: Page
         let width: CGFloat
         let rightToLeft: Bool
+        let zoom: NativePostTransitionSource?
         var startX: Double
         var dragOrigin: CGFloat = 0
         var progress: CGFloat = 0
@@ -115,8 +118,11 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         var prepare: Task<Void, Never>?
         var watchdog: Task<Void, Never>?
         var cancelling = false
-        init(lease: NativeAppModel.InteractivePop, from: Page, to: Page, width: CGFloat, rtl: Bool, startX: Double) {
-            self.lease = lease; self.from = from; self.to = to; self.width = width; rightToLeft = rtl; self.startX = startX
+        init(lease: NativeAppModel.InteractivePop, from: Page, to: Page, width: CGFloat, rtl: Bool,
+             startX: Double, zoom: NativePostTransitionSource? = nil) {
+            self.lease = lease; self.from = from; self.to = to; self.width = width; rightToLeft = rtl
+            self.zoom = zoom
+            self.startX = startX
         }
     }
 
@@ -294,7 +300,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     private func showOnly(_ page: Page) {
         endBarPreview()
         attach(page)
-        page.surface.transform = .identity
+        resetSurface(page.surface)
         page.surface.isUserInteractionEnabled = true
         page.surface.accessibilityElementsHidden = false
         view.bringSubviewToFront(page.surface)
@@ -361,6 +367,13 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         }
         for case let other as Page in children where other !== previous && other !== next { detach(other) }
         attach(previous); attach(next)
+        let zoomSource = forward ? next.transitionSource : previous.transitionSource
+        if let zoomSource {
+            projectZoom(from: previous, to: next, forward: forward, source: zoomSource)
+            return
+        }
+        resetSurface(previous.surface)
+        resetSurface(next.surface)
         let span = view.bounds.width * (rtl ? -1 : 1)
         previous.surface.transform = .identity
         next.surface.transform = CGAffineTransform(translationX: forward ? span : -span * 0.24, y: 0)
@@ -384,6 +397,57 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
             self.updatePan()
         }
         animator.startAnimation()
+    }
+
+    // Post detail zoom transition, mirroring iNod's Zoom navigation transition
+    // (MIT, © 2026 chentyke). The source card stays put; the detail surface
+    // scales, translates and clips to the card mask. Tab bar preview (024) and
+    // Home end restoration (022) still run through the same completion path.
+    private func projectZoom(from previous: Page, to next: Page, forward: Bool, source: NativePostTransitionSource) {
+        let moving = forward ? next.surface : previous.surface
+        let stationary = forward ? previous.surface : next.surface
+        resetSurface(stationary)
+        view.bringSubviewToFront(moving)
+        previous.surface.isUserInteractionEnabled = false
+        previous.surface.accessibilityElementsHidden = true
+        next.surface.isUserInteractionEnabled = false
+        visible = next
+        if !forward, !next.hidesTabBar { beginBarPreview(from: previous) }
+        let bar = previewTabs?.tabBar
+        applyZoom(moving, source: source, progress: forward ? 1 : 0)
+        let animator = UIViewPropertyAnimator(duration: NativePostZoom.duration,
+                                              dampingRatio: NativePostZoom.dampingRatio) {
+            bar?.alpha = forward ? 0 : 1
+            self.applyZoom(moving, source: source, progress: forward ? 0 : 1)
+        }
+        projection = animator
+        animator.addCompletion { [weak self, weak animator] _ in
+            guard let self, self.projection === animator else { return }
+            self.projection = nil
+            self.showOnly(next)
+            self.updatePan()
+        }
+        animator.startAnimation()
+    }
+
+    private func zoomSourceRect(_ source: NativePostTransitionSource) -> CGRect {
+        guard view.window != nil else { return source.frame }
+        return view.convert(source.frame, from: nil)
+    }
+
+    private func applyZoom(_ surface: UIView, source: NativePostTransitionSource, progress: CGFloat) {
+        let geometry = NativePostZoom.transform(source: zoomSourceRect(source),
+                                                cornerRadius: source.cornerRadius,
+                                                destination: view.bounds, progress: progress)
+        surface.transform = geometry.transform
+        surface.layer.cornerRadius = geometry.cornerRadius
+        surface.layer.masksToBounds = true
+    }
+
+    private func resetSurface(_ surface: UIView) {
+        surface.transform = .identity
+        surface.layer.cornerRadius = 0
+        surface.layer.masksToBounds = false
     }
 
     private func updatePan() {
@@ -589,9 +653,11 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
             guard let start, let from = visible, let id = from.id, let to = pages.dropLast().last,
                   view.bounds.width > 0, let lease = app.beginInteractivePop(stack: stack, from: id) else { return }
             guard to.id == lease.to else { app.cancelInteractivePop(lease); return }
-            let motion = Motion(lease: lease, from: from, to: to, width: view.bounds.width, rtl: rtl, startX: start.x)
+            let motion = Motion(lease: lease, from: from, to: to, width: view.bounds.width, rtl: rtl,
+                                startX: start.x, zoom: from.transitionSource)
             self.motion = motion
             attach(to)
+            resetSurface(to.surface)
             if !to.hidesTabBar { beginBarPreview(from: from) }
             to.surface.isUserInteractionEnabled = false
             to.surface.accessibilityElementsHidden = true
@@ -625,9 +691,14 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     @discardableResult private func resume(_ motion: Motion, at startX: Double) -> Bool {
         guard self.motion === motion, let animator = motion.animator, animator.state == .active,
               app.canResumeInteractivePop(motion.lease) else { return false }
-        let translation = motion.from.surface.layer.presentation()?.affineTransform().tx
-        let progress = translation.map { ContentBackSwipe.progress(translationX: $0,
-            width: motion.width, rightToLeft: motion.rightToLeft) } ?? motion.progress
+        let progress: CGFloat
+        if let zoom = motion.zoom, let layer = motion.from.surface.layer.presentation() {
+            progress = NativePostZoom.progress(transform: layer.affineTransform(),
+                source: zoomSourceRect(zoom), destination: view.bounds)
+        } else if let translation = motion.from.surface.layer.presentation()?.affineTransform().tx {
+            progress = ContentBackSwipe.progress(translationX: translation,
+                width: motion.width, rightToLeft: motion.rightToLeft)
+        } else { progress = motion.progress }
         motion.animator = nil
         animator.stopAnimation(true)
         motion.cancelling = false
@@ -640,7 +711,14 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
 
     private func render(_ motion: Motion, progress: CGFloat) {
         previewTabs?.tabBar.alpha = progress
+        if let zoom = motion.zoom {
+            applyZoom(motion.from.surface, source: zoom, progress: progress)
+            resetSurface(motion.to.surface)
+            return
+        }
         let span = motion.width * (motion.rightToLeft ? -1 : 1)
+        motion.from.surface.layer.cornerRadius = 0
+        motion.from.surface.layer.masksToBounds = false
         motion.from.surface.transform = CGAffineTransform(translationX: span * progress, y: 0)
         motion.to.surface.transform = CGAffineTransform(translationX: -span * (1 - progress) * 0.24, y: 0)
     }
@@ -675,7 +753,20 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
             motion.animator?.stopAnimation(true)
             complete(motion, committed: false)
         } else if let animator = motion.animator, animator.state == .active {
-            animator.isReversed = true
+            if motion.zoom != nil {
+                let current: CGFloat
+                if let layer = motion.from.surface.layer.presentation() {
+                    current = NativePostZoom.progress(transform: layer.affineTransform(),
+                        source: zoomSourceRect(motion.zoom!), destination: view.bounds)
+                } else { current = motion.progress }
+                motion.animator = nil
+                animator.stopAnimation(true)
+                motion.progress = current
+                render(motion, progress: current)
+                settle(motion, commit: false)
+            } else {
+                animator.isReversed = true
+            }
         } else { settle(motion, commit: false) }
     }
 
@@ -689,8 +780,15 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         // execute a tap against UIKit's already-updated model frames.
         motion.from.surface.isUserInteractionEnabled = false
         motion.from.surface.accessibilityElementsHidden = true
-        let animator = UIViewPropertyAnimator(duration: 0.23, curve: .easeOut) { [weak self, weak motion] in
+        let update: () -> Void = { [weak self, weak motion] in
             if let motion { self?.render(motion, progress: commit ? 1 : 0) }
+        }
+        let animator: UIViewPropertyAnimator
+        if motion.zoom != nil {
+            animator = UIViewPropertyAnimator(duration: NativePostZoom.settleDuration,
+                                              dampingRatio: NativePostZoom.dampingRatio, animations: update)
+        } else {
+            animator = UIViewPropertyAnimator(duration: 0.23, curve: .easeOut, animations: update)
         }
         motion.animator = animator
         animator.addCompletion { [weak self, weak motion, weak animator] position in

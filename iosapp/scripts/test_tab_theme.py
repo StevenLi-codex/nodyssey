@@ -24,3 +24,18 @@ class TabAndTheme(unittest.TestCase):
     def test_style_applies_to_every_preset(self):
         appearance = (NATIVE / 'Foundation/NativeSettingsAppearance.swift').read_text()
         self.assertIn('if eink || settings.nativeString("paletteStyle") == "MONOCHROME"', appearance)
+
+    def test_library_download_uses_theme_accent(self):
+        source = (NATIVE / 'Library/LibraryCollections.swift').read_text()
+        self.assertNotIn('.tint(.blue)', source)
+        self.assertIn('Button(libraryL("download")) { download([item.id]) }.tint(NativeUI.accent)', source)
+
+    def test_zoom_transition_reference(self):
+        nav = (NATIVE / 'Foundation/NativeOwnedNavigation.swift').read_text()
+        zoom = (NATIVE / 'Foundation/NativePostTransition.swift').read_text()
+        self.assertIn('iNod', nav)
+        self.assertIn('MIT', nav)
+        self.assertIn('projectZoom', nav)
+        self.assertIn('applyZoom', nav)
+        self.assertIn('dampingRatio', zoom)
+        self.assertIn('cornerRadius', zoom)

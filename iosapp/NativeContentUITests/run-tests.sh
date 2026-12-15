@@ -21,6 +21,7 @@ cp "$HERE/../Nodyssey/Native/Content/ContentPreferences.swift" "$STAGE/Sources/C
 if [ "${CONTENT_COMPOSITION:-0}" = 1 ]; then
     cp "$HERE/../Nodyssey/Native/Foundation/NativePageCanvas.swift" "$STAGE/Sources/"
     cp "$HERE/../Nodyssey/Native/Foundation/NativeGlassSurface.swift" "$STAGE/Sources/"
+    cp "$HERE/../Nodyssey/Native/Foundation/NativePostTransition.swift" "$STAGE/Sources/"
     for file in NativeStatus NativeHomeTabInteraction NativeRefreshState NativeRefreshable NativePressStyle NativeSettingsAppearance; do
         cp "$HERE/../Nodyssey/Native/Foundation/$file.swift" "$STAGE/Sources/"
     done
@@ -46,6 +47,7 @@ else
     # Preview/swipe state uses the shipping JSON accessors; composition supplies
     # its own explicit platform boundary and must not duplicate these types.
     cp "$HERE/../Nodyssey/Native/Foundation/NativeDestination.swift" "$STAGE/Sources/"
+    cp "$HERE/../Nodyssey/Native/Foundation/NativePostTransition.swift" "$STAGE/Sources/"
 fi
 # CLT-only Macs keep Swift Testing outside SwiftPM's inferred framework path.
 if [ "$(uname -s)" = Darwin ] && [ "$(xcode-select -p)" = /Library/Developer/CommandLineTools ]; then

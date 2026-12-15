@@ -6,9 +6,13 @@ struct NativeDestination: Identifiable, Hashable, Sendable {
     let route: String
     var hidesTabBar: Bool { route == "PostDetail" || route == "MessageThread" }
     let arguments: [String: JSONValue]
-    init(_ route: String, _ arguments: [String: JSONValue] = [:]) {
+    /// Window-space card geometry for the post detail zoom transition.
+    let transitionSource: NativePostTransitionSource?
+    init(_ route: String, _ arguments: [String: JSONValue] = [:],
+         transitionSource: NativePostTransitionSource? = nil) {
         self.route = route
         self.arguments = arguments
+        self.transitionSource = route == "PostDetail" ? transitionSource : nil
     }
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }

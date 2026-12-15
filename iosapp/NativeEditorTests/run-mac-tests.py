@@ -15,7 +15,7 @@ outer = ['ssh', '-p', '18323', '-i', '/home/hermes/.ssh/n100_london_ed25519', '-
 inner = ['ssh', '-o', 'Hostname=StevendeMacBook-Pro.local', '-o', 'HostKeyAlias=192.168.31.128', '-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', 'macbook']
 archive = io.BytesIO()
 with tarfile.open(fileobj=archive, mode='w') as tar:
-    for relative in ['iosapp/NativeEditorTests', 'iosapp/Nodyssey/Native/Editing', 'iosapp/NativeCore', 'iosapp/Nodyssey/Native/Rendering', 'iosapp/Nodyssey/Native/Media/MediaDomain.swift', 'iosapp/Nodyssey/Native/Foundation/NativeDestination.swift', 'iosapp/Nodyssey/Native/Foundation/NativeRefreshCompletion.swift', 'iosapp/Nodyssey/Native/Foundation/NativeStore.swift', 'iosapp/Nodyssey/Native/Foundation/NativePageCanvas.swift']:
+    for relative in ['iosapp/NativeEditorTests', 'iosapp/Nodyssey/Native/Editing', 'iosapp/NativeCore', 'iosapp/Nodyssey/Native/Rendering', 'iosapp/Nodyssey/Native/Media/MediaDomain.swift', 'iosapp/Nodyssey/Native/Foundation/NativeDestination.swift', 'iosapp/Nodyssey/Native/Foundation/NativePostTransition.swift', 'iosapp/Nodyssey/Native/Foundation/NativeRefreshCompletion.swift', 'iosapp/Nodyssey/Native/Foundation/NativeStore.swift', 'iosapp/Nodyssey/Native/Foundation/NativePageCanvas.swift']:
         p = repo / relative
         if p.exists():
             tar.add(p, arcname=relative, filter=lambda x: None if '/.build' in x.name or '__pycache__' in x.name else x)

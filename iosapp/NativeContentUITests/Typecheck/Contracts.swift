@@ -3,13 +3,15 @@ import SwiftUI
 import Combine
 import NodysseyNativeCore
 struct NativeDestination { let route: String; let arguments: [String: JSONValue] }
+struct NativePostTransitionSource: Sendable { let frame: CGRect; let cornerRadius: CGFloat }
 @MainActor final class NativeAppModel: ObservableObject {
     let homeScrollToTop = PassthroughSubject<Void, Never>()
     @Published var generation = 0
     @Published var session: JSONValue = .null
     @Published var settings: JSONValue = .null
     var isSignedIn: Bool { false }
-    func open(_ route: String, _ args: [String: JSONValue] = [:]) { fatalError("Signature fixture") }
+    func open(_ route: String, _ args: [String: JSONValue] = [:],
+              postTransitionSource: NativePostTransitionSource? = nil) { fatalError("Signature fixture") }
     func openLink(_ url: String) { fatalError("Signature fixture") }
     func showSignIn() { fatalError("Signature fixture") }
     func request(_ operation: String, _ args: [String: JSONValue] = [:]) async throws -> JSONValue { fatalError("Signature fixture") }

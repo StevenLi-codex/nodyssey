@@ -40,12 +40,23 @@ struct ContentPostRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let value: JSONValue
     var openPost: (() -> Void)? = nil
+    var openPostAt: ((NativePostTransitionSource) -> Void)? = nil
     var openAuthor: ((Int64) -> Void)? = nil
     var previewItem: ContentPostPreviewItem? = nil
+    @State private var cardFrame: CGRect = .zero
     var body: some View {
         let summary = value["summary"] ?? value
-        postAction {
+        let source = cardFrame.width > 0 && cardFrame.height > 0
+            ? NativePostTransitionSource(frame: cardFrame, cornerRadius: NativeUI.Radius.card) : nil
+        postAction(source: source) {
             card(summary)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { cardFrame = proxy.frame(in: .global) }
+                            .onChange(of: proxy.frame(in: .global)) { _, frame in cardFrame = frame }
+                    }
+                }
                 .padding(.horizontal, NativeFeedLayout.horizontalInset).padding(.vertical, NativeUI.Gap.tight)
                 // The shape belongs to the action's label, including its padding.
                 .contentShape(Rectangle())
@@ -111,9 +122,12 @@ struct ContentPostRow: View {
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .background { NativeCardSurface().allowsHitTesting(false) }
     }
-    @ViewBuilder private func postAction<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+    @ViewBuilder private func postAction<Label: View>(source: NativePostTransitionSource?,
+                                                       @ViewBuilder label: () -> Label) -> some View {
         if let openPost {
-            Button(action: openPost) {
+            Button {
+                if let source, let openPostAt { openPostAt(source) } else { openPost() }
+            } label: {
                 label().overlay {
                     if let previewItem {
                         ContentPostPreviewInteraction(item: previewItem)

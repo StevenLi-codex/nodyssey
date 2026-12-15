@@ -669,6 +669,7 @@ struct ContentPagedList: View {
                                 }.buttonStyle(.plain)
                             } else {
                                 ContentPostRow(value: row.value, openPost: { openPost(row.id, row.value) },
+                                               openPostAt: { openPost(row.id, row.value, source: $0) },
                                                openAuthor: { authorCard = ContentIdentityRow(id: $0, value: .null) },
                                                previewItem: allowsPostPreview ? ContentPostPreviewItem(postID: row.id,
                                                    summary: row.value["summary"] ?? row.value, routeIdentity: row.value,
@@ -1013,8 +1014,9 @@ struct ContentPagedList: View {
         }
     }
 
-    private func openPost(_ id: Int64, _ value: JSONValue) {
-        app.open("PostDetail", ["postId": .integer(id), "preview": value["summary"] ?? .null])
+    private func openPost(_ id: Int64, _ value: JSONValue, source: NativePostTransitionSource? = nil) {
+        app.open("PostDetail", ["postId": .integer(id), "preview": value["summary"] ?? .null],
+                 postTransitionSource: source)
     }
     @ViewBuilder private func loadState(_ name: String, proxy: ScrollViewProxy) -> some View {
         let state = store.value[name] ?? .null

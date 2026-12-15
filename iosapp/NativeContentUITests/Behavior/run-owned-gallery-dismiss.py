@@ -35,6 +35,7 @@ inputs = [
     'iosapp/Nodyssey/Native/Content/ContentRichBody.swift',
     'iosapp/Nodyssey/Native/Foundation/NativeAppModel.swift',
     'iosapp/Nodyssey/Native/Foundation/NativeDestination.swift',
+    'iosapp/Nodyssey/Native/Foundation/NativePostTransition.swift',
     'iosapp/Nodyssey/Native/Foundation/NativeOwnedNavigation.swift',
     'iosapp/Nodyssey/Native/Foundation/NativePresentation.swift',
     'iosapp/Nodyssey/Native/Foundation/NativePressStyle.swift',

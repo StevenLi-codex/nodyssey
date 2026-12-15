@@ -11,7 +11,7 @@ cp -R "$REPO/iosapp/NativeCore/Sources/NodysseyNativeCore" "$TEST_STAGE/Core"
 for file in ContentPostPreviewState ContentPostPreviewLoader; do
     cp "$REPO/iosapp/Nodyssey/Native/Content/$file.swift" "$TEST_STAGE/Sources/"
 done
-for file in NativeStore NativeDestination NativeRefreshCompletion NativeRefreshState; do
+for file in NativeStore NativeDestination NativePostTransition NativeRefreshCompletion NativeRefreshState; do
     cp "$REPO/iosapp/Nodyssey/Native/Foundation/$file.swift" "$TEST_STAGE/Sources/"
 done
 cp "$HERE/Boundary.swift" "$TEST_STAGE/Sources/"

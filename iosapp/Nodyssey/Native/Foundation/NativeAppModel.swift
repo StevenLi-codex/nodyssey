@@ -451,8 +451,9 @@ struct NativePrivateResetConfirmation: Identifiable, Equatable {
     }
     var isSignedIn: Bool { session.nativeBool("isSignedIn") == true }
 
-    func open(_ route: String, _ arguments: [String: JSONValue] = [:]) {
-        let destination = NativeDestination(route, arguments)
+    func open(_ route: String, _ arguments: [String: JSONValue] = [:],
+              postTransitionSource: NativePostTransitionSource? = nil) {
+        let destination = NativeDestination(route, arguments, transitionSource: postTransitionSource)
         if route == "SignIn" || (route == "Web" && arguments["goal"]?.string == "CHALLENGE") {
             if !sheetDestinations.isEmpty {
                 Task { await replaceSheet(destination) }

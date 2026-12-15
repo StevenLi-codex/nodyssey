@@ -4,6 +4,7 @@ import Combine
 import NodysseyNativeCore
 
 struct NativeDestination { let route: String; let arguments: [String: JSONValue] }
+struct NativePostTransitionSource: Sendable { let frame: CGRect; let cornerRadius: CGFloat }
 @MainActor final class NativeAppModel: ObservableObject {
     let homeScrollToTop = PassthroughSubject<Void, Never>()
     @Published var generation = 0
@@ -15,7 +16,8 @@ struct NativeDestination { let route: String; let arguments: [String: JSONValue]
     var sourceLeaves: [UUID: NativeCodeBlock] = [:]
     var routes: [(String, [String: JSONValue])] = []
     var links: [String] = []
-    func open(_ route: String, _ args: [String: JSONValue] = [:]) { routes.append((route, args)) }
+    func open(_ route: String, _ args: [String: JSONValue] = [:],
+              postTransitionSource: NativePostTransitionSource? = nil) { routes.append((route, args)) }
     func openLink(_ url: String) { links.append(url) }
     func showSignIn() { fatalError("Unexpected sign in") }
     func request(_ operation: String, _ args: [String: JSONValue] = [:]) async throws -> JSONValue {

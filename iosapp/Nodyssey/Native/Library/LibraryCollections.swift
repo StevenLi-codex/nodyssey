@@ -203,7 +203,7 @@ struct LibraryBookmarksScreen: View {
             Button(libraryL("delete"), role: .destructive) {
                 selection.selected = [item.id]; confirmDelete = true
             }
-            if available { Button(libraryL("download")) { download([item.id]) }.tint(.blue) }
+            if available { Button(libraryL("download")) { download([item.id]) }.tint(NativeUI.accent) }
         }
         .nativeCardListRow()
     }
