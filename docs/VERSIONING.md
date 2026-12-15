@@ -1,6 +1,13 @@
 # iOS 版本与交付记录
 
-**1.2.45 build102 已预留**（2026-12-15，iOS 26+）。下一可用编号为 1.2.46 build103。
+**1.2.45 build102 已归档，未签名**（2026-12-15，iOS 26+）。下一可用编号为 1.2.46 build103。
+
+## 2026-12-15 · 1.2.45 build102 已归档，未签名
+
+- 构建提交 `107d1a33f106f641ab224bb5c3b8cae0b52c3cba`，annotated tag `ios-v1.2.45-build102`。Mac 本地 Xcode 27.2 Release `-O`，归档前后 1,581 个文件校验一致。
+- `Nodyssey-1.2.45-build102-unsigned.ipa`，23,998,360 字节，arm64 iPhoneOS，最低 26.0，安装前需签名。
+- SHA-256 `2bb8240cdb2621db57f6c0c57d5d2e412ebf42a3061f9520b7c9dd18472f7d7a`。
+- 私信时间戳改用本地时间与日期分组，气泡统一主题色/中性色与左右对齐，输入栏复用玻璃胶囊并把 Markdown/格式收进 + 菜单，私信隐藏 tab 栏并支持转场；帖子详情首楼改为统一连续卡片。测试：NativeCore 26、NativeEditor 66、NativeFoundation 111、NativeContent 91+29；iOS 27.2 Duo 隔离登录态、离线传输 Debug `-O` 界面测试 4 项（长对话、键盘、浅/深色详情）通过。未测真机、真实账号及外站内容。
 
 ## 2026-12-15 · 1.2.44 build101 已归档，未签名
 
