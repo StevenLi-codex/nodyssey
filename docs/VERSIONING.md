@@ -1,10 +1,19 @@
 # iOS 版本与交付记录
 
-**1.2.52 build109 已归档，未签名**（2026-12-15，iOS 26+）。下一可用编号为 1.2.53 build110。
+**1.2.53 build110 已归档，未签名**（2026-12-15，iOS 26+）。下一可用编号为 1.2.54 build111。
+
+## 2026-12-15 · 1.2.53 build110 已归档，未签名
+
+- 构建提交 `eee1ded4994f074f8218aa94726edc49f72add75`，annotated tag `ios-v1.2.53-build110`（tag 解引用指向实际构建提交）。Mac 本地 Xcode 27.2 Release `-O`，无 Actions run；归档前后 1,587 个文件校验一致，113 个 Swift 源码均有实际编译记录，`** ARCHIVE SUCCEEDED **`。
+- `Nodyssey-1.2.53-build110-unsigned.ipa`，24,105,172 字节，arm64 iPhoneOS，最低 26.0，未签名，安装前需签名。
+- SHA-256 `aa21987ab718161779c26698e679235bd037937caf71b6afd21c1352112ec0d8`。
+- 帖子详情进入/点返回/侧滑返回/取消侧滑使用参考 iNod（MIT，© 2026 chentyke）的 Zoom 几何：0.40 s spring（阻尼 0.86）、回弹 0.34 s、0.26 easeOut 仅保留给其他路由；详情表面按卡片位置缩放位移并裁切圆角遮罩，手势进度与 tab 栏透明度同步（024 延续），返回主页末尾偏移恢复保持（022）。主题：LibraryCollections 下载按钮改用主题强调色；离线 UI 验收覆盖明暗/系统深色/6 预设/自定义/已存主题/单色/墨水屏/重启保持。测试：NativeFoundation 116/116、test_tab_theme 5/5、iOS 27.2 Duo 离线 UI testReturnAnimation / testThemeUI / testThemeSystemDark 均通过。模拟器仅 iPhone Duo 侧栏；未真机、未真实账号写入。
+- 台账更正：`ios-v1.2.52-build109` 解引用指向文档提交 `94349a940a7c492890c26ffb59bb6f2501e817b4` 而非构建提交 `12f4f71e6a49470b3a2020b956c3b4af5fa0dc78`；按禁止 force push 与不移动 tag 约束保持原 tag 未动，仅在此注明。
 
 ## 2026-12-15 · 1.2.52 build109 已归档，未签名
 
 - 构建提交 `12f4f71e6a49470b3a2020b956c3b4af5fa0dc78`，annotated tag `ios-v1.2.52-build109`。Mac 本地 Xcode 27.2 Release `-O`，无 Actions run；归档前后 1,584 个文件校验一致，112 个 Swift 源码均有实际编译记录。
+- 更正：该 tag 对象 `09bf70f52e8254efb97ea6b7ab182acfd3212a53` 解引用指向文档提交 `94349a940a7c492890c26ffb59bb6f2501e817b4`，不是实际构建提交 `12f4f71e6a49470b3a2020b956c3b4af5fa0dc78`。按禁止 force push 与不移动 tag 的约束，未改动/重建该 tag；本条仅作台账更正，后续编号不再引用此 tag 作为构建提交证据。
 - `Nodyssey-1.2.52-build109-unsigned.ipa`，24,095,518 字节，arm64 iPhoneOS，最低 26.0，未签名，安装前需签名。
 - SHA-256 `304e789c6b92b26cb683725c50c6c591fe4785283144bfb5789652b185717800`。
 - 保留页统一延伸到底部安全区，帖子回复栏与付款核对浮层维持独立表面；单色风格对全部预设生效；选图取色改为用 CGContext 采样并写回十六进制草稿。Swift/脚本检查 42 项通过（新增 3 项先失败后通过）；iOS 27.2 Duo 底部 5 页滚动截图 1 个 XCTest 通过。iOS 27.2 iPhone Duo 仅提供侧栏限制，未验证竖屏底栏。主题逐项交互测试因离线 fixture 导航未完成，未取得完整运行时验收。1.2.49/106 与 1.2.50/107、1.2.51/108 均为归档前 Release 编译失败，未产出 IPA、未打 tag，编号不复用。
