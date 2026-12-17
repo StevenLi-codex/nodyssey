@@ -5,6 +5,16 @@ import NodysseyNativeCore
 @testable import NativeFoundation
 
 @Suite @MainActor struct PostTransitionTests {
+    @Test func detailAspectIsInvariantInBothDirectionsAndOnCancel() {
+        let screen = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let card = CGRect(x: 18, y: 180, width: 354, height: 132)
+        let steps = (0...60).map { CGFloat($0) / 60 }
+        for p in Array(steps.reversed()) + steps + steps.prefix(24) + steps.prefix(24).reversed() {
+            let t = NativePostZoom.transform(source: card, destination: screen, progress: p).transform
+            #expect(t.a == t.d && t.a > 0 && t.b == 0 && t.c == 0)
+        }
+    }
+
     @Test func zoomTransformEndpointsMatchFullScreenAndSourceCard() {
         let destination = CGRect(x: 0, y: 0, width: 390, height: 844)
         let source = NativePostTransitionSource(
@@ -15,7 +25,10 @@ import NodysseyNativeCore
         #expect(full.cornerRadius == 0)
         let card = NativePostZoom.transform(source: source.frame, cornerRadius: source.cornerRadius, destination: destination, progress: 1)
         #expect(abs(card.transform.a - source.frame.width / destination.width) < 0.0001)
-        #expect(abs(card.transform.d - source.frame.height / destination.height) < 0.0001)
+        #expect(card.transform.d == card.transform.a)
+        #expect(abs(card.clipSize.height * card.transform.d - source.frame.height) < 0.0001)
+        #expect(abs(card.clipSize.width * card.transform.a - source.frame.width) < 0.0001)
+        #expect(full.clipSize == destination.size)
         #expect(abs(card.transform.tx - (source.frame.midX - destination.midX)) < 0.0001)
         #expect(abs(card.transform.ty - (source.frame.midY - destination.midY)) < 0.0001)
         // Visible corner radius is the pre-transform radius scaled back to the card.

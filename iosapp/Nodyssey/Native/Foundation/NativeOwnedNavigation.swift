@@ -225,7 +225,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
 
         }
         if page.surface.superview !== view {
-            page.surface.transform = .identity
+            resetSurface(page.surface)
             page.surface.frame = view.bounds
             page.view.frame = page.surface.bounds
             page.surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -440,11 +440,19 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
                                                 cornerRadius: source.cornerRadius,
                                                 destination: view.bounds, progress: progress)
         surface.transform = geometry.transform
-        surface.layer.cornerRadius = geometry.cornerRadius
-        surface.layer.masksToBounds = true
+        // Keep the mask installed at both endpoints so UIKit animates its
+        // bounds and corner radius with the same spring as the content.
+        let aperture = surface.mask ?? UIView(frame: surface.bounds)
+        aperture.backgroundColor = .black
+        aperture.center = CGPoint(x: surface.bounds.midX, y: surface.bounds.midY)
+        aperture.bounds = CGRect(origin: .zero, size: geometry.clipSize)
+        aperture.layer.cornerRadius = geometry.cornerRadius
+        aperture.clipsToBounds = true
+        if surface.mask == nil { surface.mask = aperture }
     }
 
     private func resetSurface(_ surface: UIView) {
+        surface.mask = nil
         surface.transform = .identity
         surface.layer.cornerRadius = 0
         surface.layer.masksToBounds = false
@@ -694,7 +702,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         let progress: CGFloat
         if let zoom = motion.zoom, let layer = motion.from.surface.layer.presentation() {
             progress = NativePostZoom.progress(transform: layer.affineTransform(),
-                source: zoomSourceRect(zoom), destination: view.bounds)
+                source: zoomSourceRect(zoom), destination: view.bounds, clipSize: layer.mask?.bounds.size)
         } else if let translation = motion.from.surface.layer.presentation()?.affineTransform().tx {
             progress = ContentBackSwipe.progress(translationX: translation,
                 width: motion.width, rightToLeft: motion.rightToLeft)
@@ -757,7 +765,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
                 let current: CGFloat
                 if let layer = motion.from.surface.layer.presentation() {
                     current = NativePostZoom.progress(transform: layer.affineTransform(),
-                        source: zoomSourceRect(motion.zoom!), destination: view.bounds)
+                        source: zoomSourceRect(motion.zoom!), destination: view.bounds, clipSize: layer.mask?.bounds.size)
                 } else { current = motion.progress }
                 motion.animator = nil
                 animator.stopAnimation(true)
