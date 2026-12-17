@@ -19,6 +19,11 @@ struct NativePostTransitionSource: Equatable, Sendable {
 /// Progress is 0 for the full-screen detail and 1 for the source card.
 enum NativePostZoom {
     static let duration: TimeInterval = 0.40
+    // Dampen the remaining travel to zero at the endpoint without spring overshoot.
+    // The first control point removes this fraction of the remaining distance.
+    static let dampingRatio: CGFloat = 0.72
+    static let departure = CGPoint(x: 1 - dampingRatio, y: dampingRatio)
+    static let landing = CGPoint(x: 0.48, y: 1)
     static let settleDuration: TimeInterval = 0.34
 
     static func transform(source: CGRect, cornerRadius: CGFloat = 0, destination: CGRect, progress: CGFloat)

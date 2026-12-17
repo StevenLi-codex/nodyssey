@@ -416,8 +416,8 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         let bar = previewTabs?.tabBar
         applyZoom(moving, source: source, progress: forward ? 1 : 0)
         let animator = UIViewPropertyAnimator(duration: NativePostZoom.duration,
-                                              controlPoint1: CGPoint(x: 0.28, y: 0.72),
-                                              controlPoint2: CGPoint(x: 0.48, y: 1)) {
+                                              controlPoint1: NativePostZoom.departure,
+                                              controlPoint2: NativePostZoom.landing) {
             bar?.alpha = forward ? 0 : 1
             self.applyZoom(moving, source: source, progress: forward ? 0 : 1)
         }
@@ -799,8 +799,8 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         let animator: UIViewPropertyAnimator
         if motion.zoom != nil {
             animator = UIViewPropertyAnimator(duration: NativePostZoom.settleDuration,
-                                              controlPoint1: CGPoint(x: 0.28, y: 0.72),
-                                              controlPoint2: CGPoint(x: 0.48, y: 1), animations: update)
+                                              controlPoint1: NativePostZoom.departure,
+                                              controlPoint2: NativePostZoom.landing, animations: update)
         } else {
             animator = UIViewPropertyAnimator(duration: 0.23, curve: .easeOut, animations: update)
         }

@@ -5,6 +5,14 @@ import NodysseyNativeCore
 @testable import NativeFoundation
 
 @Suite @MainActor struct PostTransitionTests {
+    @Test func zoomTimingApproachesBothEndpointsWithoutReversing() {
+        // Ordered Bézier control points imply monotonic time and travel;
+        // a horizontal terminal tangent stops without a spring rebound.
+        let a = NativePostZoom.departure, b = NativePostZoom.landing
+        #expect(0 < a.x && a.x < b.x && b.x < 1)
+        #expect(0 < a.y && a.y < b.y && b.y == 1)
+    }
+
     @Test func detailAspectIsInvariantInBothDirectionsAndOnCancel() {
         let screen = CGRect(x: 0, y: 0, width: 390, height: 844)
         let card = CGRect(x: 18, y: 180, width: 354, height: 132)
