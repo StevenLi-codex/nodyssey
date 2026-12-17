@@ -416,7 +416,8 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         let bar = previewTabs?.tabBar
         applyZoom(moving, source: source, progress: forward ? 1 : 0)
         let animator = UIViewPropertyAnimator(duration: NativePostZoom.duration,
-                                              dampingRatio: NativePostZoom.dampingRatio) {
+                                              controlPoint1: CGPoint(x: 0.28, y: 0.72),
+                                              controlPoint2: CGPoint(x: 0.48, y: 1)) {
             bar?.alpha = forward ? 0 : 1
             self.applyZoom(moving, source: source, progress: forward ? 0 : 1)
         }
@@ -439,9 +440,12 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         let geometry = NativePostZoom.transform(source: zoomSourceRect(source),
                                                 cornerRadius: source.cornerRadius,
                                                 destination: view.bounds, progress: progress)
+        // Reveal the actual stationary card before detaching the detail.
+        // Use the same fraction as geometry so a re-grab preserves opacity.
+        surface.alpha = 1 - min(1, max(0, progress))
         surface.transform = geometry.transform
         // Keep the mask installed at both endpoints so UIKit animates its
-        // bounds and corner radius with the same spring as the content.
+        // bounds and corner radius with the same timing as the content.
         let aperture = surface.mask ?? UIView(frame: surface.bounds)
         aperture.backgroundColor = .black
         aperture.center = CGPoint(x: surface.bounds.midX, y: surface.bounds.midY)
@@ -452,6 +456,7 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
     }
 
     private func resetSurface(_ surface: UIView) {
+        surface.alpha = 1
         surface.mask = nil
         surface.transform = .identity
         surface.layer.cornerRadius = 0
@@ -794,7 +799,8 @@ private struct NativeOwnedPageEnvironment: ViewModifier {
         let animator: UIViewPropertyAnimator
         if motion.zoom != nil {
             animator = UIViewPropertyAnimator(duration: NativePostZoom.settleDuration,
-                                              dampingRatio: NativePostZoom.dampingRatio, animations: update)
+                                              controlPoint1: CGPoint(x: 0.28, y: 0.72),
+                                              controlPoint2: CGPoint(x: 0.48, y: 1), animations: update)
         } else {
             animator = UIViewPropertyAnimator(duration: 0.23, curve: .easeOut, animations: update)
         }

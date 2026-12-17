@@ -19,7 +19,6 @@ struct NativePostTransitionSource: Equatable, Sendable {
 /// Progress is 0 for the full-screen detail and 1 for the source card.
 enum NativePostZoom {
     static let duration: TimeInterval = 0.40
-    static let dampingRatio: CGFloat = 0.86
     static let settleDuration: TimeInterval = 0.34
 
     static func transform(source: CGRect, cornerRadius: CGFloat = 0, destination: CGRect, progress: CGFloat)
