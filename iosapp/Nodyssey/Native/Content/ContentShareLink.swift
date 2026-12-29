@@ -46,10 +46,10 @@ struct ContentShareLink: View {
         .alert(copy.image, isPresented: Binding(get: { imageFailure != nil }, set: { if !$0 { imageFailure = nil } })) {
             Button(copy.close, role: .cancel) { imageFailure = nil }
         } message: { Text(verbatim: copy.message(for: imageFailure ?? .renderFailed)) }
-        .onChange(of: app.generation) { _, _ in invalidate() }
-        .onChange(of: shareContext) { _, _ in invalidate() }
-        .onChange(of: url) { _, _ in invalidate() }
-        .onChange(of: preview?.id) { _, id in if id == nil { imageSession.clear() } }
+        .onChange(of: app.generation) { _ in invalidate() }
+        .onChange(of: shareContext) { _ in invalidate() }
+        .onChange(of: url) { _ in invalidate() }
+        .onChange(of: preview?.id) { id in if id == nil { imageSession.clear() } }
         .onDisappear { invalidate() }
     }
 
