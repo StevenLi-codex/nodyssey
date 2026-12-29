@@ -712,12 +712,22 @@ struct NativePrivateResetConfirmation: Identifiable, Equatable {
     private func invalidateSession(preservingAuthentication: Bool = false) {
         navigationIdentityWillRevoke.send()
         if interactiveDeparture != nil { clearInteractivePop() }
+        let isAuthenticationWeb: (NativeDestination) -> Bool = { destination in
+            destination.route == "Web" &&
+                ["SIGN_IN", "ONE_TAP_SIGN_IN", "CHALLENGE"].contains(destination.arguments["goal"]?.string ?? "")
+        }
         let authentication = preservingAuthentication ? sheet.flatMap { destination in
             guard authenticationPresentation?.destinationID == destination.id else { return nil as NativeDestination? }
-            return destination.route == "SignIn" || (destination.route == "Web" &&
-                ["SIGN_IN", "ONE_TAP_SIGN_IN", "CHALLENGE"].contains(destination.arguments["goal"]?.string ?? ""))
-                ? destination : nil
+            return destination.route == "SignIn" || isAuthenticationWeb(destination) ? destination : nil
         } : nil
+        // The browser is pushed inside the SignIn sheet's own navigation stack.
+        // Preserve only that public authentication page, never private paths.
+        let authenticationPath: [NativeDestination]
+        if authentication?.route == "SignIn", let last = sheetPath.last, isAuthenticationWeb(last) {
+            authenticationPath = [last]
+        } else {
+            authenticationPath = []
+        }
         if authentication == nil { authenticationPresentation = nil }
         privateResetConfirmation = nil
         let owners = Array(departures.values)
@@ -728,7 +738,8 @@ struct NativePrivateResetConfirmation: Identifiable, Equatable {
         for owner in retainedOwners where owner.value != nil { owner.invalidate() }
         retainedOwners = []
         generation += 1
-        homePath = []; notificationsPath = []; profilePath = []; sheetPath = []
+        homePath = []; notificationsPath = []; profilePath = []
+        sheetPath = authenticationPath
         // Assign the same destination identity so a live nested WKWebView isn't
         // dismantled and reseeded merely because private admission closed.
         sheet = authentication

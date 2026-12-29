@@ -1,6 +1,57 @@
 import SwiftUI
 import NodysseyNativeCore
 
+struct ContentPollScope: Hashable {
+    let generation: Int
+    let identityEpoch: String?
+    let site: String?
+
+    @MainActor init(app: NativeAppModel) {
+        self.init(generation: app.generation,
+                  identityEpoch: app.session.nativeString("identityEpoch"),
+                  site: app.site.nativeString("current"))
+    }
+
+    init(generation: Int, identityEpoch: String?, site: String?) {
+        self.generation = generation; self.identityEpoch = identityEpoch; self.site = site
+    }
+}
+
+struct ContentPollUpdateKey: Hashable {
+    let voteID: Int64
+    let scope: ContentPollScope
+}
+
+/// The review page is a separate route; this in-process log lets the retained poll
+/// page refresh after returning without trusting a stale local mutation result.
+@MainActor final class ContentPollUpdateCenter: ObservableObject {
+    static let shared = ContentPollUpdateCenter()
+    @Published private(set) var ticket = 0
+    private var revisions: [ContentPollUpdateKey: Int] = [:]
+    private var deleted: Set<ContentPollUpdateKey> = []
+
+    func report(voteID: Int64, deleted isDeleted: Bool, scope: ContentPollScope) {
+        let key = ContentPollUpdateKey(voteID: voteID, scope: scope)
+        if revisions.count >= 256, revisions[key] == nil { revisions.removeAll(); deleted.removeAll() }
+        revisions[key] = ticket + 1
+        if isDeleted { deleted.insert(key) } else { deleted.remove(key) }
+        ticket += 1
+    }
+
+    func revision(for voteID: Int64, scope: ContentPollScope) -> Int {
+        revisions[ContentPollUpdateKey(voteID: voteID, scope: scope)] ?? 0
+    }
+
+    func isDeleted(voteID: Int64, scope: ContentPollScope) -> Bool {
+        deleted.contains(ContentPollUpdateKey(voteID: voteID, scope: scope))
+    }
+
+    func discard(generationsBelow generation: Int) {
+        revisions = revisions.filter { $0.key.scope.generation >= generation }
+        deleted = deleted.filter { $0.scope.generation >= generation }
+    }
+}
+
 struct ContentPollView: View {
     @EnvironmentObject private var app: NativeAppModel
     let voteID: Int64
@@ -9,13 +60,13 @@ struct ContentPollView: View {
     @StateObject private var store = NativeStore()
     @StateObject private var profile = NativeStore()
     @StateObject private var command = ContentCommand()
+    @ObservedObject private var updates = ContentPollUpdateCenter.shared
     @State private var selection = ContentPollSelection()
     @State private var retry = 0
     @State private var pending: ContentPollAction?
     @State private var voters: ContentPollItem?
-    @State private var route: ContentPollRoute?
-    @State private var review: ContentPollReview?
     @State private var deleted = false
+    @State private var observedRevision = 0
     private var items: [ContentIdentityRow] { ContentIdentityRow.rows(store.value.nativeArray("items"), key: "itemId") }
     private var hasVoted: Bool { items.contains { $0.value.nativeBool("voted") == true } }
     private var canMutate: Bool { !command.busy && command.failure == nil && !store.isLoading && store.failure == nil && store.value != .null }
@@ -42,20 +93,6 @@ struct ContentPollView: View {
     }
     private var navigationScreen: some View {
         pollPanel
-            .navigationDestination(isPresented: routed) { destination }
-    }
-    private var routed: Binding<Bool> {
-        Binding(get: { route != nil }, set: { if !$0 { route = nil; review = nil } })
-    }
-    @ViewBuilder private var destination: some View {
-        if let route {
-            switch route {
-            case .voters(let itemID):
-                ContentPollVoters(itemID: itemID, pushed: true)
-            case .review(let id):
-                if let review, review.id == id { reviewPage(review) } else { EmptyView() }
-            }
-        }
     }
     private var pollPanel: some View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
@@ -88,7 +125,7 @@ struct ContentPollView: View {
                             }.disabled(locked || hasVoted || !canMutate)
                             if store.value.nativeBool("isPublic") == true {
                                 Button {
-                                    if inNavigation { route = .voters(item.id) }
+                                    if inNavigation { app.open("PollVoters", ["itemId": .integer(item.id)]) }
                                     else { voters = ContentPollItem(id: item.id) }
                                 } label: { Image(systemName: "person.2") }
                                     .accessibilityLabel(Text(String(localized: "content.voters", table: "Content")))
@@ -116,16 +153,46 @@ struct ContentPollView: View {
             }
         }
         .task(id: "\(app.generation)|\(retry)") {
-            selection = ContentPollSelection(); deleted = false
-            await store.load(app, "vote.get", ["voteId": .integer(voteID)])
-            if store.failure == nil, !Task.isCancelled { command.failure = nil }
+            selection = ContentPollSelection()
+            let scope = updateScope
+            if updates.isDeleted(voteID: voteID, scope: scope) {
+                observedRevision = updates.revision(for: voteID, scope: scope)
+                deleted = true
+                store.invalidate()
+            } else {
+                deleted = false
+                await store.load(app, "vote.get", ["voteId": .integer(voteID)])
+                if store.failure == nil, !Task.isCancelled { command.failure = nil }
+            }
         }
         .task(id: app.generation) {
             if app.isSignedIn { await profile.load(app, "profile.self") } else { profile.invalidate() }
         }
-        .onChange(of: store.value) { _ in selection.reconcile(allowed: Set(items.map(\.id)), alreadyVoted: hasVoted, locked: locked) }
-        .onChange(of: app.generation) { _ in pending = nil; voters = nil; route = nil; review = nil; command.cancel() }
+        .onChange(of: store.value) { _, _ in selection.reconcile(allowed: Set(items.map(\.id)), alreadyVoted: hasVoted, locked: locked) }
+        .onChange(of: app.generation) { _, generation in
+            pending = nil; voters = nil; command.cancel()
+            updates.discard(generationsBelow: generation)
+            observedRevision = 0
+        }
+        .onChange(of: updateRevision) { _, _ in applyUpdates(reload: true) }
+        .onAppear { applyUpdates(reload: false) }
         .onDisappear { command.cancel() }
+    }
+    private var updateScope: ContentPollScope { ContentPollScope(app: app) }
+    private var updateRevision: Int { updates.revision(for: voteID, scope: updateScope) }
+    private func applyUpdates(reload: Bool) {
+        let scope = updateScope
+        let revision = updates.revision(for: voteID, scope: scope)
+        let changed = revision != observedRevision
+        observedRevision = revision
+        if updates.isDeleted(voteID: voteID, scope: scope) {
+            deleted = true
+            store.invalidate()
+            selection = ContentPollSelection()
+            command.failure = nil
+        } else if reload, changed, revision > 0 {
+            retry += 1
+        }
     }
     private func beginReview(_ operation: ContentPollAction) {
         guard inNavigation, canMutate else { return }
@@ -141,98 +208,40 @@ struct ContentPollView: View {
             guard isOwner else { return }
             choices = []
         }
-        let title = store.value.nativeString("title") ?? ""
-        let value = ContentPollReview(id: UUID(), voteID: voteID, operation: operation, title: title,
-                                      choices: choices, locked: locked, generation: app.generation)
-        review = value
-        route = .review(value.id)
+        let snapshot = ContentPollReviewSnapshot(
+            voteID: voteID, operation: operation,
+            title: store.value.nativeString("title") ?? "",
+            choices: choices, locked: locked, generation: app.generation)
+        app.open("PollReview", snapshot.arguments)
     }
-    private func canConfirm(_ value: ContentPollReview) -> Bool {
-        guard canMutate, app.isSignedIn, value.voteID == voteID, value.generation == app.generation,
-              route == .review(value.id), review?.id == value.id else { return false }
-        switch value.operation {
-        case .submit:
-            let current = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.value.nativeString("text") ?? "") })
-            return !locked && !hasVoted && selection.ids.sorted() == value.choices.map(\.id).sorted()
-                && value.choices.allSatisfy { current[$0.id] == $0.text }
-        case .lock:
-            return isOwner && locked == value.locked
-        case .delete:
-            return isOwner
-        }
-    }
-    private func confirm(_ value: ContentPollReview) {
-        guard canConfirm(value) else { return }
-        mutate(value.operation.rawValue, itemIDs: value.choices.map(\.id),
-               lockValue: !value.locked, reviewID: value.id)
-    }
-    private func reviewPage(_ value: ContentPollReview) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
-                Text(CT(value.operation.label(locked: value.locked))).font(.headline)
-                Text(value.title)
-                if value.operation == .submit {
-                    ForEach(value.choices) { choice in
-                        Label(choice.text, systemImage: "checkmark.circle.fill")
-                    }
-                }
-                Text(CT("irreversible")).font(.footnote).foregroundStyle(.secondary)
-                nativeCommandStatus(busy: command.busy, failure: command.failure)
-                Button(CT(value.operation.label(locked: value.locked)), role: value.operation == .delete ? .destructive : nil) {
-                    confirm(value)
-                }.frame(maxWidth: .infinity, minHeight: 44)
-                    .disabled(!canConfirm(value) || command.busy)
-                Button(CT("cancel"), role: .cancel) { route = nil; review = nil }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .disabled(command.busy)
-            }.padding()
-        }
-        .navigationBarBackButtonHidden(command.busy)
-    }
-    private func mutate(_ operation: String, itemIDs: [Int64]? = nil, lockValue: Bool? = nil, reviewID: UUID? = nil) {
+    private func mutate(_ operation: String) {
         guard app.isSignedIn else { app.showSignIn(); return }
-        if let reviewID {
-            guard route == .review(reviewID), review?.id == reviewID, review?.voteID == voteID,
-                  review?.generation == app.generation else { return }
-        }
         let generation = app.generation
         var args: [String: JSONValue] = ["voteId": .integer(voteID)]
-        if operation == "vote.submit" { args["itemIds"] = .array((itemIDs ?? selection.ids.sorted()).map(JSONValue.integer)) }
-        if operation == "vote.lock" { args["locked"] = .bool(lockValue ?? !locked) }
+        if operation == "vote.submit" { args["itemIds"] = .array(selection.ids.sorted().map(JSONValue.integer)) }
+        if operation == "vote.lock" { args["locked"] = .bool(!locked) }
         let arguments = args
         command.run(app) {
             _ = try await app.request(operation, arguments)
             try Task.checkCancellation()
             guard app.generation == generation else { return }
-            if let reviewID {
-                guard route == .review(reviewID), review?.id == reviewID, review?.generation == generation else { return }
-            }
             if operation == "vote.delete" { deleted = true; store.invalidate() }
             else {
                 selection = ContentPollSelection()
                 // A failed authoritative re-read is displayed separately, never converted into a failed vote/retry.
                 await store.load(app, "vote.get", ["voteId": .integer(voteID)])
                 guard !Task.isCancelled, app.generation == generation else { return }
-                if let reviewID {
-                    guard route == .review(reviewID), review?.id == reviewID, review?.generation == generation else { return }
-                }
             }
-            if reviewID != nil { route = nil; review = nil }
         }
     }
 }
 
-private enum ContentPollRoute: Equatable {
-    case voters(Int64)
-    case review(UUID)
-}
-
-private struct ContentPollReviewItem: Identifiable {
+struct ContentPollReviewItem: Identifiable {
     let id: Int64
     let text: String
 }
 
-private struct ContentPollReview: Identifiable {
+struct ContentPollReviewSnapshot: Identifiable {
     let id: UUID
     let voteID: Int64
     let operation: ContentPollAction
@@ -240,10 +249,157 @@ private struct ContentPollReview: Identifiable {
     let choices: [ContentPollReviewItem]
     let locked: Bool
     let generation: Int
+
+    init(id: UUID = UUID(), voteID: Int64, operation: ContentPollAction, title: String,
+         choices: [ContentPollReviewItem], locked: Bool, generation: Int) {
+        self.id = id; self.voteID = voteID; self.operation = operation; self.title = title
+        self.choices = choices; self.locked = locked; self.generation = generation
+    }
+
+    init?(arguments: [String: JSONValue]) {
+        guard let voteID = arguments["voteId"]?.int, voteID > 0,
+              let raw = arguments["operation"]?.string, let operation = ContentPollAction(rawValue: raw),
+              let title = arguments["title"]?.string,
+              let locked = arguments["locked"]?.bool,
+              let generation = arguments["generation"]?.int,
+              let idString = arguments["reviewId"]?.string, let id = UUID(uuidString: idString),
+              let rawChoices = arguments["choices"]?.array else { return nil }
+        var choices: [ContentPollReviewItem] = []
+        for item in rawChoices {
+            guard let itemID = item["id"]?.int, let text = item["text"]?.string else { return nil }
+            choices.append(ContentPollReviewItem(id: itemID, text: text))
+        }
+        self.init(id: id, voteID: voteID, operation: operation, title: title,
+                  choices: choices, locked: locked, generation: Int(generation))
+    }
+
+    var arguments: [String: JSONValue] {
+        [
+            "reviewId": .string(id.uuidString),
+            "voteId": .integer(voteID),
+            "operation": .string(operation.rawValue),
+            "title": .string(title),
+            "locked": .bool(locked),
+            "generation": .integer(Int64(generation)),
+            "choices": .array(choices.map {
+                .object(["id": .integer($0.id), "text": .string($0.text)])
+            })
+        ]
+    }
+}
+
+struct ContentPollReviewScreen: View {
+    @EnvironmentObject private var app: NativeAppModel
+    @Environment(\.nativeDestinationID) private var destinationID
+    let review: ContentPollReviewSnapshot
+    @StateObject private var store = NativeStore()
+    @StateObject private var profile = NativeStore()
+    @StateObject private var command = ContentCommand()
+    @State private var retry = 0
+    @State private var departureToken: UUID?
+    @State private var completed = false
+
+    private var items: [ContentIdentityRow] { ContentIdentityRow.rows(store.value.nativeArray("items"), key: "itemId") }
+    private var hasVoted: Bool { items.contains { $0.value.nativeBool("voted") == true } }
+    private var locked: Bool { store.value.nativeBool("locked") == true }
+    private var canMutate: Bool { !command.busy && command.failure == nil && !store.isLoading && store.failure == nil && store.value != .null }
+    private var isOwner: Bool {
+        guard let owner = store.value.nativeInt("ownerUid"), let uid = profile.value.nativeInt("uid") else { return false }
+        return app.isSignedIn && owner == uid
+    }
+    private var canConfirm: Bool {
+        guard canMutate, app.isSignedIn, review.generation == app.generation else { return false }
+        switch review.operation {
+        case .submit:
+            let current = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0.value.nativeString("text") ?? "") })
+            return !locked && !hasVoted && !review.choices.isEmpty
+                && Set(review.choices.map(\.id)).count == review.choices.count
+                && review.choices.allSatisfy { current[$0.id] == $0.text }
+        case .lock:
+            return isOwner && locked == review.locked
+        case .delete:
+            return isOwner
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
+                Text(CT(review.operation.label(locked: review.locked))).font(.headline)
+                Text(review.title)
+                if review.operation == .submit {
+                    ForEach(review.choices) { choice in
+                        Label(choice.text, systemImage: "checkmark.circle.fill")
+                    }
+                }
+                Text(CT("irreversible")).font(.footnote).foregroundStyle(.secondary)
+                NativeStoreStatus(style: .content, store: store) { retry += 1 }
+                if let failure = profile.failure { NativeFailureView(failure: failure) }
+                nativeCommandStatus(busy: command.busy, failure: command.failure)
+                Button(CT(review.operation.label(locked: review.locked)), role: review.operation == .delete ? .destructive : nil) {
+                    confirm()
+                }.frame(maxWidth: .infinity, minHeight: 44)
+                    .disabled(!canConfirm || command.busy)
+                Button(CT("cancel"), role: .cancel) {
+                    if let destinationID { Task { await app.dismissDestination(destinationID) } }
+                }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .disabled(command.busy)
+            }.padding()
+        }
+        .navigationTitle(CT(review.operation.label(locked: review.locked)))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task(id: "\(app.generation)|\(retry)") {
+            if departureToken == nil, let destinationID {
+                departureToken = app.registerDismissal(destinationID: destinationID, close: {
+                    completed || !command.busy
+                }, revoke: {
+                    command.cancel(); store.invalidate(); profile.invalidate()
+                }, validate: {
+                    completed || !command.busy
+                })
+            }
+            await store.load(app, "vote.get", ["voteId": .integer(review.voteID)])
+            if app.isSignedIn { await profile.load(app, "profile.self") } else { profile.invalidate() }
+        }
+        .onChange(of: app.generation) { _, _ in
+            command.cancel()
+            if !completed, let destinationID { Task { await app.dismissDestination(destinationID) } }
+        }
+        .onDisappear { if !completed { command.cancel() } }
+    }
+
+    private func confirm() {
+        guard canConfirm else { return }
+        let generation = app.generation
+        let scope = ContentPollScope(app: app)
+        var arguments: [String: JSONValue] = ["voteId": .integer(review.voteID)]
+        if review.operation == .submit {
+            arguments["itemIds"] = .array(review.choices.map(\.id).sorted().map(JSONValue.integer))
+        }
+        if review.operation == .lock { arguments["locked"] = .bool(!review.locked) }
+        command.run(app) {
+            _ = try await app.request(review.operation.rawValue, arguments)
+            try Task.checkCancellation()
+            guard app.generation == generation, review.generation == generation else { return }
+            if review.operation != .delete {
+                // A failed authoritative re-read is displayed separately, never converted into a failed vote/retry.
+                await store.load(app, "vote.get", ["voteId": .integer(review.voteID)])
+                guard !Task.isCancelled, app.generation == generation else { return }
+            }
+            guard ContentPollScope(app: app) == scope else { return }
+            ContentPollUpdateCenter.shared.report(voteID: review.voteID,
+                                                  deleted: review.operation == .delete, scope: scope)
+            completed = true
+            if let destinationID { await app.dismissDestination(destinationID) }
+        }
+    }
 }
 
 private struct ContentPollItem: Identifiable { let id: Int64 }
-private struct ContentPollVoters: View {
+struct ContentPollVoters: View {
     @EnvironmentObject private var app: NativeAppModel
     @Environment(\.dismiss) private var dismiss
     let itemID: Int64

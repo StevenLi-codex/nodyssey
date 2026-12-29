@@ -69,3 +69,20 @@ import NodysseyNativeCore
     #expect(replacement["custom"]?["headerValue"] == .string("new-secret"))
     #expect(replacement["custom"]?["formFields"] == .string(""))
 }
+
+@Test func myImagesDestinationRequiresConfiguredBrowsableProvider() {
+    let capabilities: JSONValue = .object(["imageHosts": .array([
+        .object(["provider": .string("P1"), "browsable": .bool(true)]),
+        .object(["provider": .string("P2"), "browsable": .bool(false)])
+    ])])
+    let configured: JSONValue = .object(["provider": .string("P1"), "isConfigured": .bool(true)])
+    #expect(MediaMyImagesPolicy.destination(host: configured, capabilities: capabilities) == .gallery(provider: "P1"))
+
+    let unconfigured: JSONValue = .object(["provider": .string("P1"), "isConfigured": .bool(false)])
+    #expect(MediaMyImagesPolicy.destination(host: unconfigured, capabilities: capabilities) == .configure)
+
+    let uploadOnly: JSONValue = .object(["provider": .string("P2"), "isConfigured": .bool(true)])
+    #expect(MediaMyImagesPolicy.destination(host: uploadOnly, capabilities: capabilities) == .configure)
+
+    #expect(MediaMyImagesPolicy.destination(host: .null, capabilities: capabilities) == .configure)
+}

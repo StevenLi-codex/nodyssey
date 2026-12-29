@@ -253,6 +253,24 @@ struct LibraryLedgerRow: View {
 
 struct LibraryStardustScreen: View {
     @EnvironmentObject private var app: NativeAppModel
+    @State private var ledgerRevision = 0
+
+    var body: some View {
+        LibraryLedgerScreen(stardust: true)
+            .id(ledgerRevision)
+            .toolbar { Button(libraryL("transfer")) { app.open("StardustTransfer") } }
+            .onReceive(NotificationCenter.default.publisher(for: .libraryStardustDidMutate)) { _ in
+                ledgerRevision += 1
+            }
+    }
+}
+
+extension Notification.Name {
+    static let libraryStardustDidMutate = Notification.Name("libraryStardustDidMutate")
+}
+
+struct LibraryStardustTransferScreen: View {
+    @EnvironmentObject private var app: NativeAppModel
     @Environment(\.nativeDestinationID) private var destinationID
     let arguments: [String: JSONValue]
     @StateObject private var action = LibraryAction()
@@ -276,33 +294,9 @@ struct LibraryStardustScreen: View {
     @State private var departureToken: UUID?
     @State private var marker: String?
     @State private var ledger: JSONValue = .null
-    @State private var transferOpen = false
-    @State private var ledgerRevision = 0
+
     var body: some View {
-        LibraryLedgerScreen(stardust: true)
-            .id(ledgerRevision)
-            .safeAreaInset(edge: .bottom) {
-                if needsReadback {
-                    VStack {
-                        Text(libraryL("readbackRequired")).font(.footnote)
-                        Button(libraryL("reviewPayment")) { transferOpen = true }
-                    }
-                    .padding()
-                    .background { NativeGlassSurface(role: .overlay) }
-                    .clipShape(RoundedRectangle(cornerRadius: NativeUI.Radius.panel, style: .continuous))
-                }
-            }
-            .toolbar { Button(libraryL("transfer")) { transferOpen = true } }
-            .sheet(isPresented: $transferOpen, onDismiss: { ledgerRevision += 1 }) {
-                NavigationStack {
-                    paymentForm
-                        .toolbar { Button(libraryL("done")) {
-                            guard recovery.canDismiss(isBusy: action.busy) else { return }
-                            transferOpen = false
-                        }.disabled(!recovery.canDismiss(isBusy: action.busy)) }
-                }
-                .interactiveDismissDisabled(!recovery.canDismiss(isBusy: action.busy))
-            }
+        paymentForm
             .task(id: app.generation) {
                 if departureToken == nil, let destinationID {
                     departureToken = app.registerDismissal(destinationID: destinationID, close: {
@@ -311,7 +305,6 @@ struct LibraryStardustScreen: View {
                         recovery.canLeaveRoute(isBusy: action.busy)
                     })
                 }
-                // A sheet close or temporary push must not erase an uncertain write.
                 guard initializedGeneration != app.generation else { return }
                 initializedGeneration = app.generation
                 reviewed = nil; receiptSummary = nil; ledger = .null; marker = nil; ownUID = nil; balance = nil; recovery.reset(); confirm = false
@@ -320,7 +313,6 @@ struct LibraryStardustScreen: View {
                 refId = arguments["refId"]?.int.map(String.init) ?? "0"
                 onetime = arguments["onetime"]?.bool ?? false
                 description = arguments["description"]?.string ?? ""
-                transferOpen = !arguments.isEmpty
                 await growth.load(app, "assets.growth")
             }
             .onDisappear { action.cancel() }
@@ -392,11 +384,11 @@ struct LibraryStardustScreen: View {
             }
             }
         }
-        .navigationTitle(libraryL("stardust"))
-        .onChange(of: recipient) { _ in invalidateReview() }
-        .onChange(of: amount) { _ in invalidateReview() }
-        .onChange(of: refId) { _ in invalidateReview() }
-        .onChange(of: onetime) { _ in invalidateReview() }
+        .navigationTitle(libraryL("transfer"))
+        .onChange(of: recipient) { _, _ in invalidateReview() }
+        .onChange(of: amount) { _, _ in invalidateReview() }
+        .onChange(of: refId) { _, _ in invalidateReview() }
+        .onChange(of: onetime) { _, _ in invalidateReview() }
         .confirmationDialog(libraryL("payConfirm"), isPresented: $confirm, titleVisibility: .visible) {
             if let payment = reviewed {
                 Button("\(libraryL("pay")) \(payment.amount) → \(receiverName ?? String(payment.recipient))") {
@@ -417,6 +409,7 @@ struct LibraryStardustScreen: View {
                                 recovery.reconcile(payment, authoritativePaid: recovery.acknowledged)
                             }
                         }
+                        NotificationCenter.default.post(name: .libraryStardustDidMutate, object: nil)
                     }
                 }
             }

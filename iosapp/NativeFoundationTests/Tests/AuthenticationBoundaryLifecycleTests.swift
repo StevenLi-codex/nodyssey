@@ -142,3 +142,29 @@ import NodysseyNativeCore
         app.endAuthenticationPresentation(current)
     }
 }
+
+@Suite @MainActor struct PushedAuthenticationBrowserTests {
+    @Test func pushedBrowserRemainsOnTheSignInStackAcrossBoundaryTransition() async throws {
+        let transport = ControlledTransport()
+        let app = NativeAppModel(transport: transport)
+        app.session = .object(["identityEpoch": .string("guest"), "isSignedIn": .bool(false), "generation": .integer(1)])
+        func boundary(_ phase: String, _ epoch: String) async throws {
+            let read = Task { await app.refreshPrivateBoundary() }
+            try await eventually { transport.hasRequest("session.privateBoundary") }
+            transport.resolve("session.privateBoundary", .success(boundarySnapshot(phase, epoch: epoch,
+                confirmation: phase != "READY", recoveryEligible: false)))
+            await read.value
+        }
+        try await boundary("READY", "guest")
+        app.showSignIn()
+        let presenter = try #require(app.sheet)
+        app.open("Web", ["url": .string(""), "goal": .string("SIGN_IN"), "title": .string("登录")])
+        let browser = try #require(app.sheetPath.last)
+        let presentation = try #require(app.beginAuthenticationPresentation())
+        try await boundary("TRANSITIONING", "browser-transition")
+        #expect(app.sheet?.id == presenter.id)
+        #expect(app.sheetPath.map(\.id) == [browser.id])
+        #expect(app.ownsAuthenticationPresentation)
+        app.endAuthenticationPresentation(presentation)
+    }
+}

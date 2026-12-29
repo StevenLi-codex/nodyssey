@@ -12,6 +12,22 @@ import NodysseyNativeCore
                 return AnyView(NativeFailureView(failure: NativeFailure(code: "INVALID_ARGUMENT", message: "Invalid post identity")))
             }
             return AnyView(ContentPostDetail(postID: id, initialFloor: destination.arguments["floor"]?.string, initialPage: destination.arguments["page"]?.int, preview: destination.arguments["preview"]))
+        case "Poll":
+            guard let id = destination.arguments["voteId"]?.int, id > 0 else {
+                return AnyView(NativeFailureView(failure: NativeFailure(code: "INVALID_ARGUMENT", message: "Invalid poll identity")))
+            }
+            return AnyView(ScrollView { ContentPollView(voteID: id, inNavigation: true).padding() }
+                .navigationTitle(CT("vote")))
+        case "PollVoters":
+            guard let itemID = destination.arguments["itemId"]?.int, itemID > 0 else {
+                return AnyView(NativeFailureView(failure: NativeFailure(code: "INVALID_ARGUMENT", message: "Invalid poll item")))
+            }
+            return AnyView(ContentPollVoters(itemID: itemID, pushed: true))
+        case "PollReview":
+            guard let review = ContentPollReviewSnapshot(arguments: destination.arguments) else {
+                return AnyView(NativeFailureView(failure: NativeFailure(code: "INVALID_ARGUMENT", message: "Invalid poll review")))
+            }
+            return AnyView(ContentPollReviewScreen(review: review))
         default: return nil
         }
     }

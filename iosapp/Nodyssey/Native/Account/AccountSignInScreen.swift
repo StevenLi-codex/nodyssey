@@ -8,7 +8,6 @@ struct AccountSignInScreen: View {
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var auth = AccountAuthSubmission()
     @State private var task: Task<Void, Never>?
-    @State private var browser: AccountBrowserChoice?
     @State private var oneTapAvailable = false
     @State private var platformRequest: NativeRequest?
 
@@ -91,15 +90,10 @@ struct AccountSignInScreen: View {
         .nativePageCanvas()
         .navigationTitle("action_sign_in")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action_cancel") { cancelAuth(); dismiss() }.accessibilityIdentifier("native.signin.cancel") } }
-        .sheet(item: $browser) { choice in
-            NativeBrowser(url: "", title: String(localized: "action_sign_in"), goal: choice.goal, onFinished: {
-                if app.isSignedIn { dismiss() }
-            })
-        }
         .onAppear {
             platformRequest = NativePlatform.shared.ready { context, _ in oneTapAvailable = context?.oneTapSignInPath != nil }
         }
-        .onChange(of: app.generation) { _ in
+        .onChange(of: app.generation) { _, _ in
             // Native submit and browser startup rotate the private epoch before
             // completion. Their public lease owns cancellation/drain across it.
             guard !app.ownsAuthenticationPresentation else { return }
@@ -125,10 +119,21 @@ struct AccountSignInScreen: View {
     private func openBrowser(_ goal: NativeBrowserGoal) {
         task?.cancel()
         let cleanup = auth.cancel(app: app)
+        let routeGoal: String
+        switch goal {
+        case .login: routeGoal = "SIGN_IN"
+        case .oneTapLogin: routeGoal = "ONE_TAP_SIGN_IN"
+        case .challenge: routeGoal = "CHALLENGE"
+        case .manage: routeGoal = "MANAGE"
+        case .telegramBind: routeGoal = "TELEGRAM_BIND"
+        }
+        let title = String(localized: "action_sign_in")
         task = Task {
             await cleanup?.value
             guard !Task.isCancelled else { return }
-            browser = AccountBrowserChoice(goal: goal)
+            // Push the browser onto the sign-in sheet's existing navigation stack.
+            // The form remains mounted underneath, and only one browser session can run.
+            app.open("Web", ["url": .string(""), "goal": .string(routeGoal), "title": .string(title)])
         }
     }
 }

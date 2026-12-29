@@ -18,7 +18,6 @@ struct ContentRichBody: View {
     var floor: String? = nil
     var role: NativeRichTextRole = .body
     var jump: (String) -> Void
-    @State private var poll: ContentRichPoll?
     @State private var report: ContentRichReport?
     @State private var mountedBlocks = NativeRichBodyMountPlan.initialBlocks
     @StateObject private var projection = NativeRenderingMemo<ContentRichProjectionKey, Result<[NativeRichNode], Error>>()
@@ -56,19 +55,7 @@ struct ContentRichBody: View {
         .modifier(NativeRichTextPresentation(role: role))
         .environment(\.nativeRichTextRole, role)
         .sheet(item: $report) { report in NavigationStack { ContentReportView(code: report.code, postID: postID, sourceOverride: report.sourceOverride, threadTitle: threadTitle, floor: floor) } }
-        .background {
-            // Rich bodies live in the thread's LazyVStack; a programmatic link stays outside
-            // the lazy destination registry and pushes onto the existing navigation stack.
-            NavigationLink(isActive: pollPresented, destination: {
-                ScrollView {
-                    if let poll { ContentPollView(voteID: poll.id, inNavigation: true).padding() }
-                }
-            }, label: { EmptyView() })
-        }
-        .onChange(of: app.generation) { _ in poll = nil; report = nil }
-    }
-    private var pollPresented: Binding<Bool> {
-        Binding(get: { poll != nil }, set: { if !$0 { poll = nil } })
+        .onChange(of: app.generation) { _, _ in report = nil }
     }
     /// Mounts the remainder of a long body after the first frame, in cost-bounded steps.
     private func mountRemainingBlocks(total: Int) async {
@@ -87,7 +74,7 @@ struct ContentRichBody: View {
             attachmentContent: { url, alt, inherited in
                 AnyView(NativeRichImage(url: url, alt: alt, actions: inherited).environmentObject(app))
             },
-            onVote: { poll = ContentRichPoll(id: $0) },
+            onVote: { voteID in app.open("Poll", ["voteId": .integer(voteID)]) },
             onStardust: { receive in
                 app.open("Stardust", ["memberId": .integer(receive.memberId), "refId": .integer(receive.refId), "amount": .integer(Int64(receive.amount)), "description": .string(receive.description), "onetime": .bool(receive.onetime)])
             },
@@ -123,7 +110,6 @@ private struct ContentRichSelectionIdentity: Hashable { let app: ObjectIdentifie
 
 private typealias ContentRichProjectionKey = NativeRenderingInput<JSONValue>
 
-private struct ContentRichPoll: Identifiable { let id: Int64 }
 private struct ContentRichReport: Identifiable { let id = UUID(); let code: NativeCode; let sourceOverride: Bool? }
 
 

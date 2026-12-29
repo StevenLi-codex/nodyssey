@@ -13,40 +13,77 @@ struct NativeBrowser: View {
     var onFinished: () -> Void = {}
     @EnvironmentObject private var app: NativeAppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.nativeDestinationID) private var destinationID
     @State private var closeRequested = false
     @State private var externalSignal = 0
     @State private var failure: String?
 
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .top) {
-                NativeAuthenticationWebView(app: app, url: url, goal: goal, closeRequested: closeRequested, externalSignal: externalSignal,
-                    onFailure: { failure = $0 }, onClosed: {
-                        Task {
-                            // Close has already awaited the cookie bridge's final drain.
-                            // Authentication and private admission are independent.
-                            await app.refreshPrivateBoundary()
-                            onFinished()
-                            dismiss()
-                        }
-                    })
-                if let failure {
-                    Text(failure).font(.subheadline).padding().background(.regularMaterial)
-                        .accessibilityAddTraits(.updatesFrequently)
-                }
+        if destinationID == nil {
+            NavigationStack {
+                content
+                    .navigationTitle(title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { toolbar }
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("action_close") { closeRequested = true }.disabled(closeRequested)
-                }
-                if goal == .manage {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { externalSignal += 1 } label: { Label("action_open_in_browser", systemImage: "safari") }
+        } else {
+            content
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if goal == .manage {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { externalSignal += 1 } label: { Label("action_open_in_browser", systemImage: "safari") }
+                        }
                     }
                 }
+        }
+    }
+
+    private var content: some View {
+        ZStack(alignment: .top) {
+            NativeAuthenticationWebView(app: app, url: url, goal: goal, closeRequested: closeRequested, externalSignal: externalSignal,
+                onFailure: { failure = $0 }, onClosed: finish)
+            if let failure {
+                Text(failure).font(.subheadline).padding().background(.regularMaterial)
+                    .accessibilityAddTraits(.updatesFrequently)
             }
+        }
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("action_close") { closeRequested = true }.disabled(closeRequested)
+        }
+        if goal == .manage {
+            ToolbarItem(placement: .primaryAction) {
+                Button { externalSignal += 1 } label: { Label("action_open_in_browser", systemImage: "safari") }
+            }
+        }
+    }
+
+    private func finish() {
+        Task { @MainActor in
+            // Close has already awaited the cookie bridge's final drain.
+            // Authentication and private admission are independent.
+            await app.refreshPrivateBoundary()
+            onFinished()
+            if let destinationID {
+                if isAuthentication, app.isSignedIn {
+                    await app.dismissSheet()
+                } else {
+                    await app.dismissDestination(destinationID)
+                }
+            } else {
+                dismiss()
+            }
+        }
+    }
+
+    private var isAuthentication: Bool {
+        switch goal {
+        case .login, .oneTapLogin, .challenge: return true
+        case .manage, .telegramBind: return false
         }
     }
 }

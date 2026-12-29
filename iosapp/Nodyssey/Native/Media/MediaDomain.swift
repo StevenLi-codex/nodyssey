@@ -271,6 +271,11 @@ struct MediaHostDraft: Sendable {
     }
 }
 
+enum MediaMyImagesDestination: Equatable {
+    case gallery(provider: String)
+    case configure
+}
+
 /// A direct gallery entry is safe only for the active, configured provider that
 /// actually supports browsing. Credentials remain managed in image-host settings.
 enum MediaMyImagesPolicy {
@@ -282,5 +287,9 @@ enum MediaMyImagesPolicy {
             $0["provider"]?.string == provider && $0["browsable"]?.bool == true
         }
         return browsable ? provider : nil
+    }
+
+    static func destination(host: JSONValue, capabilities: JSONValue) -> MediaMyImagesDestination {
+        eligibleProvider(host: host, capabilities: capabilities).map { .gallery(provider: $0) } ?? .configure
     }
 }

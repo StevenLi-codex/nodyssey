@@ -101,7 +101,7 @@ struct ContentPostPreviewInteraction: UIViewRepresentable {
                 return controller
             }, actionProvider: { [weak self] _ in
                 guard let self else { return nil }
-                return [UIDeferredMenuElement.uncached { [weak self] completion in
+                return UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
                     guard let self else { completion([]); return }
                     self.bookmarkTask?.cancel()
                     self.bookmarkTask = Task { @MainActor [weak self] in
@@ -120,7 +120,7 @@ struct ContentPostPreviewInteraction: UIViewRepresentable {
                         }
                         completion([action])
                     }
-                }]
+                }])
             })
         }
 
@@ -302,9 +302,9 @@ private struct ContentPostPreviewCard: View {
             guard isCurrent else { loader.cancel(owner); return }
             await loader.load(app, owner: owner)
         }
-        .onChange(of: app.generation) { _ in loader.cancel(owner) }
-        .onChange(of: app.session.nativeString("identityEpoch")) { _ in loader.cancel(owner) }
-        .onChange(of: app.site.nativeString("current")) { _ in loader.cancel(owner) }
+        .onChange(of: app.generation) { _, _ in loader.cancel(owner) }
+        .onChange(of: app.session.nativeString("identityEpoch")) { _, _ in loader.cancel(owner) }
+        .onChange(of: app.site.nativeString("current")) { _, _ in loader.cancel(owner) }
         .onDisappear { loader.cancel(owner) }
         // This is an independent host, not a descendant of NativeRootView.
         .modifier(NativeSettingsAppearance(settings: app.settings))

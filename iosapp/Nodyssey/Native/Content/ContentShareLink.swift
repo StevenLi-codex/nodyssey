@@ -28,34 +28,47 @@ struct ContentShareLink: View {
     }
     var body: some View {
         Group {
-            if let url {
-                if shareContext != nil {
-                    Menu {
-                        ShareLink(copy.link, item: url)
-                        Button(copy.image, action: prepareImage)
-                            .accessibilityIdentifier("sharing.floorImage")
-                    } label: { Label(copy.share, systemImage: "square.and.arrow.up") }
-                } else {
-                    ShareLink(copy.link, item: url)
-                }
-            } else if let failure = site.failure {
-                NativeFailureView(failure: failure, retry: { retry += 1 })
-            } else if site.value != .null {
-                Text(verbatim: copy.invalid)
-            } else { ProgressView() }
+            if shareContext != nil {
+                shareControl
+                    .navigationDestination(isPresented: Binding(get: { preview != nil }, set: { presented in
+                        if !presented { preview = nil; imageSession.clear() }
+                    })) {
+                        if let selected = preview {
+                            FloorSharePreview(session: imageSession, original: selected.document,
+                                              dark: selected.dark, generation: selected.generation)
+                        }
+                    }
+            } else {
+                shareControl
+            }
         }
         .task(id: "\(app.generation)|\(retry)") { await site.load(app, "site.get") }
-        .sheet(item: $preview, onDismiss: { imageSession.clear() }) { selected in
-            FloorSharePreview(session: imageSession, original: selected.document, dark: selected.dark,
-                              generation: selected.generation, close: { preview = nil })
-        }
         .alert(copy.image, isPresented: Binding(get: { imageFailure != nil }, set: { if !$0 { imageFailure = nil } })) {
             Button(copy.close, role: .cancel) { imageFailure = nil }
         } message: { Text(verbatim: copy.message(for: imageFailure ?? .renderFailed)) }
-        .onChange(of: app.generation) { _ in invalidate() }
-        .onChange(of: shareContext) { _ in invalidate() }
-        .onChange(of: url) { _ in invalidate() }
+        .onChange(of: app.generation) { _, _ in invalidate() }
+        .onChange(of: shareContext) { _, _ in invalidate() }
+        .onChange(of: url) { _, _ in invalidate() }
+        .onChange(of: preview?.id) { _, id in if id == nil { imageSession.clear() } }
         .onDisappear { invalidate() }
+    }
+
+    @ViewBuilder private var shareControl: some View {
+        if let url {
+            if shareContext != nil {
+                Menu {
+                    ShareLink(copy.link, item: url)
+                    Button(copy.image, action: prepareImage)
+                        .accessibilityIdentifier("sharing.floorImage")
+                } label: { Label(copy.share, systemImage: "square.and.arrow.up") }
+            } else {
+                ShareLink(copy.link, item: url)
+            }
+        } else if let failure = site.failure {
+            NativeFailureView(failure: failure, retry: { retry += 1 })
+        } else if site.value != .null {
+            Text(verbatim: copy.invalid)
+        } else { ProgressView() }
     }
 
     private func prepareImage() {

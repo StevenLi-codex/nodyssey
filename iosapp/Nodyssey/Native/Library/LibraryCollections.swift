@@ -22,7 +22,6 @@ struct LibraryBookmarksScreen: View {
     @EnvironmentObject private var app: NativeAppModel
     @StateObject private var snapshot = NativeStore()
     @StateObject private var offline = NativeStore()
-    @StateObject private var capabilities = NativeStore()
     @StateObject private var action = LibraryAction()
     @StateObject private var refreshRead = LibraryRefreshReadState()
     @State private var refreshSucceeded = false
@@ -32,7 +31,6 @@ struct LibraryBookmarksScreen: View {
     @State private var sort = "site"
     @State private var selecting = false
     @State private var confirmDelete = false
-    @State private var confirmClear = false
     @State private var truncated = false
     @State private var estimate: Int64?
     @State private var failures: [Int64: NativeFailure] = [:]
@@ -41,7 +39,6 @@ struct LibraryBookmarksScreen: View {
     private var awaitingSnapshot: Bool {
         rows.isEmpty && snapshot.failure == nil && (snapshot.showsInitialPlaceholder || initialRefreshPending)
     }
-    @State private var managingOffline = false
 
     private var rows: [JSONValue] { snapshot.value.array ?? [] }
     private var visible: [JSONValue] { LibraryRows.visible(rows, offline: offline.value, query: query, filter: filter, sort: sort) }
@@ -170,7 +167,7 @@ struct LibraryBookmarksScreen: View {
                     Button(selecting ? libraryL("done") : libraryL("select")) {
                         selecting.toggle(); if !selecting { selection.selected.removeAll() }
                     }
-                    if available { Button(libraryL("offlineManage")) { managingOffline = true } }
+                    if available { Button(libraryL("offlineManage")) { app.open("OfflineManagement") } }
                     Button(libraryL("refresh")) { action.run { await refresh() } }.disabled(action.busy || refreshRead.isLoading)
                 } label: { Image(systemName: "ellipsis").accessibilityLabel(Text(libraryL("manage"))) }
             }
@@ -202,22 +199,9 @@ struct LibraryBookmarksScreen: View {
             catch { if !Task.isCancelled, generation == app.generation { snapshot.failure = NativeFailure(code: "INTERNAL", message: "") } }
         }
         .task(id: app.generation) { await offline.observe(app, "offline.observe") }
-        .task(id: app.generation) { await capabilities.load(app, "settings.capabilities") }
-        .onChange(of: selection.selected) { _ in estimate = nil }
-        .onChange(of: available) { value in if !value { filter = "all" } }
+        .onChange(of: selection.selected) { _, _ in estimate = nil }
+        .onChange(of: available) { _, value in if !value { filter = "all" } }
         .onDisappear { refreshRead.cancel(); action.cancel() }
-        .sheet(isPresented: $managingOffline) {
-            NavigationStack {
-                List { nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice); offlineManagement }
-                    .navigationTitle(libraryL("offline"))
-                    .toolbar { Button(libraryL("done")) { managingOffline = false }.disabled(action.busy) }
-        .confirmationDialog(libraryL("clearOfflineConfirm"), isPresented: $confirmClear, titleVisibility: .visible) {
-            Button(libraryL("clear"), role: .destructive) {
-                action.run { offline.value = try await app.request("offline.clear") }
-            }
-        }
-            }.interactiveDismissDisabled(action.busy)
-        }
     }
 
     private func toggle(_ id: Int64) {
@@ -278,7 +262,74 @@ struct LibraryBookmarksScreen: View {
         if let reason = state["reason"]?.string { Text(libraryL("offline." + reason)).font(.caption).foregroundStyle(.secondary) }
     }
 
-    private var offlineManagement: some View {
+    private func download(_ ids: [Int64]) {
+        guard !ids.isEmpty else { return }
+        action.run { offline.value = try await app.request("offline.download", ["postIds": .array(ids.map(JSONValue.integer))]) }
+    }
+    @discardableResult private func refresh() async -> Bool {
+        let generation = app.generation
+        defer { if generation == app.generation && !Task.isCancelled { initialRefreshPending = false } }
+        return await refreshRead.run(key: String(generation), current: { app.generation == generation }, request: {
+            try await app.request("bookmarks.refresh")
+        }, publish: { result in
+            truncated = result["truncated"]?.bool == true
+            snapshot.value = result["items"] ?? .null
+            snapshot.failure = nil
+        }, fail: { snapshot.failure = $0 })
+    }
+    private func changeCollection(_ ids: [Int64], collected: Bool) {
+        action.run {
+            _ = try await LibraryOperations.collect(ids, collected: collected, progress: { result in
+                failures = result.failures
+                if collected { selection.undoIDs.subtract(result.succeeded) }
+                else { selection.completeRemoval(succeeded: result.succeeded, failed: Set(result.failures.keys)) }
+            }, request: app.request)
+            // Read the authoritative persisted collection even when some mutations failed.
+            snapshot.value = try await app.request("bookmarks.snapshot")
+        }
+    }
+}
+
+struct LibraryIdentifiedRow: Identifiable {
+    let id: Int64
+    let value: JSONValue
+    init?(_ value: JSONValue) {
+        guard let id = value["postId"]?.int, id > 0 else { return nil }
+        self.id = id; self.value = value
+    }
+}
+
+struct LibraryOfflineManagementScreen: View {
+    @EnvironmentObject private var app: NativeAppModel
+    @StateObject private var snapshot = NativeStore()
+    @StateObject private var offline = NativeStore()
+    @StateObject private var capabilities = NativeStore()
+    @StateObject private var action = LibraryAction()
+    @State private var confirmClear = false
+    private var rows: [JSONValue] { snapshot.value.array ?? [] }
+    private var available: Bool { offline.value["isAvailable"]?.bool == true }
+
+    var body: some View {
+        List {
+            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
+            offlineSection
+        }
+        .nativePageCanvas()
+        .navigationTitle(libraryL("offline"))
+        .task(id: app.generation) {
+            await snapshot.load(app, "bookmarks.snapshot")
+            await capabilities.load(app, "settings.capabilities")
+        }
+        .task(id: app.generation) { await offline.observe(app, "offline.observe") }
+        .confirmationDialog(libraryL("clearOfflineConfirm"), isPresented: $confirmClear, titleVisibility: .visible) {
+            Button(libraryL("clear"), role: .destructive) {
+                action.run { offline.value = try await app.request("offline.clear") }
+            }
+        }
+        .onDisappear { action.cancel() }
+    }
+
+    private var offlineSection: some View {
         Section(libraryL("offline")) {
             if let failure = offline.failure { NativeFailureView(failure: failure) }
             if offline.showsInitialPlaceholder {
@@ -316,40 +367,10 @@ struct LibraryBookmarksScreen: View {
             } else if offline.value != .null && offline.failure == nil { Text(libraryL("offlineUnavailable")) }
         }
     }
+
     private func download(_ ids: [Int64]) {
         guard !ids.isEmpty else { return }
         action.run { offline.value = try await app.request("offline.download", ["postIds": .array(ids.map(JSONValue.integer))]) }
-    }
-    @discardableResult private func refresh() async -> Bool {
-        let generation = app.generation
-        defer { if generation == app.generation && !Task.isCancelled { initialRefreshPending = false } }
-        return await refreshRead.run(key: String(generation), current: { app.generation == generation }, request: {
-            try await app.request("bookmarks.refresh")
-        }, publish: { result in
-            truncated = result["truncated"]?.bool == true
-            snapshot.value = result["items"] ?? .null
-            snapshot.failure = nil
-        }, fail: { snapshot.failure = $0 })
-    }
-    private func changeCollection(_ ids: [Int64], collected: Bool) {
-        action.run {
-            _ = try await LibraryOperations.collect(ids, collected: collected, progress: { result in
-                failures = result.failures
-                if collected { selection.undoIDs.subtract(result.succeeded) }
-                else { selection.completeRemoval(succeeded: result.succeeded, failed: Set(result.failures.keys)) }
-            }, request: app.request)
-            // Read the authoritative persisted collection even when some mutations failed.
-            snapshot.value = try await app.request("bookmarks.snapshot")
-        }
-    }
-}
-
-struct LibraryIdentifiedRow: Identifiable {
-    let id: Int64
-    let value: JSONValue
-    init?(_ value: JSONValue) {
-        guard let id = value["postId"]?.int, id > 0 else { return nil }
-        self.id = id; self.value = value
     }
 }
 
@@ -474,7 +495,7 @@ struct LibraryHistoryScreen: View {
                 }
             }
         }
-        .onChange(of: store.value) { value in if value == .null { undo.reset() } }
+        .onChange(of: store.value) { _, value in if value == .null { undo.reset() } }
         .onDisappear { action.cancel() }
     }
     private var historyLimits: [Int64] { Array(Set([Int64(100), 300, 1000, Int64(Int32.max)] + [settings.value["readHistoryLimit"]?.int].compactMap { $0 })).sorted() }

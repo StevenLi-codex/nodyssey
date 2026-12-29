@@ -7,10 +7,14 @@ import NodysseyNativeCore
     static func make(destination: NativeDestination) -> AnyView? {
         switch destination.route {
         case "Bookmarks": return AnyView(LibraryBookmarksScreen())
+        case "OfflineManagement": return AnyView(LibraryOfflineManagementScreen())
         case "ReadHistory": return AnyView(LibraryHistoryScreen())
         case "Assets": return AnyView(LibraryAssetsScreen())
         case "Credit": return AnyView(LibraryLedgerScreen(stardust: false))
-        case "Stardust": return AnyView(LibraryStardustScreen(arguments: destination.arguments))
+        case "Stardust":
+            if destination.arguments.isEmpty { return AnyView(LibraryStardustScreen()) }
+            return AnyView(LibraryStardustTransferScreen(arguments: destination.arguments))
+        case "StardustTransfer": return AnyView(LibraryStardustTransferScreen(arguments: destination.arguments))
         case "CommunityTools": return AnyView(LibraryCommunityMenu())
         case "Award": return AnyView(LibraryCommunityPage(ruling: false))
         case "Ruling": return AnyView(LibraryCommunityPage(ruling: true))

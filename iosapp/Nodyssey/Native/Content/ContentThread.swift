@@ -126,12 +126,12 @@ struct ContentPostDetail: View {
                     if !hasRead { hasRead = true }
                 })
             }
-            .onChange(of: thread.value) { value in
+            .onChange(of: thread.value) { _, value in
                 bookmarks.observe(value, postID: postID, scope: ContentBookmarkScope(app: app))
                 restoreScroll(proxy)
             }
-            .onChange(of: target) { _ in restoreScroll(proxy) }
-            .onChange(of: loadingPage) { _ in restoreScroll(proxy) }
+            .onChange(of: target) { _, _ in restoreScroll(proxy) }
+            .onChange(of: loadingPage) { _, _ in restoreScroll(proxy) }
         }
         .nativePageCanvas()
         .environment(\.contentThreadGalleryValue, sharedRichGalleryNodes)
@@ -213,12 +213,12 @@ struct ContentPostDetail: View {
                     terminate: { replyOwner.terminateAfterPrepared() }, validate: { replyOwner.isDeparturePreparationValid })
             }
         }
-        .onChange(of: scenePhase) { phase in
+        .onChange(of: scenePhase) { _, phase in
             if phase != .active, let model = replyOwner.model {
                 model.focus.handoff { Task { do { try await model.flush() } catch { model.report(error) } } }
             }
         }
-        .onChange(of: app.generation) { _ in
+        .onChange(of: app.generation) { _, _ in
             replyOwner.invalidate(); command.cancel(); reaction = nil; allowance = .null
             bookmarks.discard(generationsBelow: app.generation)
             resume = nil; expanded = []; visibleTarget = nil; author = nil; selectedFloor = nil
@@ -439,33 +439,40 @@ struct ContentPostDetail: View {
         let row = commentRows.first { $0.id == selection.id }
         let value = selection.opening ? thread.value["body"] : row?.value
         if let value, value != .null, !blocked(value, opening: selection.opening) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
-                    HStack(alignment: .top, spacing: NativeUI.Gap.item) {
-                        ContentAvatar(value: value, size: 24)
-                        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
-                            Text((value.nativeString("authorName") ?? "") + " · " + (value.nativeString("floor") ?? "#0")).font(.subheadline.weight(.semibold))
-                            Text(ContentQuoteContext.text(value["nodes"] ?? .array([]))).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
+                        HStack(alignment: .top, spacing: NativeUI.Gap.item) {
+                            ContentAvatar(value: value, size: 24)
+                            VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+                                Text((value.nativeString("authorName") ?? "") + " · " + (value.nativeString("floor") ?? "#0")).font(.subheadline.weight(.semibold))
+                                Text(ContentQuoteContext.text(value["nodes"] ?? .array([]))).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                            }
                         }
-                    }
-                    if let id = value.nativeInt("commentId") {
-                        HStack(alignment: .top) {
-                            reactionTile("Upvote", field: "upvoted", count: "upvoteCount", symbol: "hand.thumbsup", value: value, id: id, page: row?.page ?? 1, opening: selection.opening, price: CT("free"))
-                            reactionTile("ChickenLeg", field: "liked", count: "likeCount", symbol: "gift", value: value, id: id, page: row?.page ?? 1, opening: selection.opening, price: allowance.nativeInt("remaining").map { $0 > 0 ? CT("freeLegAvailable") : CT("legCost") } ?? CT("legCost"))
-                            reactionTile("Dislike", field: "disliked", count: "dislikeCount", symbol: "hand.thumbsdown", value: value, id: id, page: row?.page ?? 1, opening: selection.opening, price: CT("dislikeCost"))
+                        if let id = value.nativeInt("commentId") {
+                            HStack(alignment: .top) {
+                                reactionTile("Upvote", field: "upvoted", count: "upvoteCount", symbol: "hand.thumbsup", value: value, id: id, page: row?.page ?? 1, opening: selection.opening, price: CT("free"))
+                                reactionTile("ChickenLeg", field: "liked", count: "likeCount", symbol: "gift", value: value, id: id, page: row?.page ?? 1, opening: selection.opening, price: allowance.nativeInt("remaining").map { $0 > 0 ? CT("freeLegAvailable") : CT("legCost") } ?? CT("legCost"))
+                                reactionTile("Dislike", field: "disliked", count: "dislikeCount", symbol: "hand.thumbsdown", value: value, id: id, page: row?.page ?? 1, opening: selection.opening, price: CT("dislikeCost"))
+                            }
                         }
-                    }
-                    if value.nativeBool("isMine") == true {
-                        Button(CT("edit")) { dismissFloor { edit(value, page: row?.page ?? 1, opening: selection.opening) } }.disabled(value.nativeInt("commentId") == nil)
-                    } else {
-                        Button(CT("reply")) { dismissFloor { reply(value) } }
-                    }
-                    Button(CT("quote")) { dismissFloor { reply(value, quoting: true) } }.disabled(value.nativeString("floor").flatMap(ContentReadingTarget.floorNumber) == nil)
-                    ContentShareLink(postID: postID, page: row?.page ?? 1, floor: value.nativeString("floor") ?? (selection.opening ? "#0" : nil),
-                        shareContext: .init(content: value, threadTitle: title, openingPost: selection.opening, revealedBlocked: expanded.contains(selection.id)))
-                    Text(CT("reactionIrreversible")).font(.caption).foregroundStyle(.secondary)
-                }.buttonStyle(.bordered).padding(16)
-            }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+                        if value.nativeBool("isMine") == true {
+                            Button(CT("edit")) { dismissFloor { edit(value, page: row?.page ?? 1, opening: selection.opening) } }.disabled(value.nativeInt("commentId") == nil)
+                        } else {
+                            Button(CT("reply")) { dismissFloor { reply(value) } }
+                        }
+                        Button(CT("quote")) { dismissFloor { reply(value, quoting: true) } }.disabled(value.nativeString("floor").flatMap(ContentReadingTarget.floorNumber) == nil)
+                        ContentShareLink(postID: postID, page: row?.page ?? 1, floor: value.nativeString("floor") ?? (selection.opening ? "#0" : nil),
+                            shareContext: .init(content: value, threadTitle: title, openingPost: selection.opening, revealedBlocked: expanded.contains(selection.id)))
+                        Text(CT("reactionIrreversible")).font(.caption).foregroundStyle(.secondary)
+                    }.buttonStyle(.bordered).padding(16)
+                }
+                .navigationTitle(CT("floorActions"))
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+            }
+            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         } else { NativeEmptyView(CT("unavailableFloor")) }
     }
     private func reactionTile(_ action: String, field: String, count: String, symbol: String, value: JSONValue, id: Int64, page: Int64, opening: Bool, price: String) -> some View {
