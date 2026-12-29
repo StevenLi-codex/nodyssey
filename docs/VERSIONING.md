@@ -1,10 +1,13 @@
 # iOS 版本与交付记录
 
-**1.2.56 build113 已预留**（2026-12-29，UI-10 四批修复归档）。下一可用编号为 1.2.57 build114。
+**1.2.56 build113 已归档，未签名**（2026-12-29，iOS 26+）。下一可用编号为 1.2.57 build114。
 
-## 2026-12-29 · 1.2.56 build113 已预留
+## 2026-12-29 · 1.2.56 build113 已归档，未签名
 
-- UI-10 四批修复：补齐缺失入口、轻量减法与行热区、首载布局占位稳定、导航/分享/图库/转账快捷路径。分支 `feat/ui10-fix-20261229`，计划 Mac 本地 Release `-O` 归档未签名 IPA。
+- 构建提交 `03179736b020eaea192ba729bea1e7288c63b23d`，annotated tag `ios-v1.2.56-build113` 指向该提交。Mac Xcode 27.3 Release `-O`，`** ARCHIVE SUCCEEDED **`。归档前后 1,595 个文件校验一致，115 个 App Swift 文件实际编译。分支 `feat/ui10-fix-20261229`。
+- `Nodyssey-1.2.56-build113-unsigned.ipa`，24,237,239 字节，arm64 iPhoneOS 26.0+，安装前需签名。SHA-256 `1cce6e60f12180d3449b1dda5754a2dc00eda29789873f750c964d79f7084bcc`。包内 `LICENSE`（GPL）与 `iNod-MIT.txt` 与仓库源文件逐字节一致。
+- UI-10 四批修复：补齐缺失入口、轻量减法与行热区、首载布局占位稳定、导航/分享/图库/转账快捷路径；另修正 Sharing 测试目标 macOS 13 上 `ContentShareLink` 的 `onChange` 签名兼容问题。Swift 套件：Foundation 119、Editor 66、ContentUI 123（94+29）、AccountUI 61、Library 35、Media 19、Sharing 16、Rendering 21、Image 19、SettingsUI 34+102 checks，全部通过。预存失败保持：nav UITest 0/3、Kotlin SVG 75/76、CONTENT_COMPOSITION=1。未做真机、真实账号、真实支付/上传验收；导航交互级验收待 Steven 真机。
+- 编号说明：`feat/ios-interactive-preview` 原工作树的未提交视觉实验也曾标 build113，但未提交、未推送，不计占用；本编号按台账分配给本次归档，后续合并需另取新号。
 
 ## 2026-12-17 · 1.2.55 build112 已归档，未签名
 
