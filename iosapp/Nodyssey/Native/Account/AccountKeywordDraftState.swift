@@ -6,6 +6,20 @@ struct AccountPendingWrite {
     let operation: String
     let arguments: [String: JSONValue]
     let inputRevision: UUID?
+
+    var blockConfirmation: (key: String, destructive: Bool) {
+        switch operation {
+        case "social.block": return ("account_block_title", false)
+        case "social.unblock": return ("account_block_unblock", true)
+        case "keywords.add": return ("block_add_rule", false)
+        case "keywords.remove": return ("block_remove_rule", true)
+        case "settings.set":
+            return arguments["value"]?.bool == true
+                ? ("account_block_show_temporarily", false) : ("block_stop_showing", true)
+        default: return ("account_action_save", false)
+        }
+    }
+
     init(_ operation: String, _ arguments: [String: JSONValue], inputRevision: UUID? = nil) {
         self.operation = operation
         self.arguments = arguments

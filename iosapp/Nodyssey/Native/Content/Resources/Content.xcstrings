@@ -111,24 +111,24 @@
       }
     }
   },
-  "content.openOriginal": {
+  "content.openWeb": {
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Open original post"
+          "value": "Open in browser"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "查看主楼"
+          "value": "在网页打开"
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "查看主樓"
+          "value": "在網頁開啟"
         }
       }
     }
@@ -394,19 +394,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear this search history"
+            "value": "Clear search history"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除此类搜索历史"
+            "value": "清空搜索历史"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除此類搜尋記錄"
+            "value": "清空搜尋記錄"
           }
         }
       }
@@ -477,24 +477,24 @@
         }
       }
     },
-    "content.confirm": {
+    "content.trackedList": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm"
+            "value": "Tracked threads"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认"
+            "value": "追踪列表"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認"
+            "value": "追蹤列表"
           }
         }
       }
@@ -1115,24 +1115,24 @@
         }
       }
     },
-    "content.pollConfirm": {
+    "content.backToOpening": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm poll action"
+            "value": "Back to original post"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认投票操作"
+            "value": "回到主楼"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認投票操作"
+            "value": "回到主樓"
           }
         }
       }
@@ -1287,6 +1287,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "確認反應"
+          }
+        }
+      }
+    },
+    "content.readMessages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark all private messages as read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将私信全部标为已读"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將私訊全部標為已讀"
+          }
+        }
+      }
+    },
+    "content.readInteractions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark all interactions as read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将互动通知全部标为已读"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將互動通知全部標為已讀"
           }
         }
       }
@@ -1846,19 +1890,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Give chicken leg"
+            "value": "Send a chicken leg"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加鸡腿"
+            "value": "送鸡腿"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "加雞腿"
+            "value": "送雞腿"
           }
         }
       }
@@ -1874,13 +1918,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "反对"
+            "value": "踩"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "反對"
+            "value": "踩"
           }
         }
       }

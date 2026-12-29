@@ -9,7 +9,7 @@ struct ContentPollView: View {
     @StateObject private var command = ContentCommand()
     @State private var selection = ContentPollSelection()
     @State private var retry = 0
-    @State private var pending: String?
+    @State private var pending: ContentPollAction?
     @State private var voters: ContentPollItem?
     @State private var deleted = false
     private var items: [ContentIdentityRow] { ContentIdentityRow.rows(store.value.nativeArray("items"), key: "itemId") }
@@ -52,22 +52,25 @@ struct ContentPollView: View {
                     if !hasVoted, !locked {
                         Button(String(localized: "content.vote", table: "Content")) {
                             guard app.isSignedIn else { app.showSignIn(); return }
-                            pending = "vote.submit"
+                            pending = .submit
                         }.disabled(selection.ids.isEmpty || !canMutate)
                     }
                     if isOwner {
                         HStack {
-                            Button(locked ? String(localized: "content.unlockPoll", table: "Content") : String(localized: "content.lockPoll", table: "Content")) { pending = "vote.lock" }
-                            Button(String(localized: "content.deletePoll", table: "Content"), role: .destructive) { pending = "vote.delete" }
+                            Button(locked ? String(localized: "content.unlockPoll", table: "Content") : String(localized: "content.lockPoll", table: "Content")) { pending = .lock }
+                            Button(String(localized: "content.deletePoll", table: "Content"), role: .destructive) { pending = .delete }
                         }.disabled(!canMutate)
                     }
                     Button(String(localized: "content.refresh", table: "Content")) { retry += 1 }.disabled(command.busy)
                 }
             }
         }
-        .confirmationDialog(String(localized: "content.pollConfirm", table: "Content"), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
-            Button(String(localized: "content.confirm", table: "Content"), role: pending == "vote.delete" ? .destructive : nil) {
-                if let operation = pending { pending = nil; mutate(operation) }
+        .confirmationDialog(Text(verbatim: "\(store.value.nativeString("title") ?? "") #\(voteID)"),
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
+            if let operation = pending {
+                Button(CT(operation.label(locked: locked)), role: operation == .delete ? .destructive : nil) {
+                    pending = nil; mutate(operation.rawValue)
+                }
             }
             Button(String(localized: "content.cancel", table: "Content"), role: .cancel) { pending = nil }
         } message: { Text(String(localized: "content.irreversible", table: "Content")) }

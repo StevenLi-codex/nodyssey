@@ -6,7 +6,7 @@ struct ContentBoardManager: View {
     @Environment(\.dismiss) private var dismiss
     let categories: JSONValue
     @Binding var selection: String
-    @State private var arranging = false
+    @State private var arranging = true
     @StateObject private var command = ContentCommand()
     @State private var order: [String] = []
     @State private var disabled = Set<String>()
@@ -34,12 +34,12 @@ struct ContentBoardManager: View {
                 }.onMove { indices, offset in order.move(fromOffsets: indices, toOffset: offset) }
             }
         }
+        #if os(iOS)
+        .environment(\.editMode, .constant(arranging ? .active : .inactive))
+        #endif
         .navigationTitle(Text(String(localized: "content.manageBoards", table: "Content")))
         .toolbar {
             Button(arranging ? String(localized: "content.board", table: "Content") : String(localized: "content.manageBoards", table: "Content")) { arranging.toggle() }
-            #if os(iOS)
-            if arranging { EditButton() }
-            #endif
             if arranging { Button(String(localized: "content.save", table: "Content")) {
                 command.run(app) {
                     _ = try await app.request("settings.homeBoards", ["order": .array(order.map(JSONValue.string)), "disabled": .array(disabled.sorted().map(JSONValue.string))])

@@ -183,7 +183,8 @@ struct AccountSecurityScreen: View {
         .onChange(of: scenePhase) { phase in if phase == .active { reload() } }
         .confirmationDialog(LocalizedStringKey(confirmation == "password" ? "account_confirm_password_title" : "account_confirm_2fa_title"),
                             isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil; enrolPassword = "" } }), titleVisibility: .visible) {
-            Button("action_done", role: .destructive) {
+            Button(LocalizedStringKey(confirmation == "password" ? "account_change_password" :
+                (store.value.nativeBool("enabled") == true ? "account_two_factor_rebind" : "account_two_factor_bind"))) {
                 let kind = confirmation; confirmation = nil
                 if kind == "password" {
                     action.perform(app, operation: "account.changePassword", arguments: ["currentPassword": .string(current), "newPassword": .string(password), "confirmed": .bool(true)], read: {
@@ -256,7 +257,8 @@ struct AccountContactScreen: View {
         }
         .confirmationDialog(LocalizedStringKey(confirmation == "unbind" ? "account_telegram_unbind_title" : "account_telegram_dialog_title"),
                             isPresented: Binding(get: { confirmation != nil }, set: { if !$0 { confirmation = nil } }), titleVisibility: .visible) {
-            Button("action_done") {
+            Button(LocalizedStringKey(confirmation == "unbind" ? "account_telegram_unbind" : "account_telegram_bind"),
+                   role: confirmation == "unbind" ? .destructive : nil) {
                 let kind = confirmation; confirmation = nil
                 if kind == "bind" { browser = AccountBrowserChoice(goal: .telegramBind) }
                 else { action.perform(app, operation: "account.unbindTelegram", arguments: ["confirmed": .bool(true)], read: {

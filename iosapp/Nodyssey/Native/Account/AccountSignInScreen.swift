@@ -63,17 +63,16 @@ struct AccountSignInScreen: View {
                 .accessibilityIdentifier("native.signin.submit").disabled(!auth.form.canSubmit)
                 if auth.form.challenge != nil { Button("action_cancel") { cancelAuth() } }
                 panel {
-                    Button { openBrowser(.login) } label: { Label("sign_in_use_web", systemImage: "safari") }
-                        .frame(minHeight: 44)
+                    Button { openBrowser(.login) } label: {
+                        Label("sign_in_use_web", systemImage: "safari")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
                     if oneTapAvailable {
                         Divider()
                         Button { openBrowser(.oneTapLogin) } label: { Text("native.account.one_tap", tableName: "Account") }
                             .frame(minHeight: 44)
                     }
-                    Divider()
-                    Button("sign_in_forgot") { openBrowser(.login) }.frame(minHeight: 44)
-                    Divider()
-                    Button("sign_in_register_hint") { openBrowser(.login) }.frame(minHeight: 44)
                 }.disabled(auth.form.busy)
                 Button("sign_in_terms") { app.open("Privacy") }
                     .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)

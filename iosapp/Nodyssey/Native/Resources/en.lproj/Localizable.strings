@@ -933,7 +933,7 @@
 "profile_chicken" = "Drumsticks";
 "profile_edit" = "Edit your space";
 "profile_guest_benefit_attendance" = "Check-in drumsticks";
-"profile_guest_benefit_attendance_hint" = "6–7 a day";
+"profile_guest_benefit_attendance_hint" = "Check in daily for chicken legs";
 "profile_guest_benefit_messages" = "Alerts and messages";
 "profile_guest_benefit_messages_hint" = "Mentions reach you";
 "profile_guest_benefit_post" = "Post and reply";
@@ -948,7 +948,7 @@
 "profile_section_settings" = "Settings and more";
 "profile_session_active" = "Signed in to %1$@";
 "profile_sign_in" = "Sign in to %1$@";
-"profile_sign_in_hint" = "Done in the in-app browser; the app never keeps your password";
+"profile_sign_in_hint" = "Use your forum account or sign in on the web";
 "profile_signed_out_body" = "Guests can read; taking part needs an account.";
 "profile_signed_out_title" = "Sign in to %1$@ for the whole thing";
 "profile_space" = "My space";
@@ -1201,7 +1201,7 @@
 "sign_in_subtitle" = "Sign in with your forum account. Your password is sent only to the forum server.";
 "sign_in_terms" = "Signing in accepts the Terms of Service and the Privacy Policy";
 "sign_in_title" = "Sign in to %1$@";
-"sign_in_use_web" = "Sign in on the web instead";
+"sign_in_use_web" = "Sign in, register or reset your password on the website";
 "sign_in_verify_brand" = "Cloudflare Turnstile";
 "sign_in_verify_expired" = "The check has expired — do it again";
 "sign_in_verify_not_required" = "No human check needed this time";
@@ -1583,3 +1583,7 @@
 "vote_voters_collapse" = "Hide the voters";
 "vote_voters_expand" = "See the %1$d who voted";
 "vote_voters_more" = "Load more";
+"block_add_rule" = "Add title filter";
+"block_remove_rule" = "Remove title filter";
+"block_stop_showing" = "Stop showing blocked content";
+"profile_assets_level" = "Assets · Level";

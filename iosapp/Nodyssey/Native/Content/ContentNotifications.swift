@@ -92,7 +92,7 @@ struct ContentNotifications: View {
             }
         }
         .confirmationDialog(String(localized: "content.readAll", table: "Content"), isPresented: $confirmReadAll) {
-            Button(String(localized: "content.confirm", table: "Content")) { readAll() }
+            Button(CT(selection == "MESSAGES" ? "readMessages" : "readInteractions")) { readAll() }
             Button(String(localized: "content.cancel", table: "Content"), role: .cancel) { }
         }
         .sheet(isPresented: $compose) { NavigationStack { ContentNewConversation() } }

@@ -27,6 +27,7 @@
 "remoteImageDeleted" = "图片已从图床删除";
 "uploadOnly" = "此服务商仅支持上传，不支持远端图库、删除或不上传的连接测试。";
 "disconnect" = "断开连接";
+"clearAndSave" = "清除所选凭证并保存";
 "clearSecrets" = "清除所选已保存凭证？";
 "disconnectConfirm" = "移除此图床已保存的连接凭证？";
 "saved" = "已保存并重新读取";

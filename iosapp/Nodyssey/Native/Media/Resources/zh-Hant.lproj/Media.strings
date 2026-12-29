@@ -27,6 +27,7 @@
 "remoteImageDeleted" = "圖片已從圖床刪除";
 "uploadOnly" = "此服務商僅支援上傳，不支援遠端圖庫、刪除或不上傳的連線測試。";
 "disconnect" = "中斷連線";
+"clearAndSave" = "清除所選憑證並儲存";
 "clearSecrets" = "清除所選已儲存憑證？";
 "disconnectConfirm" = "移除此圖床已儲存的連線憑證？";
 "saved" = "已儲存並重新讀取";

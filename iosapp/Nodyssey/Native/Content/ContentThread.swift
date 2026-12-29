@@ -118,7 +118,8 @@ struct ContentPostDetail: View {
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { openBrowser() } label: { Label(CT("openOriginal"), systemImage: "safari") }
+                Button { openBrowser() } label: { Label(CT("openWeb"), systemImage: "safari") }
+                    .accessibilityLabel(CT("openWeb"))
                 Menu {
                     Button { jumpPresented = true } label: {
                         Label("page_jump_title", systemImage: "arrow.turn.down.right")
@@ -131,9 +132,9 @@ struct ContentPostDetail: View {
                     }
                     Button(CT("reload")) { load(page: currentPage, extend: true) }
                     Button(CT("track")) { toggleTracking() }
-                    Button(CT("all")) { app.open("TrackedThreads") }
+                    Button(CT("trackedList")) { app.open("TrackedThreads") }
                     ContentShareLink(postID: postID, page: currentPage, floor: visibleTarget?.floor)
-                } label: { Image(systemName: "ellipsis") }
+                } label: { Label("action_more", systemImage: "ellipsis") }
             }
         }
         .nativeRefreshable(generation: app.generation,
@@ -173,7 +174,9 @@ struct ContentPostDetail: View {
         }
         .modifier(EditorThreadReplyPresentation(owner: replyOwner, covered: covered, onPublished: published, onOpen: { reply(nil) }))
         .confirmationDialog(CT("reactionConfirm"), isPresented: Binding(get: { reaction != nil }, set: { if !$0 { reaction = nil } })) {
-            Button(CT("confirm")) { if let reaction { self.reaction = nil; sendReaction(reaction) } }
+            if let reaction {
+                Button(CT(reaction.action)) { self.reaction = nil; sendReaction(reaction) }
+            }
             Button(CT("cancel"), role: .cancel) { reaction = nil }
         } message: {
             if reaction?.action == "Dislike" { Text(CT("dislikeCost")) }
@@ -269,7 +272,7 @@ struct ContentPostDetail: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else if thread.value != .null {
-                Button(CT("openOriginal")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, NativeUI.Gap.group)
+                Button(CT("backToOpening")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, NativeUI.Gap.group)
             } else {
                 if let summary {
                     HStack { ContentAvatar(value: summary, size: 28); Text(summary.nativeString("authorName") ?? "").font(.subheadline) }

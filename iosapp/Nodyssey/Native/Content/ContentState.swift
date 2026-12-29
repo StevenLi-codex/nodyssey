@@ -81,6 +81,20 @@ enum ContentNotificationAction {
     }
 }
 
+enum ContentPollAction: String {
+    case submit = "vote.submit"
+    case lock = "vote.lock"
+    case delete = "vote.delete"
+
+    func label(locked: Bool) -> String {
+        switch self {
+        case .submit: return "vote"
+        case .lock: return locked ? "unlockPoll" : "lockPoll"
+        case .delete: return "deletePoll"
+        }
+    }
+}
+
 struct ContentPollSelection {
     private(set) var ids: Set<Int64> = []
     mutating func toggle(_ id: Int64, multiple: Bool) {

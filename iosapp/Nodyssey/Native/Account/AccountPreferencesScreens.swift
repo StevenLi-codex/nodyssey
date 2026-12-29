@@ -167,8 +167,8 @@ struct AccountBlockScreen: View {
             if app.isSignedIn { await users.load(app, "account.blockedUsers") }
         }
         .task(id: kind + String(app.generation)) { await keywords.load(app, "keywords.get", ["kind": .string(kind)]) }
-        .confirmationDialog("account_action_save", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
-            Button("action_done", role: .destructive) {
+        .confirmationDialog(blockAction, isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
+            Button(blockAction, role: pending?.blockConfirmation.destructive == true ? .destructive : nil) {
                 guard let write = pending else { return }; pending = nil
                 if write.operation.hasPrefix("keywords.") {
                     draft.perform(write, action: action, request: { try await app.request($0, $1) },
@@ -182,6 +182,9 @@ struct AccountBlockScreen: View {
             }
         }
         .onDisappear { action.cancel() }
+    }
+    private var blockAction: LocalizedStringKey {
+        LocalizedStringKey(pending?.blockConfirmation.key ?? "account_block_title")
     }
     private var blockTabs: some View {
         HStack(spacing: NativeUI.Gap.section) {

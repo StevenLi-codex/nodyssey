@@ -118,6 +118,9 @@ struct AccountProfileAttendance: View {
     @StateObject private var status = NativeStore()
     @StateObject private var action = AccountAction()
     @State private var choosing = false
+    @State private var showBoard = false
+    @State private var boardPage: Int64 = 1
+    @StateObject private var board = NativeStore()
     @State private var attendance = AccountAttendanceState()
     @State private var attendanceGeneration: Int?
     @State private var attendanceNow = Date()
@@ -155,7 +158,7 @@ struct AccountProfileAttendance: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Button { app.open("Assets") } label: {
+                    Button { boardPage = 1; showBoard = true } label: {
                         HStack(spacing: NativeUI.Gap.tight) {
                             Text(String(localized: "native.account.attendance_view_board", table: "Account"))
                             Image(systemName: "chevron.right").accessibilityHidden(true)
@@ -166,7 +169,13 @@ struct AccountProfileAttendance: View {
                 AccountActionStatus(action: action)
             }
         }
+        .sheet(isPresented: $showBoard) {
+            LibraryAttendanceBoard(board: board, boardPage: $boardPage, showBoard: $showBoard) {
+                Task { await board.load(app, "attendance.board", ["page": .integer(boardPage)]) }
+            }
+        }
         .task(id: app.generation) {
+            showBoard = false; board.invalidate()
             choosing = false
             app.registerRetainedOwner(action, invalidate: { [weak action] in action?.cancel() })
             if attendanceGeneration != app.generation {
@@ -236,7 +245,7 @@ struct AccountProfileBalances: View {
         Group {
             balance("profile_chicken", key: "chickenCount", route: "Credit")
             balance("profile_stars", key: "starCount", route: "Stardust")
-            balance("profile_level", key: "rank", route: "Assets")
+            balance("profile_assets_level", key: "rank", route: "Assets")
         }
     }
     private func balance(_ title: LocalizedStringKey, key: String, route: String) -> some View {

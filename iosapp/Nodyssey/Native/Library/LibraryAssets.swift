@@ -32,24 +32,8 @@ struct LibraryAssetsScreen: View {
             Button(libraryL("attendanceBoard")) { showBoard = true }
         }
         .sheet(isPresented: $showBoard) {
-            NavigationStack { List {
-            Section(libraryL("attendanceBoard")) {
-                NativeStoreStatus(style: .plain, store: board) { action.run { await loadBoard() } }
-                ForEach(Array((board.value.array ?? []).enumerated()), id: \.offset) { _, row in
-                    HStack {
-                        if let uid = row["uid"]?.int, uid > 0 {
-                            Button(row["name"]?.string ?? String(uid)) { showBoard = false; app.open("UserSpace", ["uid": .integer(uid)]) }
-                        } else { Text(row["name"]?.string ?? libraryL("unknown")) }
-                        Spacer()
-                        Text(libraryScalar(row["gain"]))
-                        if let time = row["timeText"]?.string { Text(time).font(.caption) }
-                    }
-                }
-                LibraryPageControls(page: boardPage, total: nil, hasNext: !(board.value.array ?? []).isEmpty, busy: board.isLoading) { boardPage = $0 }
-            }
-            }.navigationTitle(libraryL("attendanceBoard"))
-                .toolbar { Button(libraryL("done")) { showBoard = false } }
-                .task(id: "\(app.generation)-\(boardPage)") { await loadBoard() }
+            LibraryAttendanceBoard(board: board, boardPage: $boardPage, showBoard: $showBoard) {
+                action.run { await loadBoard() }
             }
         }
         .navigationTitle(libraryL("assets"))
@@ -85,6 +69,39 @@ struct LibraryAssetsScreen: View {
         }
         .onDisappear { action.cancel() }
     }
+    private func loadBoard() async { await board.load(app, "attendance.board", ["page": .integer(boardPage)]) }
+}
+
+struct LibraryAttendanceBoard: View {
+    @EnvironmentObject private var app: NativeAppModel
+    @ObservedObject var board: NativeStore
+    @Binding var boardPage: Int64
+    @Binding var showBoard: Bool
+    let retry: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    NativeStoreStatus(style: .plain, store: board) { retry() }
+                    ForEach(Array((board.value.array ?? []).enumerated()), id: \.offset) { _, row in
+                        HStack {
+                            if let uid = row["uid"]?.int, uid > 0 {
+                                Button(row["name"]?.string ?? String(uid)) { showBoard = false; app.open("UserSpace", ["uid": .integer(uid)]) }
+                            } else { Text(row["name"]?.string ?? libraryL("unknown")) }
+                            Spacer()
+                            Text(libraryScalar(row["gain"]))
+                            if let time = row["timeText"]?.string { Text(time).font(.caption) }
+                        }
+                    }
+                    LibraryPageControls(page: boardPage, total: nil, hasNext: !(board.value.array ?? []).isEmpty, busy: board.isLoading) { boardPage = $0 }
+                }
+            }.navigationTitle(libraryL("attendanceBoard"))
+                .toolbar { Button(libraryL("done")) { showBoard = false } }
+                .task(id: "\(app.generation)-\(boardPage)") { await loadBoard() }
+        }
+    }
+
     private func loadBoard() async { await board.load(app, "attendance.board", ["page": .integer(boardPage)]) }
 }
 

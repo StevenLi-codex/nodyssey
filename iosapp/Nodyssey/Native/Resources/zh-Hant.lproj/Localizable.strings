@@ -933,7 +933,7 @@
 "profile_chicken" = "雞腿";
 "profile_edit" = "編輯個人主頁";
 "profile_guest_benefit_attendance" = "簽到雞腿";
-"profile_guest_benefit_attendance_hint" = "每日 6–7 支";
+"profile_guest_benefit_attendance_hint" = "每日簽到領雞腿";
 "profile_guest_benefit_messages" = "通知私訊";
 "profile_guest_benefit_messages_hint" = "@我即時達";
 "profile_guest_benefit_post" = "發文回覆";
@@ -948,7 +948,7 @@
 "profile_section_settings" = "設定與其他";
 "profile_session_active" = "%1$@ 登入工作階段有效";
 "profile_sign_in" = "登入 %1$@";
-"profile_sign_in_hint" = "在內建瀏覽器中完成，應用程式不保存你的密碼";
+"profile_sign_in_hint" = "可用論壇帳號或網頁登入";
 "profile_signed_out_body" = "訪客只能看文，登入後才能參與社群。";
 "profile_signed_out_title" = "登入 %1$@，解鎖完整體驗";
 "profile_space" = "我的主頁";
@@ -1201,7 +1201,7 @@
 "sign_in_subtitle" = "使用論壇帳號登入，密碼只傳送到論壇伺服器，不經過第三方。";
 "sign_in_terms" = "登入即表示同意《服務條款》與《隱私協議》";
 "sign_in_title" = "登入 %1$@";
-"sign_in_use_web" = "改用網頁登入";
+"sign_in_use_web" = "前往網頁登入、註冊或找回密碼";
 "sign_in_verify_brand" = "Cloudflare Turnstile";
 "sign_in_verify_expired" = "驗證已過期，請重新驗證";
 "sign_in_verify_not_required" = "本次無需人機驗證";
@@ -1583,3 +1583,7 @@
 "vote_voters_collapse" = "收合投票人";
 "vote_voters_expand" = "檢視投票的 %1$d 人";
 "vote_voters_more" = "載入更多";
+"block_add_rule" = "新增標題封鎖規則";
+"block_remove_rule" = "移除標題封鎖規則";
+"block_stop_showing" = "停止顯示被封鎖內容";
+"profile_assets_level" = "資產 · 等級";

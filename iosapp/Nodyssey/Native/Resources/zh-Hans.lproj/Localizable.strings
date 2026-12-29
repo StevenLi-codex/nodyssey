@@ -160,7 +160,7 @@
 "account_telegram_section" = "Telegram";
 "account_telegram_still_unbound" = "还未检测到绑定，在网页完成后再刷新试试";
 "account_telegram_title" = "Telegram 提醒";
-"account_telegram_unbind" = "解绑";
+"account_telegram_unbind" = "解除绑定";
 "account_telegram_unbind_body" = "解绑后将立即停止向 %1$@ 转发未读提醒；可随时重新绑定。";
 "account_telegram_unbind_confirm" = "确认解绑";
 "account_telegram_unbind_title" = "解除 Telegram 绑定？";
@@ -933,7 +933,7 @@
 "profile_chicken" = "鸡腿";
 "profile_edit" = "编辑个人主页";
 "profile_guest_benefit_attendance" = "签到鸡腿";
-"profile_guest_benefit_attendance_hint" = "每日 6–7 个";
+"profile_guest_benefit_attendance_hint" = "每日签到领鸡腿";
 "profile_guest_benefit_messages" = "通知私信";
 "profile_guest_benefit_messages_hint" = "@我即时达";
 "profile_guest_benefit_post" = "发帖回复";
@@ -948,7 +948,7 @@
 "profile_section_settings" = "设置与其他";
 "profile_session_active" = "%1$@ 登录会话有效";
 "profile_sign_in" = "登录 %1$@";
-"profile_sign_in_hint" = "在内置浏览器中完成，应用不保存你的密码";
+"profile_sign_in_hint" = "可用论坛账号或网页登录";
 "profile_signed_out_body" = "游客只能看帖，登录后才能参与社区。";
 "profile_signed_out_title" = "登录 %1$@，解锁完整体验";
 "profile_space" = "我的主页";
@@ -1201,7 +1201,7 @@
 "sign_in_subtitle" = "使用论坛账号登录，密码只发送到论坛服务器，不经过第三方。";
 "sign_in_terms" = "登录即表示同意《服务条款》与《隐私协议》";
 "sign_in_title" = "登录 %1$@";
-"sign_in_use_web" = "改用网页登录";
+"sign_in_use_web" = "去网页登录、注册或找回密码";
 "sign_in_verify_brand" = "Cloudflare Turnstile";
 "sign_in_verify_expired" = "验证已过期，请重新验证";
 "sign_in_verify_not_required" = "本次无需人机验证";
@@ -1583,3 +1583,7 @@
 "vote_voters_collapse" = "收起投票人";
 "vote_voters_expand" = "查看投票的 %1$d 人";
 "vote_voters_more" = "加载更多";
+"block_add_rule" = "添加标题屏蔽规则";
+"block_remove_rule" = "移除标题屏蔽规则";
+"block_stop_showing" = "停止显示被屏蔽内容";
+"profile_assets_level" = "资产 · 等级";

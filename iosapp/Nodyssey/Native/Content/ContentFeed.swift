@@ -1204,8 +1204,8 @@ struct ContentSearch: View {
             catch { historyCommand.failure = error as? NativeFailure ?? .init(code: "INTERNAL", message: "Operation could not be completed.") }
         }
         .onChange(of: query) { value in if value.isEmpty { submitted = "" } }
-        .confirmationDialog(String(localized: "content.clearHistory", table: "Content"), isPresented: $clearHistory) {
-            Button(String(localized: "content.confirm", table: "Content"), role: .destructive) {
+        .confirmationDialog(CT(target == "USERS" ? "users" : "posts"), isPresented: $clearHistory, titleVisibility: .visible) {
+            Button(String(localized: "content.clearHistory", table: "Content"), role: .destructive) {
                 historyCommand.run(app) { _ = try await app.request("search.history.clear", ["target": .string(target)]) }
             }
             Button(String(localized: "content.cancel", table: "Content"), role: .cancel) { }

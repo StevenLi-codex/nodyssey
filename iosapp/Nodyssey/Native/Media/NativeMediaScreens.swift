@@ -242,7 +242,7 @@ private struct MediaHostConfiguration: View {
         }
         .onDisappear { action.cancel(); draft = nil }
         .confirmationDialog(MediaL.text("clearSecrets"), isPresented: $clearConfirmation, titleVisibility: .visible) {
-            Button(MediaL.text("save"), role: .destructive) { save() }
+            Button(MediaL.text("clearAndSave"), role: .destructive) { save() }
         }
         .confirmationDialog(MediaL.text("disconnectConfirm"), isPresented: $showDisconnect, titleVisibility: .visible) {
             Button(MediaL.text("disconnect"), role: .destructive) {

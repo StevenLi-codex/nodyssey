@@ -27,6 +27,7 @@
 "remoteImageDeleted" = "Image deleted from the host";
 "uploadOnly" = "This provider supports uploading only; no remote listing, deletion, or non-upload connection test is available.";
 "disconnect" = "Disconnect";
+"clearAndSave" = "Clear selected credentials and save";
 "clearSecrets" = "Clear the selected saved credentials?";
 "disconnectConfirm" = "Remove this host’s stored connection credentials?";
 "saved" = "Saved and read back";

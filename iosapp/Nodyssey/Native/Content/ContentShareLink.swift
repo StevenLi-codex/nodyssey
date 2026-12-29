@@ -9,7 +9,7 @@ struct ContentShareLink: View {
     let page: Int64
     var floor: String? = nil
     /// Parent must pass the actual loaded DTO + title at a floor action; never fetch a second copy.
-    /// Omitting this retains link sharing and visibly explains why image sharing is unavailable.
+    /// Without a specific loaded floor, only the link has an unambiguous target.
     var shareContext: FloorShareContext? = nil
     @StateObject private var site = NativeStore()
     @StateObject private var imageSession = FloorShareSession()
@@ -29,11 +29,15 @@ struct ContentShareLink: View {
     var body: some View {
         Group {
             if let url {
-                Menu {
+                if shareContext != nil {
+                    Menu {
+                        ShareLink(copy.link, item: url)
+                        Button(copy.image, action: prepareImage)
+                            .accessibilityIdentifier("sharing.floorImage")
+                    } label: { Label(copy.share, systemImage: "square.and.arrow.up") }
+                } else {
                     ShareLink(copy.link, item: url)
-                    Button(copy.image, action: prepareImage)
-                        .accessibilityIdentifier("sharing.floorImage")
-                } label: { Label(copy.share, systemImage: "square.and.arrow.up") }
+                }
             } else if let failure = site.failure {
                 NativeFailureView(failure: failure, retry: { retry += 1 })
             } else if site.value != .null {
