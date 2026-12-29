@@ -711,7 +711,9 @@ struct ContentPagedList: View {
                 }
                 loadState("append", proxy: proxy)
                 loadState("refresh", proxy: proxy)
-                if operation != "feed", let total = store.value.nativeInt("totalPages") { Text("\(total)").accessibilityLabel(Text(String(localized: "content.totalPages", table: "Content"))) }
+                if operation != "feed", let total = store.value.nativeInt("totalPages") {
+                    Text(String(format: String(localized: "content.totalPages", table: "Content"), total))
+                }
               }
               .listRowBackground(NativePageSurface(canvas: true))
             }

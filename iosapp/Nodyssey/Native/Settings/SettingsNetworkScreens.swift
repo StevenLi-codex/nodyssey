@@ -77,8 +77,13 @@ struct SettingsProxyScreen: View {
                     if let connected = result["connected"]?.bool {
                         if connected { Label("proxy_test_success", systemImage: "checkmark.circle") }
                         else {
-                            settingsText("native_settings_probe_failed").foregroundStyle(.red)
-                            if let kind = result["kind"]?.string { Text(verbatim: kind).font(.caption) }
+                            let kind = result["kind"]?.string
+                            settingsText(settingsProbeFailureKey(kind)).foregroundStyle(.red)
+                            if let kind, !kind.isEmpty {
+                                DisclosureGroup("diagnostic_details") {
+                                    Text(verbatim: kind).font(.caption).textSelection(.enabled)
+                                }
+                            }
                         }
                     }
                 }
@@ -230,10 +235,9 @@ struct SettingsDohScreen: View {
 struct SettingsNetworkScreen: View {
     var body: some View {
         NativeCardForm {
-            Section { settingsText("native_settings_diagnostics_limit") }
             Section {
-                SettingsRouteRow(title: "proxy_test", route: "ProxySettings")
-                SettingsRouteRow(title: "doh_test", route: "DohSettings")
+                SettingsRouteRow(title: "native_settings_proxy_setup_test", route: "ProxySettings")
+                SettingsRouteRow(title: "native_settings_doh_setup_test", route: "DohSettings")
                 settingsText("native_settings_probe_scope").font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle("network_check_title")

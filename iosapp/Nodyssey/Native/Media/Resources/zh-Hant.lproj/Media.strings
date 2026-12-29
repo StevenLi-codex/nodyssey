@@ -25,7 +25,7 @@
 "testingConnection" = "正在測試連線…";
 "connectionSucceeded" = "連線成功";
 "remoteImageDeleted" = "圖片已從圖床刪除";
-"uploadOnly" = "此服務商僅支援上傳，不支援遠端圖庫、刪除或不上傳的連線測試。";
+"uploadOnly" = "僅可上傳，不能瀏覽、刪除或單獨測試連線";
 "disconnect" = "中斷連線";
 "clearAndSave" = "清除所選憑證並儲存";
 "clearSecrets" = "清除所選已儲存憑證？";
@@ -155,7 +155,7 @@
 "uploadAPI" = "上傳介面";
 "urlPathHelp" = "使用句點存取回應欄位，例如 data.url。";
 "galleryDone" = "完成";
-"galleryConnected" = "連線成功 · 已讀取 %lld 張圖片";
+"galleryConnected" = "連線成功";
 "galleryHeading" = "圖庫 · %lld 張圖片";
 "galleryHelp" = "圖片儲存在你的圖床中。點一下圖片右側的更多按鈕即可管理圖片。";
 "galleryImageActions" = "%@ 的操作";
@@ -165,3 +165,4 @@
 "galleryDeleting" = "正在刪除圖片…";
 "galleryDeleted" = "已刪除 %@";
 "galleryDeleteUnverified" = "圖庫中仍有這張圖片。請重新整理圖庫，確認是否已刪除。";
+"galleryFilteredHeading" = "圖庫 · %lld/%lld 張圖片";

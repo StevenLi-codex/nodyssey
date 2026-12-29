@@ -25,7 +25,7 @@
 "testingConnection" = "Testing connection…";
 "connectionSucceeded" = "Connection successful";
 "remoteImageDeleted" = "Image deleted from the host";
-"uploadOnly" = "This provider supports uploading only; no remote listing, deletion, or non-upload connection test is available.";
+"uploadOnly" = "Upload only. Browsing, deleting and separate connection tests are unavailable.";
 "disconnect" = "Disconnect";
 "clearAndSave" = "Clear selected credentials and save";
 "clearSecrets" = "Clear the selected saved credentials?";
@@ -155,7 +155,7 @@
 "uploadAPI" = "Upload endpoint";
 "urlPathHelp" = "Use dots to access response fields, for example data.url.";
 "galleryDone" = "Done";
-"galleryConnected" = "Connected · %lld images retrieved";
+"galleryConnected" = "Connected";
 "galleryHeading" = "Gallery · %lld images";
 "galleryHelp" = "Images are stored on your image host. Open the More menu next to an image to manage it.";
 "galleryImageActions" = "Actions for %@";
@@ -165,3 +165,4 @@
 "galleryDeleting" = "Deleting image…";
 "galleryDeleted" = "Deleted %@";
 "galleryDeleteUnverified" = "The image is still listed. Refresh the gallery to check whether it was deleted.";
+"galleryFilteredHeading" = "Gallery · %lld of %lld images";

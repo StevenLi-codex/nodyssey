@@ -61,7 +61,11 @@ struct AccountSignInScreen: View {
                 }
                 .nativePrimaryAction()
                 .accessibilityIdentifier("native.signin.submit").disabled(!auth.form.canSubmit)
-                if auth.form.challenge != nil { Button("action_cancel") { cancelAuth() } }
+                if auth.form.challenge != nil {
+                    Button { cancelAuth() } label: {
+                        Text("action_cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                    }
+                }
                 panel {
                     Button { openBrowser(.login) } label: {
                         Label("sign_in_use_web", systemImage: "safari")
@@ -70,13 +74,17 @@ struct AccountSignInScreen: View {
                     }
                     if oneTapAvailable {
                         Divider()
-                        Button { openBrowser(.oneTapLogin) } label: { Text("native.account.one_tap", tableName: "Account") }
-                            .frame(minHeight: 44)
+                        Button { openBrowser(.oneTapLogin) } label: {
+                            Text("native.account.one_tap", tableName: "Account")
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
                     }
                 }.disabled(auth.form.busy)
-                Button("sign_in_terms") { app.open("Privacy") }
-                    .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 44)
-                    .disabled(auth.form.busy)
+                Button { app.open("Privacy") } label: {
+                    Text("sign_in_terms").font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }.disabled(auth.form.busy)
             }.padding(NativeUI.Gap.section)
         }
         .scrollDismissesKeyboard(.interactively)

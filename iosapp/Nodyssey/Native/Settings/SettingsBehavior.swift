@@ -1,6 +1,17 @@
 import Foundation
 import NodysseyNativeCore
 
+func settingsProbeFailureKey(_ kind: String?) -> String {
+    switch kind {
+    case "DNS": return "native_settings_probe_dns"
+    case "TIMEOUT": return "native_settings_probe_timeout"
+    case "CONNECTION": return "native_settings_probe_connection"
+    case "TLS": return "native_settings_probe_tls"
+    case "SOCKS_AUTHENTICATION": return "native_settings_probe_socks_authentication"
+    default: return "native_settings_probe_failed"
+    }
+}
+
 struct SettingsReleaseNotes: Identifiable {
     let id: String
     let version: String

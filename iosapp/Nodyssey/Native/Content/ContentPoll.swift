@@ -39,10 +39,16 @@ struct ContentPollView: View {
                                 guard app.isSignedIn else { app.showSignIn(); return }
                                 selection.toggle(item.id, multiple: store.value.nativeBool("multiple") == true)
                             } label: {
-                                Label(item.value.nativeString("text") ?? "", systemImage: selection.ids.contains(item.id) || item.value.nativeBool("voted") == true ? "checkmark.circle.fill" : "circle")
+                                HStack {
+                                    Label(item.value.nativeString("text") ?? "", systemImage: selection.ids.contains(item.id) || item.value.nativeBool("voted") == true ? "checkmark.circle.fill" : "circle")
+                                    Spacer()
+                                    if let count = item.value.nativeInt("count") {
+                                        Text("\(count)").foregroundStyle(.primary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
                             }.disabled(locked || hasVoted || !canMutate)
-                            Spacer()
-                            if let count = item.value.nativeInt("count") { Text("\(count)") }
                             if store.value.nativeBool("isPublic") == true {
                                 Button { voters = ContentPollItem(id: item.id) } label: { Image(systemName: "person.2") }
                                     .accessibilityLabel(Text(String(localized: "content.voters", table: "Content")))

@@ -25,7 +25,7 @@
 "testingConnection" = "正在测试连接…";
 "connectionSucceeded" = "连接成功";
 "remoteImageDeleted" = "图片已从图床删除";
-"uploadOnly" = "此服务商仅支持上传，不支持远端图库、删除或不上传的连接测试。";
+"uploadOnly" = "仅可上传，不能浏览、删除或单独测试连接";
 "disconnect" = "断开连接";
 "clearAndSave" = "清除所选凭证并保存";
 "clearSecrets" = "清除所选已保存凭证？";
@@ -155,7 +155,7 @@
 "uploadAPI" = "上传接口";
 "urlPathHelp" = "使用点号访问响应字段，例如 data.url。";
 "galleryDone" = "完成";
-"galleryConnected" = "连接成功 · 已读取 %lld 张图片";
+"galleryConnected" = "连接成功";
 "galleryHeading" = "图库 · %lld 张图片";
 "galleryHelp" = "图片存储在你的图床中。点按图片右侧的更多按钮可管理图片。";
 "galleryImageActions" = "%@ 的操作";
@@ -165,3 +165,4 @@
 "galleryDeleting" = "正在删除图片…";
 "galleryDeleted" = "已删除 %@";
 "galleryDeleteUnverified" = "图库中仍有这张图片。请刷新图库，确认是否已删除。";
+"galleryFilteredHeading" = "图库 · %lld/%lld 张图片";

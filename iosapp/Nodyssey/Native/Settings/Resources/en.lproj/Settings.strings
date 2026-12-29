@@ -7,7 +7,6 @@
 "native_settings_show_blocked" = "Temporarily show blocked content";
 "native_settings_account_preferences" = "Account preferences and home boards";
 "native_settings_bookmarks" = "Bookmarks and offline reading";
-"native_settings_history" = "Reading history";
 "native_settings_image_host" = "Image hosts";
 "native_settings_stickers" = "Sticker management";
 "native_settings_clipboard_limit" = "The clipboard is never read automatically.";
@@ -22,7 +21,6 @@
 "native_settings_probe_failed" = "Connection test failed";
 "native_settings_restore_resolvers" = "Restore missing built-in resolvers";
 "native_settings_record_types_limit" = "The system chooses A/AAAA record types on this platform. The app cannot disable IPv6 lookups independently.";
-"native_settings_diagnostics_limit" = "Network self-check offers proxy connection and DoH lookup tests.";
 "native_settings_probe_scope" = "Tests make real network requests and check only that specific service.";
 "native_settings_notification_limit" = "Background notifications are not available on iOS yet.";
 "native_settings_permission_unknown" = "Unknown";
@@ -50,3 +48,11 @@
 "native_settings_guide_settings" = "Manage appearance, language and networking in Settings.";
 "native_settings_unsaved" = "Unsaved changes";
 "native_settings_other_value" = "Other";
+"native_settings_proxy_setup_test" = "Proxy settings and test";
+"native_settings_doh_setup_test" = "DoH settings and test";
+"native_settings_probe_dns" = "Could not resolve the host name.";
+"native_settings_probe_connection" = "Could not connect to the proxy or target server.";
+"native_settings_probe_timeout" = "Connection timed out. Try again later.";
+"native_settings_probe_tls" = "Could not establish a secure connection.";
+"native_settings_probe_socks_authentication" = "Proxy authentication failed. Check your username and password.";
+"native_settings_apply_color" = "Apply color";

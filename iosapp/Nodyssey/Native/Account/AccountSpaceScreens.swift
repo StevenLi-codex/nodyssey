@@ -326,12 +326,12 @@ struct AccountPostPage: View {
             HStack(spacing: NativeUI.Gap.item) {
                 Button { requested = max(1, page.page - 1) } label: {
                     Image(systemName: "chevron.left").frame(width: 44, height: 44)
-                }.buttonStyle(.plain).accessibilityLabel(Text("action_back"))
+                }.buttonStyle(.plain).accessibilityLabel(Text("page_jump_previous"))
                     .disabled(page.page <= 1 || loading)
                 Text(String(page.page)).font(.subheadline.weight(.semibold).monospacedDigit())
                 Button { requested = page.page + 1 } label: {
                     Image(systemName: "chevron.right").frame(width: 44, height: 44)
-                }.buttonStyle(.plain).accessibilityLabel(Text("action_more"))
+                }.buttonStyle(.plain).accessibilityLabel(Text("page_jump_next"))
                     .disabled(!page.hasNext || loading)
                 Spacer(minLength: 0)
                 TextField(String(localized: "native.account.page", table: "Account"), text: $jump)
@@ -399,10 +399,8 @@ struct AccountSpacePostCard: View {
             HStack(spacing: NativeUI.Gap.item) {
                 if let floor = floorText {
                     Text(floor)
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.tint)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(.tint.opacity(NativeUI.tintFill)))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
                         .accessibilityLabel(Text(String(localized: "native.account.floor_label", table: "Account") + " " + floor))
                 }
                 Spacer(minLength: 0)
@@ -414,13 +412,9 @@ struct AccountSpacePostCard: View {
                 .font(.body.weight(.semibold)).foregroundStyle(.primary)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             if let excerpt = value.nativeString("excerpt"), !excerpt.isEmpty {
-                HStack(alignment: .top, spacing: NativeUI.Gap.item) {
-                    Capsule().fill(.tint.opacity(0.55)).frame(width: 3)
-                        .accessibilityHidden(true)
-                    Text(excerpt)
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                }
+                Text(excerpt)
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .lineLimit(4).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

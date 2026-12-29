@@ -285,6 +285,12 @@ try await realPresetReceiptTests()
 keywordEditedDraftTest()
 keywordUnchangedDraftTest()
 keywordReenteredDraftTest()
+for kind in ["DNS", "TIMEOUT", "CONNECTION", "TLS", "SOCKS_AUTHENTICATION"] {
+    check(settingsProbeFailureKey(kind) == "native_settings_probe_" + kind.lowercased(), "localized proxy failure: \(kind)")
+}
+for kind in [nil, "OTHER", "FUTURE_ERROR"] {
+    check(settingsProbeFailureKey(kind) == "native_settings_probe_failed", "unknown failures must not surface raw codes")
+}
 try secretPatchTests()
 try dohSelectionTests()
 staleCompletionTests()

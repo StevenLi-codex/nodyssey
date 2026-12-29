@@ -86,7 +86,7 @@ struct ContentPostRow: View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
             if summary.nativeBool("isPinned") == true {
                 HStack(spacing: NativeUI.Gap.item) {
-                    Image(systemName: "pin.fill").foregroundStyle(.tint)
+                    Image(systemName: "pin.fill").foregroundStyle(.secondary)
                         .accessibilityLabel(Text(String(localized: "content.pinned", table: "Content")))
                     Text(summary.nativeString("title") ?? "")
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
@@ -157,7 +157,7 @@ struct ContentPostRow: View {
     }
     @ViewBuilder private func board(_ summary: JSONValue) -> some View {
         if let category = summary.nativeString("categoryTitle"), !category.isEmpty {
-            Text(category).fontWeight(.medium).foregroundStyle(.tint)
+            Text(category).fontWeight(.medium).foregroundStyle(.secondary)
         }
     }
     @ViewBuilder private func replies(_ summary: JSONValue) -> some View {
@@ -173,10 +173,10 @@ struct ContentPostBadges: View {
     let summary: JSONValue
     var body: some View {
         if summary.nativeBool("isPinned") == true {
-            Image(systemName: "pin.fill").foregroundStyle(.tint).accessibilityLabel(Text("post_badge_pinned"))
+            Image(systemName: "pin.fill").foregroundStyle(.secondary).accessibilityLabel(Text("post_badge_pinned"))
         }
         if summary.nativeBool("isAwarded") == true {
-            Image(systemName: "rosette").foregroundStyle(.tint).accessibilityLabel(Text("post_badge_awarded"))
+            Image(systemName: "rosette").foregroundStyle(.secondary).accessibilityLabel(Text("post_badge_awarded"))
         }
         if summary.nativeBool("isLocked") == true {
             Image(systemName: "lock.fill").accessibilityLabel(Text(String(localized: "content.locked", table: "Content")))
@@ -206,7 +206,7 @@ struct ContentSearchPostRow: View {
             .background(NativeUI.reading).contentShape(Rectangle())
     }
     @ViewBuilder private func metadata(_ summary: JSONValue) -> some View {
-        if let board = summary.nativeString("categoryTitle") { Text(board).foregroundStyle(.tint) }
+        if let board = summary.nativeString("categoryTitle") { Text(board).foregroundStyle(.secondary) }
         Text(summary.nativeString("authorName") ?? "")
         if let time = summary.nativeString("lastActiveText") { Text(time) }
         ContentPostBadges(summary: summary)

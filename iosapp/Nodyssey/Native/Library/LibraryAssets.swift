@@ -191,7 +191,11 @@ struct LibraryLedgerRow: View {
             LibraryField(label: "balanceAfter", value: row["balanceAfter"])
             if let peer = row["peerUid"]?.int, peer > 0 { Button("\(libraryL("member")) #\(peer)") { app.open("UserSpace", ["uid": .integer(peer)]) } }
             if let date = row["createdAtMillis"]?.int { Text(Date(timeIntervalSince1970: Double(date) / 1000), style: .date).font(.caption) }
-            if let raw = row["rawType"]?.string { Text(raw).font(.caption) }
+            if let raw = row["rawType"]?.string, !raw.isEmpty {
+                DisclosureGroup("diagnostic_details") {
+                    Text(verbatim: raw).font(.caption).textSelection(.enabled)
+                }
+            }
         }
     }
 }

@@ -109,8 +109,6 @@ struct SettingsSupportScreen: View {
             Text("action_sort").font(.headline)
             settingsText("native_settings_help_library").font(.footnote).foregroundStyle(.secondary)
             Divider().opacity(0.45)
-            SettingsRouteRow(title: "native_settings_bookmarks", route: "Bookmarks")
-            Divider().opacity(0.45)
             SettingsRouteRow(title: "keywords_block_title", route: "TitleKeywords", arguments: ["alerts": .bool(false)])
         }
         NativeSectionTitle(Text("help_section_composer"))

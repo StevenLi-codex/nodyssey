@@ -170,20 +170,15 @@ struct AccountProfileScreen: View {
                     ] + webEntries + [
                         .init("profile_tile_block", "hand.raised", "AccountBlockList", ["titles": .bool(false)]),
                         .init("profile_tile_invite", "ticket", "Invite"),
-                        .init("profile_tile_about_community", "info.circle", "AboutCommunity")
-                    ]).modifier(AccountProfileGroupRow())
-                    AccountProfileDirectory(entries: [
                         .init("profile_tile_account", "person.crop.circle", "AccountSettings"),
-                        .init("profile_tile_notifications", "bell", "NotificationSettings"),
-                        .init("profile_tile_theme", "paintpalette", "ThemeSettings"),
-                        .init("profile_tile_about", "info.circle", "AboutApp")
+                        .init("profile_tile_about_community", "info.circle", "AboutCommunity")
                     ]).modifier(AccountProfileGroupRow())
                 } else {
                     AccountProfileWelcome().modifier(AccountProfileGroupRow())
                     VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
-                        AccountProfileBenefit(symbol: "square.and.pencil", title: "profile_guest_benefit_post", subtitle: "profile_guest_benefit_post_hint")
-                        AccountProfileBenefit(symbol: "envelope", title: "profile_guest_benefit_messages", subtitle: "profile_guest_benefit_messages_hint")
-                        AccountProfileBenefit(symbol: "calendar", title: "profile_guest_benefit_attendance", subtitle: "profile_guest_benefit_attendance_hint")
+                        AccountProfileBenefit(symbol: "square.and.pencil", title: "profile_guest_benefit_post")
+                        AccountProfileBenefit(symbol: "envelope", title: "profile_guest_benefit_messages")
+                        AccountProfileBenefit(symbol: "calendar", title: "profile_guest_benefit_attendance")
                     }.modifier(AccountProfileGroupRow())
                     VStack(spacing: NativeUI.Gap.item) {
                         Button { app.showSignIn() } label: {
@@ -198,6 +193,7 @@ struct AccountProfileScreen: View {
                 if !app.isSignedIn { VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                     Text("profile_guest_section").font(.caption).foregroundStyle(.secondary)
                     AccountProfileDirectory(entries: [
+                        .init("profile_tile_history", "clock", "ReadHistory"),
                         .init("profile_tile_award", "book", "Award"),
                         .init("profile_tile_ruling", "checkmark.shield", "Ruling"),
                         .init("profile_tile_lucky", "dice", "Lucky")

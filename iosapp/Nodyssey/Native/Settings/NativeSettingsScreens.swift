@@ -77,8 +77,6 @@ private struct SettingsHomeScreen: View {
                 SettingsToggle(action: action, key: "showBlockedContent", title: "native_settings_show_blocked")
                 SettingsRouteRow(title: "keywords_block_title", route: "TitleKeywords", arguments: ["alerts": .bool(false)])
                 SettingsRouteRow(title: "native_settings_account_preferences", route: "AccountPreferences")
-                SettingsRouteRow(title: "native_settings_bookmarks", route: "Bookmarks")
-                SettingsRouteRow(title: "native_settings_history", route: "ReadHistory")
                 if let limit = app.settings["readHistoryLimit"]?.int {
                     LabeledContent("history_limit_title") {
                         Picker(selection: Binding(get: { limit }, set: { action.setting(app, "readHistoryLimit", .integer($0)) })) {

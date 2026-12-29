@@ -1736,19 +1736,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Total pages"
+            "value": "Total pages: %lld"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "总页数"
+            "value": "共 %lld 页"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "總頁數"
+            "value": "共 %lld 頁"
           }
         }
       }

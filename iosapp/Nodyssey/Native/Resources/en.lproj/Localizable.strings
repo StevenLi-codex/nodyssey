@@ -843,10 +843,10 @@
 "page_jump_latest" = "To the latest";
 "page_jump_latest_read" = "Last read, page %1$d";
 "page_jump_newest" = "Newest";
-"page_jump_next" = "Next";
+"page_jump_next" = "Next page";
 "page_jump_of_total" = "/%1$d";
 "page_jump_page_of" = "Page %1$d of %2$d";
-"page_jump_previous" = "Previous";
+"page_jump_previous" = "Previous page";
 "page_jump_resume_title" = "Last read";
 "page_jump_switch_unit" = "Switch between page and floor";
 "page_jump_title" = "Jump to a page";
@@ -933,11 +933,8 @@
 "profile_chicken" = "Drumsticks";
 "profile_edit" = "Edit your space";
 "profile_guest_benefit_attendance" = "Check-in drumsticks";
-"profile_guest_benefit_attendance_hint" = "Check in daily for chicken legs";
 "profile_guest_benefit_messages" = "Alerts and messages";
-"profile_guest_benefit_messages_hint" = "Mentions reach you";
 "profile_guest_benefit_post" = "Post and reply";
-"profile_guest_benefit_post_hint" = "Join the discussion";
 "profile_guest_section" = "Open to guests too";
 "profile_level" = "Level";
 "profile_level_unknown" = "Lv —";
@@ -953,7 +950,6 @@
 "profile_signed_out_title" = "Sign in to %1$@ for the whole thing";
 "profile_space" = "My space";
 "profile_stars" = "Stardust";
-"profile_tile_about" = "About and feedback";
 "profile_tile_about_community" = "About the forum";
 "profile_tile_account" = "Account";
 "profile_tile_award" = "Editors' picks";
@@ -966,10 +962,8 @@
 "profile_tile_history" = "History";
 "profile_tile_invite" = "Invite code";
 "profile_tile_lucky" = "Lucky draw";
-"profile_tile_notifications" = "Notifications";
 "profile_tile_providers" = "Providers";
 "profile_tile_ruling" = "Moderation log";
-"profile_tile_theme" = "Appearance";
 "profile_tile_topics" = "Topics";
 "profile_tools" = "Community tools";
 "proxy_advanced_hint" = "The app itself only speaks HTTP and SOCKS5. With a client like Clash or mihomo on the phone, open its mixed port there, put 127.0.0.1 and that port here, and let it deal with the node protocol.";
@@ -1587,3 +1581,4 @@
 "block_remove_rule" = "Remove title filter";
 "block_stop_showing" = "Stop showing blocked content";
 "profile_assets_level" = "Assets · Level";
+"diagnostic_details" = "Diagnostic details";

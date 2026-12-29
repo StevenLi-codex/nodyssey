@@ -7,7 +7,6 @@
 "native_settings_show_blocked" = "暫時顯示被封鎖內容";
 "native_settings_account_preferences" = "帳號偏好與首頁版塊";
 "native_settings_bookmarks" = "收藏與離線閱讀";
-"native_settings_history" = "閱讀歷史";
 "native_settings_image_host" = "圖床";
 "native_settings_stickers" = "表情管理";
 "native_settings_clipboard_limit" = "不會自動讀取剪貼簿。";
@@ -22,7 +21,6 @@
 "native_settings_probe_failed" = "連線測試失敗";
 "native_settings_restore_resolvers" = "還原遺失的內建伺服器";
 "native_settings_record_types_limit" = "此平台由系統選擇 A / AAAA 記錄類型，應用程式不能單獨關閉 IPv6 查詢。";
-"native_settings_diagnostics_limit" = "網路自我檢查提供代理連線與 DoH 解析測試。";
 "native_settings_probe_scope" = "測試會發起真實網路請求，僅檢查對應項目。";
 "native_settings_notification_limit" = "iOS 版暫不支援背景通知推送。";
 "native_settings_permission_unknown" = "未知";
@@ -50,3 +48,11 @@
 "native_settings_guide_settings" = "外觀、語言與網路設定在設定中管理。";
 "native_settings_unsaved" = "尚未儲存的變更";
 "native_settings_other_value" = "其他";
+"native_settings_proxy_setup_test" = "代理設定與測試";
+"native_settings_doh_setup_test" = "DoH 設定與測試";
+"native_settings_probe_dns" = "無法解析網域名稱";
+"native_settings_probe_connection" = "無法連線至代理或目標伺服器";
+"native_settings_probe_timeout" = "連線逾時，請稍後重試";
+"native_settings_probe_tls" = "無法建立安全連線";
+"native_settings_probe_socks_authentication" = "代理驗證失敗，請檢查使用者名稱和密碼";
+"native_settings_apply_color" = "套用顏色";

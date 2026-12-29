@@ -86,11 +86,9 @@ struct AccountProfileWelcome: View {
                 .foregroundStyle(.tint).frame(width: 96, height: 96)
                 .background(NativeUI.accent.opacity(NativeUI.tintFill), in: Circle())
                 .accessibilityHidden(true)
-            Text(String(format: String(localized: "profile_signed_out_title"), app.siteName ?? ""))
+            Text(verbatim: app.siteName ?? "Nodyssey")
                 .font(.title3.bold()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                 .padding(.top, 8)
-            Text("profile_signed_out_body").font(.subheadline).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
         }.padding(.vertical, 16).frame(maxWidth: .infinity)
     }
 }
@@ -98,17 +96,13 @@ struct AccountProfileWelcome: View {
 struct AccountProfileBenefit: View {
     let symbol: String
     let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
     var body: some View {
         HStack(spacing: NativeUI.Gap.group) {
             Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
                 .frame(width: 40, height: 40)
                 .background(NativeUI.accent.opacity(NativeUI.tintFill), in: RoundedRectangle(cornerRadius: NativeUI.Radius.tile))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
-                Text(title).font(.subheadline.weight(.medium))
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
-            }.fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
         }.padding(.vertical, 4)
     }
 }
@@ -135,36 +129,53 @@ struct AccountProfileAttendance: View {
         guard attendanceGeneration == app.generation else { return app.isSignedIn ? .unknown : .guest }
         return attendance.presentation(status: status.value, isSignedIn: app.isSignedIn, scope: attendanceScope, now: attendanceNow)
     }
+    private func openBoard() { boardPage = 1; showBoard = true }
+    private var boardLabel: some View {
+        HStack(spacing: NativeUI.Gap.tight) {
+            Text(String(localized: "native.account.attendance_view_board", table: "Account"))
+            Image(systemName: "chevron.right").accessibilityHidden(true)
+        }
+        .font(.caption).foregroundStyle(.tint).fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 44).contentShape(Rectangle())
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
             if app.isSignedIn {
                 NativeStoreStatus(style: .account, store: status) { Task { await status.load(app, "attendance.status") } }
-                HStack(alignment: .center, spacing: NativeUI.Gap.group) {
-                    VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
-                        if case let .reward(gain) = presentation {
-                            Text(String(format: String(localized: "native.account.attendance_reward", table: "Account"), String(gain)))
-                                .font(.subheadline.weight(.semibold))
-                        } else if presentation.isDone {
-                            Text(String(localized: "native.account.attendance_amount_unavailable", table: "Account"))
-                                .font(.subheadline.weight(.semibold))
-                        } else if presentation == .unsigned {
-                            Button("profile_attendance_title") { choosing = true }.disabled(action.blocked || status.isLoading)
-                            Text("profile_attendance_modes").font(.caption).foregroundStyle(.secondary)
-                        } else if status.failure != nil && !status.isLoading {
-                            Text("native.account.attendance_unknown", tableName: "Account").font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            Text("profile_attendance_checking").font(.subheadline).foregroundStyle(.secondary)
+                if presentation.isDone {
+                    Button(action: openBoard) {
+                        HStack(spacing: NativeUI.Gap.group) {
+                            Group {
+                                if case let .reward(gain) = presentation {
+                                    Text(String(format: String(localized: "native.account.attendance_reward", table: "Account"), String(gain)))
+                                } else {
+                                    Text(String(localized: "native.account.attendance_amount_unavailable", table: "Account"))
+                                }
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            boardLabel
                         }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                } else {
+                    HStack(spacing: NativeUI.Gap.group) {
+                        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+                            if presentation == .unsigned {
+                                Button("profile_attendance_title") { choosing = true }.disabled(action.blocked || status.isLoading)
+                                Text("profile_attendance_modes").font(.caption).foregroundStyle(.secondary)
+                            } else if status.failure != nil && !status.isLoading {
+                                Text("native.account.attendance_unknown", tableName: "Account").font(.subheadline).foregroundStyle(.secondary)
+                            } else {
+                                Text("profile_attendance_checking").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Button(action: openBoard) { boardLabel }.buttonStyle(.plain)
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button { boardPage = 1; showBoard = true } label: {
-                        HStack(spacing: NativeUI.Gap.tight) {
-                            Text(String(localized: "native.account.attendance_view_board", table: "Account"))
-                            Image(systemName: "chevron.right").accessibilityHidden(true)
-                        }.font(.caption).fixedSize(horizontal: false, vertical: true)
-                            .padding(.vertical, 8)
-                    }.buttonStyle(.plain).foregroundStyle(.tint)
                 }
                 AccountActionStatus(action: action)
             }

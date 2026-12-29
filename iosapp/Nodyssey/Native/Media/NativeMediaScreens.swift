@@ -162,11 +162,8 @@ private struct MediaHostConfiguration: View {
             if draft != nil {
                 if provider == "CUSTOM" {
                     Section {
-                        VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
-                            Text(MediaL.text("providerUploadOnly")).font(.headline).foregroundStyle(.tint)
-                            Text(MediaL.text("uploadOnly")).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 4)
+                        Text(MediaL.text("uploadOnly"))
+                            .font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 4)
                     }
                 }
                 Section {
@@ -355,6 +352,7 @@ struct MediaHostGallery: View {
     @State private var gifOnly = false
     @State private var pendingDeletion: DeletionPrompt?
     @State private var confirmDelete = false
+    @State private var connectionNotice: UUID?
     @State private var didLoad = false
     @State private var listing = false
     @State private var viewer: MediaImagePresentation?
@@ -383,6 +381,11 @@ struct MediaHostGallery: View {
                 else { Button(MediaL.text("galleryDone")) { dismiss() } }
             }
         }
+        .task(id: connectionNotice) {
+            guard let token = connectionNotice else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            if connectionNotice == token { connectionNotice = nil }
+        }
         .task(id: app.generation) {
             action.cancel()
             images = []
@@ -410,7 +413,7 @@ struct MediaHostGallery: View {
 
     private var managementList: some View {
         List {
-            if testsConnection || action.busy || action.failure != nil || action.notice != nil {
+            if connectionNotice != nil || action.busy || action.failure != nil || action.notice != nil {
                 Section { galleryStatus }
             }
             if didLoad {
@@ -421,7 +424,10 @@ struct MediaHostGallery: View {
                     ForEach(visibleImages) { image in managementRow(image) }
                 } header: {
                     HStack {
-                        Text(MediaL.format("galleryHeading", visibleImages.count))
+                        let visible = visibleImages.count
+                        Text(visible == images.count
+                            ? MediaL.format("galleryHeading", images.count)
+                            : MediaL.format("galleryFilteredHeading", visible, images.count))
                         Spacer(minLength: 8)
                         Text(MediaL.text(provider))
                     }
@@ -452,12 +458,9 @@ struct MediaHostGallery: View {
             } else {
                 NativeFailureView(failure: failure, retry: load)
             }
-        } else if testsConnection && didLoad {
-            Label(MediaL.format("galleryConnected", images.count), systemImage: "checkmark.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .padding(.vertical, 6)
-                .listRowBackground(Color.green.opacity(0.14))
+        } else if connectionNotice != nil {
+            Label(MediaL.text("galleryConnected"), systemImage: "checkmark.circle")
+                .font(.subheadline).foregroundStyle(.secondary)
         }
         if let notice = action.notice {
             Label(notice, systemImage: "checkmark.circle.fill").font(.subheadline)
@@ -539,6 +542,7 @@ struct MediaHostGallery: View {
 
     private func delete(_ prompt: DeletionPrompt) {
         guard service === prompt.service, prompt.generation == app.generation, !action.busy else { return }
+        connectionNotice = nil
         listing = false
         action.run(app) {
             try await prompt.service.deleteConfirmed(prompt.ticket)
@@ -556,12 +560,14 @@ struct MediaHostGallery: View {
     }
     private func load() {
         guard let service, !action.busy else { return }
+        connectionNotice = nil
         listing = true
         action.run(app) {
             let result = try await service.list(provider: provider)
             try Task.checkCancellation()
             images = result
             didLoad = true
+            if testsConnection { connectionNotice = UUID() }
         }
     }
 }

@@ -933,11 +933,8 @@
 "profile_chicken" = "雞腿";
 "profile_edit" = "編輯個人主頁";
 "profile_guest_benefit_attendance" = "簽到雞腿";
-"profile_guest_benefit_attendance_hint" = "每日簽到領雞腿";
 "profile_guest_benefit_messages" = "通知私訊";
-"profile_guest_benefit_messages_hint" = "@我即時達";
 "profile_guest_benefit_post" = "發文回覆";
-"profile_guest_benefit_post_hint" = "參與討論";
 "profile_guest_section" = "訪客也可以用";
 "profile_level" = "等級";
 "profile_level_unknown" = "Lv —";
@@ -953,7 +950,6 @@
 "profile_signed_out_title" = "登入 %1$@，解鎖完整體驗";
 "profile_space" = "我的主頁";
 "profile_stars" = "星辰";
-"profile_tile_about" = "關於與回報";
 "profile_tile_about_community" = "關於社群";
 "profile_tile_account" = "帳號設定";
 "profile_tile_award" = "推薦閱讀";
@@ -966,10 +962,8 @@
 "profile_tile_history" = "瀏覽紀錄";
 "profile_tile_invite" = "邀請碼";
 "profile_tile_lucky" = "幸運抽獎";
-"profile_tile_notifications" = "通知提醒";
 "profile_tile_providers" = "合作商家";
 "profile_tile_ruling" = "管理紀錄";
-"profile_tile_theme" = "主題外觀";
 "profile_tile_topics" = "主題帖";
 "profile_tools" = "社群工具";
 "proxy_advanced_hint" = "App 自己只會說 HTTP 和 SOCKS5。手機上裝了 Clash、mihomo 一類用戶端的話，在那邊開混合連接埠，這裡填 127.0.0.1 和那個連接埠，節點協定交給它處理。";
@@ -1587,3 +1581,4 @@
 "block_remove_rule" = "移除標題封鎖規則";
 "block_stop_showing" = "停止顯示被封鎖內容";
 "profile_assets_level" = "資產 · 等級";
+"diagnostic_details" = "診斷詳情";
