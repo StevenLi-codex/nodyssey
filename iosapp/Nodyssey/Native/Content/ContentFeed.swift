@@ -34,7 +34,7 @@ struct ContentPostList: View {
             homeChrome
             #endif
 
-            NativeStoreStatus(style: .content, store: categories) { retry += 1 }
+            if let failure = categories.failure { NativeFailureView(failure: failure) { retry += 1 } }
             nativeCommandStatus(busy: command.busy, failure: command.failure)
             if app.site.nativeBool("requiresRestart") == true {
                 Text("native_settings_site_pending", tableName: "Settings").font(.caption).foregroundStyle(.secondary)
@@ -122,6 +122,7 @@ struct ContentPostList: View {
                 HStack(spacing: 0) {
                     ContentBoardTabs(categories: homeCategories, selection: boardSelection,
                                      orderedBoards: homeBoardSlugs, motion: boardMotion)
+                        .frame(minHeight: NativeUI.rowHeight)
                     Menu {
                         ForEach((recent.value.array?.compactMap(\.string) ?? []).filter { slug in (categories.value.array ?? []).contains { $0.nativeString("slug") == slug } }, id: \.self) { slug in
                             Button(boardTitle(slug)) { selectBoardFromTap(slug) }
@@ -654,8 +655,15 @@ struct ContentPagedList: View {
             List {
               // Status, empty and pagination rows share the same canvas as post gaps.
               Group {
-                NativeStoreStatus(style: .content, store: store, initialLoading: true, silentRefresh: true) { retry += 1 }
-                nativeCommandStatus(busy: command.busy, failure: command.failure)
+                if let failure = store.failure {
+                    NativeFailureView(failure: failure) { retry += 1 }
+                } else if store.showsInitialPlaceholder && store.value["refresh"]?.nativeString("status") != "Error" {
+                    ForEach(0..<6, id: \.self) { _ in
+                        NativePostSkeleton(search: operation == "search.feed")
+                            .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                    }
+                }
+                nativeCommandStatus(busy: false, failure: command.failure)
                 loadState("prepend", proxy: proxy)
                 switch window {
                 case .failure(let error): NativeFailureView(failure: error as? NativeFailure ?? .init(code: "INVALID_DATA", message: "Invalid paging window"))
@@ -704,10 +712,13 @@ struct ContentPagedList: View {
                                 }
                             }
                     }
-                    if window.rows.isEmpty, store.value != .null, store.value["refresh"]?.nativeString("status") == "NotLoading" {
+                    if window.rows.isEmpty, store.hasValue, store.failure == nil, store.value["refresh"]?.nativeString("status") == "NotLoading" {
                         NativeEmptyView(String(localized: "content.empty", table: "Content"))
                         if let clearSearch { Button("search_clear_query", action: clearSearch).frame(minHeight: 44) }
                     }
+                }
+                if command.busy && store.hasValue && store.value["append"]?.nativeString("status") != "Loading" {
+                    ProgressView().frame(maxWidth: .infinity)
                 }
                 loadState("append", proxy: proxy)
                 loadState("refresh", proxy: proxy)
@@ -1022,7 +1033,7 @@ struct ContentPagedList: View {
     }
     @ViewBuilder private func loadState(_ name: String, proxy: ScrollViewProxy) -> some View {
         let state = store.value[name] ?? .null
-        if state.nativeString("status") == "Loading", name != "refresh", !store.isLoading { ProgressView() }
+        if state.nativeString("status") == "Loading", name != "refresh", store.hasValue { ProgressView() }
         if state.nativeString("status") == "Error", let code = state["error"]?.nativeString("code") {
             NativeFailureView(failure: .init(code: code, message: "Operation could not be completed."), retry: {
                 guard let ticket = owner, owns(ticket) else { return }
@@ -1136,6 +1147,7 @@ struct ContentSearch: View {
             if target == "POSTS" {
                 DisclosureGroup {
                     ContentCategoryPicker(categories: categories.value, selection: $category)
+                        .frame(minHeight: NativeUI.rowHeight)
                     ContentSortPicker(selection: $sort)
                     Button("search_advanced_reset") { category = ""; sort = "POST_TIME" }.frame(minHeight: 44)
                 } label: { Label("search_advanced", systemImage: "line.3.horizontal.decrease") }
@@ -1144,7 +1156,10 @@ struct ContentSearch: View {
             nativeCommandStatus(busy: historyCommand.busy, failure: historyCommand.failure)
             if submitted.isEmpty {
                 List {
-                    NativeStoreStatus(style: .content, store: history) { retry += 1 }
+                    if let failure = history.failure { NativeFailureView(failure: failure) { retry += 1 } }
+                    if history.showsInitialPlaceholder {
+                        ForEach(0..<4, id: \.self) { _ in NativeSkeletonBar(width: 140).frame(minHeight: NativeUI.rowHeight) }
+                    }
                     let entries = (history.value.array ?? []).filter { $0.nativeString("target") == target }
                     ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                         Button {
@@ -1165,7 +1180,7 @@ struct ContentSearch: View {
                             }
                         }
                     }
-                    if entries.isEmpty { NativeEmptyView(String(localized: "content.searchPrompt", table: "Content")) }
+                    if entries.isEmpty && history.hasValue && history.failure == nil { NativeEmptyView(String(localized: "content.searchPrompt", table: "Content")) }
                     if target != "LOCAL", !entries.isEmpty { Button(String(localized: "content.clearHistory", table: "Content"), role: .destructive) { clearHistory = true } }
                 }
             }
@@ -1175,19 +1190,25 @@ struct ContentSearch: View {
             } else {
                 List {
                     if target == "USERS" {
-                        NativeStoreStatus(style: .content, store: users) { retry += 1 }
+                        if let failure = users.failure { NativeFailureView(failure: failure) { retry += 1 } }
+                        if users.showsInitialPlaceholder {
+                            ForEach(0..<4, id: \.self) { _ in HStack { NativeSkeletonBar(width: 40, height: 40).clipShape(Circle()); NativeSkeletonBar(width: 108) } }
+                        }
                         ForEach(userRows) { row in
                             Button { app.open("UserSpace", ["uid": .integer(row.id)]) } label: {
                                 ContentSearchUserRow(value: row.value, query: submitted)
                             }
                         }
-                        if users.value.array?.isEmpty == true { noResults }
+                        if users.failure == nil && users.value.array?.isEmpty == true { noResults }
                     } else {
-                        NativeStoreStatus(style: .content, store: local) { retry += 1 }
+                        if let failure = local.failure { NativeFailureView(failure: failure) { retry += 1 } }
+                        if local.showsInitialPlaceholder {
+                            ForEach(0..<4, id: \.self) { _ in NativePostSkeleton(search: true) }
+                        }
                         ForEach(localRows) { row in
                             Button { app.open("PostDetail", ["postId": .integer(row.id), "preview": row.value["summary"] ?? .null]) } label: { ContentSearchPostRow(value: row.value, query: submitted) }
                         }
-                        if local.value.array?.isEmpty == true { noResults }
+                        if local.failure == nil && local.value.array?.isEmpty == true { noResults }
                     }
                 }
             }

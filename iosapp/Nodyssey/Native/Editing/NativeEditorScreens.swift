@@ -139,7 +139,7 @@ private struct EditorHost: View {
             }
             if !model.ready {
                 if let failure = model.failure { NativeFailureView(failure: failure, retry: { Task { await model.load() } }) }
-                else { ProgressView() }
+                else if !isMessage { ProgressView() }
             }
             if let failure = model.failure, model.ready { NativeFailureView(failure: failure) }
             if session.pendingRestore != nil {
@@ -181,6 +181,7 @@ private struct EditorHost: View {
                 }
             } else if isMessage {
                 messageBar
+                    .layoutPriority(1)
             } else {
                 composerField
             }
@@ -290,7 +291,8 @@ private struct EditorHost: View {
 
     // iNod MessageComposer (MIT © 2026 chentyke), using our marked-text owner.
     private var messageBar: some View {
-        EditorReplyBar(empty: session.body.text.isEmpty, loading: !model.ready && model.failure == nil,
+        // Keep the disabled send button in place while the editor prepares.
+        EditorReplyBar(empty: session.body.text.isEmpty, loading: false,
                        placeholder: EL("messages")) {
             Menu {
                 Button(EL("IMAGE")) { model.focus.handoff { showPhotos = true } }

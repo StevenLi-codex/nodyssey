@@ -48,10 +48,11 @@ struct NativeImageHostScreen: View {
     private var providers: [MediaRows] { MediaRows.from(capabilities.value["imageHosts"]?.array ?? [], key: "provider") }
     var body: some View {
         VStack(spacing: 0) {
-            if let failure = capabilities.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
-            if let failure = current.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
-            if providers.isEmpty && capabilities.failure == nil { ProgressView() }
-            else {
+            let failure = capabilities.failure ?? current.failure
+            if let failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
+            if capabilities.hasValue && current.hasValue && providers.isEmpty && failure == nil {
+                NativeEmptyView(CT("empty"))
+            } else if !providers.isEmpty && current.hasValue {
                 let active = current.value["provider"]?.string
                 HStack(spacing: NativeUI.Gap.group) {
                     Image(systemName: "photo.on.rectangle.angled")
@@ -92,6 +93,18 @@ struct NativeImageHostScreen: View {
                     MediaHostConfiguration(provider: selected, capability: capability.value,
                                            selected: active == selected).id(selected)
                 }
+            } else if failure == nil {
+                HStack(spacing: NativeUI.Gap.group) {
+                    NativeSkeletonBar(width: 38, height: 38)
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.micro) {
+                        NativeSkeletonBar(width: 130, height: 20)
+                        NativeSkeletonBar(width: 76, height: 14)
+                    }
+                    Spacer()
+                }.padding(.horizontal, NativeFeedLayout.horizontalInset)
+                    .padding(.top, NativeUI.Gap.section).padding(.bottom, NativeUI.Gap.compact)
+                NativeSkeletonBar(height: 48).padding(.horizontal, NativeFeedLayout.horizontalInset)
+                NativeCardForm { MediaHostFieldsSkeleton() }
             }
         }
         .sheet(isPresented: $choosingProvider) {
@@ -142,6 +155,25 @@ struct NativeImageHostScreen: View {
     }
 }
 
+private struct MediaHostFieldsSkeleton: View {
+    var custom = false
+    var endpoint = true
+    var body: some View {
+        Section {
+            ForEach(0..<(custom ? 8 : endpoint ? 2 : 1), id: \.self) { _ in
+                HStack(spacing: NativeUI.Gap.section) {
+                    NativeSkeletonBar(width: 76)
+                    NativeSkeletonBar(height: 22)
+                }.frame(minHeight: NativeUI.rowHeight)
+            }
+        } header: { NativeSkeletonBar(width: 90, height: 12) }
+        Section {
+            NativeSkeletonBar(height: NativeUI.rowHeight)
+            NativeSkeletonBar(height: NativeUI.rowHeight)
+        }
+    }
+}
+
 private struct MediaHostConfiguration: View {
     let provider: String
     let capability: JSONValue
@@ -158,7 +190,9 @@ private struct MediaHostConfiguration: View {
     var body: some View {
         NativeCardForm {
             if let failure = store.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
-            if store.isLoading { ProgressView() }
+            if draft == nil && store.failure == nil {
+                MediaHostFieldsSkeleton(custom: provider == "CUSTOM", endpoint: capability["needsSiteUrl"]?.bool == true)
+            }
             if draft != nil {
                 if provider == "CUSTOM" {
                     Section {

@@ -2,6 +2,18 @@ import Foundation
 import CoreGraphics
 import NodysseyNativeCore
 
+// A cache observation may publish null before the opening request finishes.
+enum ContentOpeningPhase {
+    case loading, failed, empty, content
+
+    init(hasThread: Bool, observed: Bool, pending: Bool, failed: Bool) {
+        if hasThread { self = .content }
+        else if failed { self = .failed }
+        else if pending || !observed { self = .loading }
+        else { self = .empty }
+    }
+}
+
 /// The view owns task lifetime; the ticket prevents an old completion clearing a newer load.
 struct ContentThreadPageLoad {
     private(set) var loading = false

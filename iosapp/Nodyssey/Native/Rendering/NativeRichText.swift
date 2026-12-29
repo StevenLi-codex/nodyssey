@@ -102,6 +102,15 @@ struct NativeRichTextView: View {
     }
 }
 
+private struct NativeBlockImageKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var nativeBlockImage: Bool {
+        get { self[NativeBlockImageKey.self] }
+        set { self[NativeBlockImageKey.self] = newValue }
+    }
+}
+
 private struct NativeRichBlock: View {
     @Environment(\.nativeRichTextRole) private var role
     let node: NativeRichNode
@@ -116,6 +125,7 @@ private struct NativeRichBlock: View {
                 .accessibilityAddTraits(.isHeader)
         case let .image(url, alt):
             NativeRichImage(url: url, alt: alt, actions: actions)
+                .environment(\.nativeBlockImage, true)
                 .frame(maxWidth: .infinity)
         case .vote(let voteId):
             VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {

@@ -1,6 +1,16 @@
 import SwiftUI
 import NodysseyNativeCore
 
+private struct LibraryFieldSkeleton: View {
+    var body: some View {
+        HStack {
+            NativeSkeletonBar(width: 96, height: 16)
+            Spacer()
+            NativeSkeletonBar(width: 56, height: 16)
+        }
+    }
+}
+
 struct LibraryAssetsScreen: View {
     @EnvironmentObject private var app: NativeAppModel
     @StateObject private var growth = NativeStore()
@@ -10,21 +20,37 @@ struct LibraryAssetsScreen: View {
     @State private var confirm = false
     @State private var boardPage: Int64 = 1
     @State private var showBoard = false
+    @State private var attempt = 0
     @State private var refreshSucceeded = false
     var body: some View {
         List {
-            NativeStoreStatus(style: .plain, store: growth) { action.run { await growth.load(app, "assets.growth") } }
+            if let failure = growth.failure ?? attendance.failure {
+                NativeFailureView(failure: failure) { attempt += 1 }
+            }
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
-            LibraryGrowth(value: growth.value, balances: false)
-            Section {
-                Button { app.open("Credit") } label: { LibraryField(label: "chickenCount", value: growth.value["chickenCount"]) }
-                Button { app.open("Stardust") } label: { LibraryField(label: "starCount", value: growth.value["starCount"]) }
+            if growth.showsInitialPlaceholder {
+                Section(libraryL("growth")) {
+                    LibraryFieldSkeleton()
+                    NativeSkeletonBar(height: 4)
+                    NativeSkeletonBar(width: 88, height: 12)
+                    ForEach(0..<4, id: \.self) { _ in LibraryFieldSkeleton() }
+                }
+                Section { LibraryFieldSkeleton(); LibraryFieldSkeleton() }
+            } else if growth.value != .null {
+                LibraryGrowth(value: growth.value, balances: false)
+                Section {
+                    Button { app.open("Credit") } label: { LibraryField(label: "chickenCount", value: growth.value["chickenCount"]) }
+                    Button { app.open("Stardust") } label: { LibraryField(label: "starCount", value: growth.value["starCount"]) }
+                }
             }
             Section(libraryL("attendance")) {
-                NativeStoreStatus(style: .plain, store: attendance)
-                LibraryField(label: "date", value: attendance.value["date"])
-                LibraryField(label: "signed", value: attendance.value["hasSignedIn"])
-                LibraryField(label: "gain", value: attendance.value["gain"])
+                if attendance.showsInitialPlaceholder {
+                    ForEach(0..<3, id: \.self) { _ in LibraryFieldSkeleton() }
+                } else if attendance.value != .null {
+                    LibraryField(label: "date", value: attendance.value["date"])
+                    LibraryField(label: "signed", value: attendance.value["hasSignedIn"])
+                    LibraryField(label: "gain", value: attendance.value["gain"])
+                }
                 Button(libraryL("sign")) {
                     if app.isSignedIn { confirm = true } else { app.showSignIn() }
                 }.disabled(action.busy || attendance.value == .null || attendance.value["hasSignedIn"]?.bool == true)
@@ -37,7 +63,7 @@ struct LibraryAssetsScreen: View {
             }
         }
         .navigationTitle(libraryL("assets"))
-        .task(id: app.generation) {
+        .task(id: "\(app.generation)-\(attempt)") {
             await growth.load(app, "assets.growth")
             await libraryRead(attendance, app, "attendance.status")
         }
@@ -83,7 +109,15 @@ struct LibraryAttendanceBoard: View {
         NavigationStack {
             List {
                 Section {
-                    NativeStoreStatus(style: .plain, store: board) { retry() }
+                    if board.showsInitialPlaceholder {
+                        ForEach(0..<6, id: \.self) { _ in
+                            HStack { LibraryFieldSkeleton(); NativeSkeletonBar(width: 48, height: 12) }
+                        }
+                    } else if let failure = board.failure {
+                        NativeFailureView(failure: failure) { retry() }
+                    } else if board.value.array?.isEmpty == true {
+                        NativeEmptyView(libraryL("empty"))
+                    }
                     ForEach(Array((board.value.array ?? []).enumerated()), id: \.offset) { _, row in
                         HStack {
                             if let uid = row["uid"]?.int, uid > 0 {
@@ -94,7 +128,9 @@ struct LibraryAttendanceBoard: View {
                             if let time = row["timeText"]?.string { Text(time).font(.caption) }
                         }
                     }
-                    LibraryPageControls(page: boardPage, total: nil, hasNext: !(board.value.array ?? []).isEmpty, busy: board.isLoading) { boardPage = $0 }
+                    if let rows = board.value.array {
+                        LibraryPageControls(page: boardPage, total: nil, hasNext: !rows.isEmpty, busy: board.isLoading) { boardPage = $0 }
+                    }
                 }
             }.navigationTitle(libraryL("attendanceBoard"))
                 .toolbar { Button(libraryL("done")) { showBoard = false } }
@@ -136,13 +172,28 @@ struct LibraryLedgerScreen: View {
     @State private var attempt = 0
     var body: some View {
         List {
-            NativeStoreStatus(style: .plain, store: store) { attempt += 1 }
-            NativeStoreStatus(style: .plain, store: growth) { attempt += 1 }
-            LibraryField(label: stardust ? "starCount" : "chickenCount", value: growth.value[stardust ? "starCount" : "chickenCount"])
-            if !stardust { LibraryField(label: "level", value: growth.value["level"]) }
-            if rows.isEmpty && !store.isLoading { NativeEmptyView(libraryL("empty")) }
+            let failure = store.failure ?? growth.failure
+            if let failure { NativeFailureView(failure: failure) { attempt += 1 } }
+            if growth.showsInitialPlaceholder {
+                LibraryFieldSkeleton()
+                if !stardust { LibraryFieldSkeleton() }
+            } else if growth.value != .null {
+                LibraryField(label: stardust ? "starCount" : "chickenCount", value: growth.value[stardust ? "starCount" : "chickenCount"])
+                if !stardust { LibraryField(label: "level", value: growth.value["level"]) }
+            }
+            if store.showsInitialPlaceholder {
+                ForEach(0..<5, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.compact) {
+                        LibraryFieldSkeleton()
+                        LibraryFieldSkeleton()
+                        NativeSkeletonBar(width: 84, height: 12)
+                    }
+                }
+            } else if store.value["items"]?.array?.isEmpty == true && failure == nil {
+                NativeEmptyView(libraryL("empty"))
+            }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in LibraryLedgerRow(row: row, stardust: stardust) }
-            if stardust {
+            if store.value != .null && stardust {
                 HStack {
                     Button(libraryL("previous")) { if !cursors.isEmpty { before = cursors.removeLast() } }.disabled(cursors.isEmpty || store.isLoading)
                     Spacer()
@@ -150,7 +201,7 @@ struct LibraryLedgerScreen: View {
                         if let cursor = store.value["cursor"]?.int { cursors.append(before); before = cursor }
                     }.disabled(store.value["hasMore"]?.bool != true || store.value["cursor"]?.int == nil || store.isLoading)
                 }
-            } else {
+            } else if store.value != .null {
                 LibraryPageControls(page: page, total: store.value["totalPages"]?.int, hasNext: store.value["hasNextPage"]?.bool == true, busy: store.isLoading) { page = $0 }
             }
         }
@@ -277,8 +328,12 @@ struct LibraryStardustScreen: View {
     private var paymentForm: some View {
         NativeCardForm {
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
-            NativeStoreStatus(style: .plain, store: growth)
-            LibraryField(label: "starCount", value: growth.value["starCount"])
+            if let failure = growth.failure { NativeFailureView(failure: failure) }
+            if growth.showsInitialPlaceholder {
+                LibraryFieldSkeleton()
+            } else if growth.value != .null {
+                LibraryField(label: "starCount", value: growth.value["starCount"])
+            }
             Section(libraryL("transfer")) {
                 Group {
                     TextField(libraryL("recipient"), text: $recipient)

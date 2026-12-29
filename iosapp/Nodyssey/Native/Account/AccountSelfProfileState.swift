@@ -14,6 +14,7 @@ final class AccountSelfProfileState: ObservableObject {
     var value: JSONValue { isCurrent?() == true ? snapshot : .null }
     var failure: NativeFailure? { isCurrent?() == true ? snapshotFailure : nil }
     var isLoading: Bool { isCurrent?() == true && loading }
+    var hasObservedProfile: Bool { isCurrent?() == true && observed.value != nil }
     private let observed = NativeRequestState()
     private let fetched = NativeRequestState()
     private let refreshFlight = AccountReadFlightState()

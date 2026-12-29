@@ -1,6 +1,23 @@
 import SwiftUI
 import NodysseyNativeCore
 
+private struct LibraryPostPlaceholders: View {
+    var grouped = false
+    var body: some View {
+        if grouped {
+            NativeSkeletonBar(width: 60, height: 13)
+                .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
+                .padding(.top, NativeUI.Gap.item)
+                .nativeCardListRow()
+        }
+        ForEach(0..<5, id: \.self) { _ in
+            NativeCard { LibraryPostRow(row: NativePostSkeleton.sample, showsReadTime: grouped) }
+                .redacted(reason: .placeholder).grayscale(1).accessibilityHidden(true)
+                .nativeCardListRow()
+        }
+    }
+}
+
 struct LibraryBookmarksScreen: View {
     @EnvironmentObject private var app: NativeAppModel
     @StateObject private var snapshot = NativeStore()
@@ -20,6 +37,10 @@ struct LibraryBookmarksScreen: View {
     @State private var estimate: Int64?
     @State private var failures: [Int64: NativeFailure] = [:]
     @State private var watchAttempt = 0
+    @State private var initialRefreshPending = true
+    private var awaitingSnapshot: Bool {
+        rows.isEmpty && snapshot.failure == nil && (snapshot.showsInitialPlaceholder || initialRefreshPending)
+    }
     @State private var managingOffline = false
 
     private var rows: [JSONValue] { snapshot.value.array ?? [] }
@@ -35,8 +56,12 @@ struct LibraryBookmarksScreen: View {
 
     var body: some View {
         List {
-            NativeStoreStatus(style: .content, store: snapshot, initialLoading: true, silentRefresh: true) { watchAttempt += 1 }
-            nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
+            if awaitingSnapshot {
+                LibraryPostPlaceholders()
+            } else if let failure = snapshot.failure {
+                NativeFailureView(failure: failure) { watchAttempt += 1 }
+            }
+            nativeCommandStatus(busy: action.busy && !awaitingSnapshot && !refreshRead.isLoading, failure: action.failure, notice: action.notice)
             if truncated {
                 Text(libraryL("truncated")).font(.footnote).foregroundStyle(.secondary)
                     .padding(.horizontal, NativeFeedLayout.horizontalInset + NativeUI.Gap.group)
@@ -89,7 +114,7 @@ struct LibraryBookmarksScreen: View {
                     }.nativeCardListRow()
                 }
             }
-            if visible.isEmpty && !snapshot.isLoading && snapshot.failure == nil {
+            if !awaitingSnapshot && visible.isEmpty && snapshot.value.array != nil && snapshot.failure == nil {
                 NativeEmptyView(libraryL(!query.isEmpty ? "emptySearch" : filter != "all" ? "emptyFilter" : "empty"))
             }
             ForEach(visible.compactMap(LibraryIdentifiedRow.init)) { item in
@@ -156,6 +181,7 @@ struct LibraryBookmarksScreen: View {
         .task(id: "\(app.generation)-\(watchAttempt)") {
             let generation = app.generation
             selection = LibrarySelection(); failures = [:]; truncated = false
+            initialRefreshPending = true
             // Explicit disk snapshot first; observing the same SSOT then triggers remote refresh.
             await snapshot.load(app, "bookmarks.snapshot")
             do {
@@ -165,7 +191,11 @@ struct LibraryBookmarksScreen: View {
                     guard generation == app.generation else { return }
                     snapshot.value = value
                     if value == .null { selection = LibrarySelection(); failures = [:] }
-                    if first { first = false; action.run { await refresh() } }
+                    if first {
+                        first = false
+                        if action.busy { initialRefreshPending = false }
+                        action.run { await refresh() }
+                    }
                 }
             } catch is CancellationError { }
             catch let error as NativeFailure { if !Task.isCancelled, generation == app.generation { snapshot.failure = error } }
@@ -250,7 +280,12 @@ struct LibraryBookmarksScreen: View {
 
     private var offlineManagement: some View {
         Section(libraryL("offline")) {
-            NativeStoreStatus(style: .plain, store: offline)
+            if let failure = offline.failure { NativeFailureView(failure: failure) }
+            if offline.showsInitialPlaceholder {
+                ForEach(0..<7, id: \.self) { _ in
+                    HStack { NativeSkeletonBar(width: 100); Spacer(); NativeSkeletonBar(width: 50) }
+                }
+            }
             if available {
                 ForEach(["posts", "textBytes", "imageBytes", "freeBytes", "totalBytes"], id: \.self) { key in
                     LibraryField(label: key, value: offline.value["usage"]?[key])
@@ -278,7 +313,7 @@ struct LibraryBookmarksScreen: View {
                     })
                 }.disabled(action.busy)
                 Button(libraryL("clearOffline"), role: .destructive) { confirmClear = true }.disabled(action.busy)
-            } else { Text(libraryL("offlineUnavailable")) }
+            } else if offline.value != .null && offline.failure == nil { Text(libraryL("offlineUnavailable")) }
         }
     }
     private func download(_ ids: [Int64]) {
@@ -287,6 +322,7 @@ struct LibraryBookmarksScreen: View {
     }
     @discardableResult private func refresh() async -> Bool {
         let generation = app.generation
+        defer { if generation == app.generation && !Task.isCancelled { initialRefreshPending = false } }
         return await refreshRead.run(key: String(generation), current: { app.generation == generation }, request: {
             try await app.request("bookmarks.refresh")
         }, publish: { result in
@@ -339,7 +375,11 @@ struct LibraryHistoryScreen: View {
     }
     var body: some View {
         List {
-            NativeStoreStatus(style: .content, store: store) { attempt += 1 }
+            if store.showsInitialPlaceholder {
+                LibraryPostPlaceholders(grouped: true)
+            } else if let failure = store.failure {
+                NativeFailureView(failure: failure) { attempt += 1 }
+            }
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
             if undo.latest != nil {
                 NativeCard(verticalPadding: NativeUI.Gap.tight) {
@@ -350,7 +390,7 @@ struct LibraryHistoryScreen: View {
                     }.disabled(action.busy)
                 }.nativeCardListRow()
             }
-            if groups.isEmpty && !store.isLoading && store.failure == nil {
+            if groups.isEmpty && store.value.array != nil && store.failure == nil {
                 NativeEmptyView(libraryL(query.isEmpty ? "empty" : "emptySearch"))
             }
             ForEach(groups, id: \.0) { day, entries in
@@ -392,13 +432,17 @@ struct LibraryHistoryScreen: View {
         .sheet(isPresented: $managing) {
             NavigationStack { NativeCardForm {
             Section {
-                NativeStoreStatus(style: .plain, store: settings)
+                if let failure = settings.failure { NativeFailureView(failure: failure) }
                 LabeledContent(libraryL("historyLimit")) {
-                    Picker(libraryL("historyLimit"), selection: Binding(get: { settings.value["readHistoryLimit"]?.int ?? 300 }, set: { value in
-                        action.run { settings.value = try await app.request("settings.set", ["key": .string("readHistoryLimit"), "value": .integer(value)]) }
-                    })) {
-                        ForEach(historyLimits, id: \.self) { value in Text(value == Int64(Int32.max) ? libraryL("forever") : String(value)).tag(value) }
-                    }.labelsHidden()
+                    if settings.showsInitialPlaceholder {
+                        NativeSkeletonBar(width: 64)
+                    } else if settings.value != .null {
+                        Picker(libraryL("historyLimit"), selection: Binding(get: { settings.value["readHistoryLimit"]?.int ?? 300 }, set: { value in
+                            action.run { settings.value = try await app.request("settings.set", ["key": .string("readHistoryLimit"), "value": .integer(value)]) }
+                        })) {
+                            ForEach(historyLimits, id: \.self) { value in Text(value == Int64(Int32.max) ? libraryL("forever") : String(value)).tag(value) }
+                        }.labelsHidden()
+                    }
                 }.disabled(action.busy || settings.value == .null)
             }
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
@@ -444,9 +488,13 @@ struct LibraryTrackedScreen: View {
     @State private var attempt = 0
     var body: some View {
         List {
-            NativeStoreStatus(style: .content, store: store) { attempt += 1 }
+            if store.showsInitialPlaceholder {
+                LibraryPostPlaceholders()
+            } else if let failure = store.failure {
+                NativeFailureView(failure: failure) { attempt += 1 }
+            }
             nativeCommandStatus(busy: action.busy, failure: action.failure, notice: action.notice)
-            nativeEmptyArray(store, libraryL("empty"))
+            if store.value.array?.isEmpty == true && store.failure == nil { NativeEmptyView(libraryL("empty")) }
             ForEach((store.value.array ?? []).compactMap(LibraryIdentifiedRow.init)) { item in
                 Button {
                     guard let arguments = LibraryRows.threadArguments(item.value) else { return }

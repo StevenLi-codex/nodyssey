@@ -27,6 +27,7 @@ struct NativeRemoteImage: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nativeCardMotionDisabled) private var motionDisabled
+    @Environment(\.nativeBlockImage) private var blockImage
     @StateObject private var state = NativeImageState()
     @State private var viewing = false
     private var scope: NativeImageScope { app.nativeImageScope }
@@ -35,6 +36,15 @@ struct NativeRemoteImage: View {
     }
 
     var body: some View {
+        if blockImage {
+            let key = NativeBlockRatio.Key(scope: scope, url: url)
+            NativeBlockImageSlot(key: key, state: state) { leaf }.id(key)
+        } else {
+            leaf
+        }
+    }
+
+    private var leaf: some View {
         Group {
             if state.url == url, state.scope == scope, let image = state.image {
                 if let onOpen {
@@ -72,6 +82,41 @@ struct NativeRemoteImage: View {
             .clipped()
             .contentShape(Rectangle())
             .accessibilityLabel(Text("native_image_viewer_title"))
+    }
+}
+
+// Layout metadata only. Freeze the initial measurement for the lifetime of
+// this slot, including retries. Decoding can inform a later mount, never resize this one.
+@MainActor private enum NativeBlockRatio {
+    struct Key: Hashable { let scope: NativeImageScope; let url: String }
+    static var ratios: [Key: CGFloat] = [:]
+}
+
+private struct NativeBlockImageSlot<NativeRemoteLeaf: View>: View {
+    typealias Key = NativeBlockRatio.Key
+    let key: Key
+    @ObservedObject var state: NativeImageState
+    let content: NativeRemoteLeaf
+    @State private var initialRatio: CGFloat?
+
+    init(key: Key, state: NativeImageState, content: () -> NativeRemoteLeaf) {
+        self.key = key
+        self.state = state
+        self.content = content()
+        _initialRatio = State(initialValue: NativeBlockRatio.ratios[key])
+    }
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(initialRatio ?? 1.5, contentMode: .fit)
+            .frame(maxWidth: .infinity, maxHeight: initialRatio == nil ? 280 : nil)
+            .overlay { content }
+            .onChange(of: state.aspectRatio) { _, ratio in
+                guard state.scope == key.scope, state.url == key.url,
+                      let ratio, ratio.isFinite, ratio > 0 else { return }
+                if NativeBlockRatio.ratios.count >= 256 { NativeBlockRatio.ratios.removeAll(keepingCapacity: true) }
+                NativeBlockRatio.ratios[key] = ratio
+            }
     }
 }
 

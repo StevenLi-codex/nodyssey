@@ -19,6 +19,12 @@ struct ContentPostDetail: View {
     @State private var departureToken: UUID?
     @State private var retry = 0
     @State private var loadRetry = 0
+    @State private var openingPending = true
+    private var openingPhase: ContentOpeningPhase {
+        ContentOpeningPhase(hasThread: thread.value != .null, observed: thread.hasValue,
+                            pending: openingPending || loadingPage,
+                            failed: thread.failure != nil || command.failure != nil)
+    }
     @State private var target: ContentReadingTarget?
     @State private var targetBottom = false
     @State private var visibleTarget: ContentReadingTarget?
@@ -63,13 +69,26 @@ struct ContentPostDetail: View {
             GeometryReader { viewport in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        NativeStoreStatus(style: .content, store: thread) { retry += 1 }
-                        nativeCommandStatus(busy: command.busy, failure: command.failure)
+                        if openingPhase == .failed, let failure = thread.failure ?? command.failure {
+                            NativeFailureView(failure: failure) {
+                                if thread.failure != nil { retry += 1 }
+                                if command.failure != nil {
+                                    command.failure = nil
+                                    openingPending = true
+                                    loadRetry += 1
+                                }
+                            }
+                        } else if openingPhase == .content {
+                            if let failure = thread.failure { NativeFailureView(failure: failure) { retry += 1 } }
+                            nativeCommandStatus(busy: command.busy, failure: command.failure)
+                        }
                         if command.reactionsBlocked {
                             Button(CT("reload")) { command.run(app) { await command.reconcileReactions(app, postID: postID) } }
                                 .disabled(loadingPage || command.busy).padding()
                         }
-                        openingCard.id("#0").modifier(ContentThreadFrame(id: "#0"))
+                        if openingPhase == .loading || openingPhase == .content {
+                            openingCard.id("#0").modifier(ContentThreadFrame(id: "#0"))
+                        }
                         if thread.value != .null {
                             HStack {
                                 Text(String(format: CT("replyCount"), commentRows.count)).font(.subheadline.weight(.semibold))
@@ -91,9 +110,9 @@ struct ContentPostDetail: View {
                                 Button(CT("refreshTail")) { load(page: lastPage, extend: true) }
                                     .frame(maxWidth: .infinity, minHeight: 44).disabled(loadingPage)
                             }
-                        } else if !thread.isLoading && !loadingPage && thread.failure == nil {
+                        } else if openingPhase == .empty {
                             NativeEmptyView(CT("noCachedThread"))
-                            Button(CT("reload")) { loadRetry += 1 }.padding()
+                            Button(CT("reload")) { openingPending = true; loadRetry += 1 }.padding()
                         }
                         // The reply inset already reserves the composer. Keep only a scroll target.
                         Color.clear.frame(height: NativeUI.hairline).id("thread.bottom")
@@ -254,8 +273,13 @@ struct ContentPostDetail: View {
                     if let category = body?.nativeString("categoryTitle") ?? summary?.nativeString("categoryTitle") { Text(category).foregroundStyle(.tint) }
                     if thread.value.nativeBool("isAwarded") == true { Label(CT("awarded"), systemImage: "diamond") }
                 }.font(.caption.weight(.medium))
-                Text(title).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled).accessibilityAddTraits(.isHeader).modifier(ContentThreadFrame(id: "thread.title"))
+                if openingPhase == .loading && title.isEmpty {
+                    NativeSkeletonBar(width: 72, height: 12)
+                    NativeSkeletonBar(height: 24)
+                } else {
+                    Text(title).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled).accessibilityAddTraits(.isHeader).modifier(ContentThreadFrame(id: "thread.title"))
+                }
             }.modifier(ContentThreadOpeningBand(prominent: true))
             if let body {
                 if blocked(body, opening: true) { reveal(body, opening: true).padding(NativeUI.Gap.group) }
@@ -274,11 +298,26 @@ struct ContentPostDetail: View {
             } else if thread.value != .null {
                 Button(CT("backToOpening")) { jump(.init(floor: "#0", page: 1)) }.frame(minHeight: 44).padding(.horizontal, NativeUI.Gap.group)
             } else {
-                if let summary {
-                    HStack { ContentAvatar(value: summary, size: 28); Text(summary.nativeString("authorName") ?? "").font(.subheadline) }
-                        .modifier(ContentThreadOpeningBand())
-                }
-                ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+                HStack(alignment: .top, spacing: NativeUI.Gap.item) {
+                    if let summary, let name = summary.nativeString("authorName") {
+                        ContentAvatar(value: summary, size: 28)
+                        Text(name).font(.subheadline)
+                    } else {
+                        NativeSkeletonBar(width: 28, height: 28).clipShape(Circle())
+                        NativeSkeletonBar(width: 96)
+                    }
+                }.modifier(ContentThreadOpeningBand())
+                VStack(alignment: .leading, spacing: NativeUI.Gap.row) {
+                    NativeSkeletonBar()
+                    NativeSkeletonBar()
+                    NativeSkeletonBar(width: 120)
+                    HStack {
+                        NativeSkeletonBar(width: 40)
+                        Spacer()
+                        NativeSkeletonBar(width: 84)
+                    }.frame(minHeight: NativeUI.rowHeight)
+                }.padding(.horizontal, NativeUI.Gap.group).padding(.vertical, NativeUI.Gap.item)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(Text("loading_indicator_label"))
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
             .background(NativeUI.reading)
@@ -546,6 +585,8 @@ struct ContentPostDetail: View {
         return completed
     }
     private func openThread() async {
+        openingPending = true
+        defer { if !Task.isCancelled { openingPending = false } }
         do {
             let status = try await app.request("thread.status", args)
             let saved = try await app.request("thread.position.get", args)

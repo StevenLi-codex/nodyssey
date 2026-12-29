@@ -11,9 +11,22 @@ struct AccountFollowScreen: View {
     var body: some View {
         List {
             if app.isSignedIn {
-                NativeStoreStatus(style: .content, store: store) { Task { await store.load(app, operation) } }
+                if store.showsInitialPlaceholder {
+                    ForEach(0..<6, id: \.self) { _ in
+                        NativeCard {
+                            HStack(spacing: NativeUI.Gap.group) {
+                                NativeSkeletonBar(width: 40, height: 40).clipShape(Circle())
+                                NativeSkeletonBar(width: 120, height: 18)
+                                Spacer()
+                                NativeSkeletonBar(width: 10)
+                            }
+                        }.nativeCardListRow()
+                    }
+                } else if let failure = store.failure {
+                    NativeFailureView(failure: failure) { Task { await store.load(app, operation) } }
+                }
                 let rows = AccountUserRow.rows(store.value, query: query)
-                if rows.isEmpty && !store.isLoading && store.failure == nil {
+                if rows.isEmpty && store.value.array != nil && store.failure == nil {
                     if query.isEmpty { NativeEmptyView(followers ? "follow_empty_followers_title" : "follow_empty_following_title") }
                     else { NativeEmptyView(String(localized: "native.account.no_matches", table: "Account")) }
                 }
@@ -82,6 +95,8 @@ struct AccountOwnPostsScreen: View {
             if !app.isSignedIn { NativeCardForm { AccountRequireSignIn() } }
             else if let uid = profile.value.nativeInt("uid") {
                 AccountPostPage(uid: uid, mode: comments ? "comments" : "topics").id("\(uid):\(app.generation)")
+            } else if profile.failure == nil && (!profile.hasObservedProfile || profile.isLoading) {
+                List { AccountPostPlaceholders(mode: comments ? "comments" : "topics") }.nativeCardListStyle()
             } else {
                 AccountProfileStatus(profile: profile)
             }
@@ -114,6 +129,15 @@ struct AccountSpaceScreen: View {
         VStack(spacing: 0) {
             if profile.value != .null {
                 AccountProfileHeader(profile: profile.value).padding(.horizontal, NativeFeedLayout.horizontalInset)
+            } else if profile.showsInitialPlaceholder {
+                HStack(spacing: NativeUI.Gap.group) {
+                    NativeSkeletonBar(width: 48, height: 48).clipShape(Circle())
+                    VStack(alignment: .leading, spacing: NativeUI.Gap.tight) {
+                        NativeSkeletonBar(width: 132, height: 20)
+                        NativeSkeletonBar(width: 84, height: 12)
+                    }
+                    Spacer()
+                }.padding(.horizontal, NativeFeedLayout.horizontalInset).padding(.vertical, NativeUI.Gap.group)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: NativeUI.Gap.section) {
@@ -126,7 +150,16 @@ struct AccountSpaceScreen: View {
             Divider()
             if tab == "general" {
                 List {
-                    NativeStoreStatus(style: .account, store: profile) { reload() }
+                    if profile.showsInitialPlaceholder {
+                        HStack(spacing: NativeUI.Gap.stat) {
+                            NativeSkeletonBar(width: 80, height: 36)
+                            NativeSkeletonBar(width: 80, height: 36)
+                        }.padding(.vertical, 8)
+                        NativeSkeletonBar(width: 128, height: 36)
+                        Section("space_readme") { NativeSkeletonBar() }
+                    } else if let failure = profile.failure {
+                        NativeFailureView(failure: failure) { reload() }
+                    }
                     if profile.value != .null {
                         HStack(spacing: NativeUI.Gap.stat) {
                             if let topics = profile.value.nativeInt("topicCount") { AccountProfileStat(title: "space_stat_topics", value: topics) }
@@ -142,8 +175,12 @@ struct AccountSpaceScreen: View {
                           }
                         }
                         if !isSelf && app.isSignedIn { DisclosureGroup {
-                            NativeStoreStatus(style: .account, store: notes) { Task { await loadNotes() } }
-                            TextField(String(localized: "native.account.note", table: "Account"), text: $note, axis: .vertical)
+                            if let failure = notes.failure { NativeFailureView(failure: failure) { Task { await loadNotes() } } }
+                            if notes.showsInitialPlaceholder && !noteLoaded {
+                                NativeSkeletonBar(height: 22)
+                            } else {
+                                TextField(String(localized: "native.account.note", table: "Account"), text: $note, axis: .vertical)
+                            }
                             Button("account_action_save") { pending = AccountPendingWrite("notes.set", ["uid": .integer(uid), "note": .string(note)]) }
                                 .disabled(action.blocked || !noteLoaded)
                         } label: { Text("native.account.note", tableName: "Account") } }
@@ -229,11 +266,23 @@ struct AccountSpaceScreen: View {
     private func loadNotes() async { await notes.load(app, "notes.get"); if notes.failure == nil { applyNote() } }
 }
 
+private struct AccountPostPlaceholders: View {
+    let mode: String
+    var body: some View {
+        ForEach(0..<5, id: \.self) { _ in
+            AccountSpacePostCard(value: NativePostSkeleton.sample, mode: mode)
+                .redacted(reason: .placeholder).grayscale(1).accessibilityHidden(true)
+                .nativeCardListRow()
+        }
+    }
+}
+
 struct AccountPostPage: View {
     @EnvironmentObject private var app: NativeAppModel
     let uid: Int64
     let mode: String
     @State private var page = AccountPageState()
+    @State private var hasLoadedPage = false
     @State private var requested: Int64 = 1
     @State private var jump = ""
     @State private var query = ""
@@ -260,10 +309,10 @@ struct AccountPostPage: View {
     var body: some View {
         List {
             Group {
-                if loading && page.items.isEmpty { NativeBusyView() }
+                if !hasLoadedPage && failure == nil { AccountPostPlaceholders(mode: mode) }
                 if let failure { NativeFailureView(failure: failure, retry: { Task { await load() } }) }
                 let rows = visibleRows
-                if rows.isEmpty && !loading && failure == nil {
+                if rows.isEmpty && hasLoadedPage && failure == nil {
                     if !query.isEmpty || !board.isEmpty {
                         NativeEmptyView(String(localized: "native.account.no_matches", table: "Account"))
                     } else {
@@ -277,7 +326,7 @@ struct AccountPostPage: View {
                     }.buttonStyle(NativeCardPressStyle())
                     .nativeCardListRow()
                 }
-                if !loading && failure == nil && (!page.items.isEmpty || page.page > 1) {
+                if hasLoadedPage && (!page.items.isEmpty || page.page > 1) {
                     pagination.nativeCardListRow()
                 }
             }
@@ -318,7 +367,7 @@ struct AccountPostPage: View {
             refreshSucceeded = false
             refreshSucceeded = await load()
         }
-        .onChange(of: app.generation) { _ in readFlight.cancel(); failure = nil; page.invalidate(); requested = 1; query = ""; board = ""; newestFirst = true }
+        .onChange(of: app.generation) { _ in readFlight.cancel(); failure = nil; page.invalidate(); hasLoadedPage = false; requested = 1; query = ""; board = ""; newestFirst = true }
         .onDisappear { readFlight.cancel(); page.suspend() }
     }
     private var pagination: some View {
@@ -367,7 +416,9 @@ struct AccountPostPage: View {
             do {
                 let result = try await app.request(readOperation, args)
                 guard accepted() else { return false }
-                return try page.accept(result, ticket: ticket)
+                guard try page.accept(result, ticket: ticket) else { return false }
+                hasLoadedPage = true
+                return true
             } catch {
                 guard accepted() else { return false }
                 failure = accountFailure(error); return false

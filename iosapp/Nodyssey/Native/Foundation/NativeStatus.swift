@@ -1,6 +1,21 @@
 import SwiftUI
 import NodysseyNativeCore
 
+extension NativeStore {
+    // The first render precedes .task. An accepted empty response is still a value.
+    var showsInitialPlaceholder: Bool { !hasValue && failure == nil && (value == .null || isLoading) }
+}
+
+struct NativeSkeletonBar: View {
+    var width: CGFloat? = nil
+    var height: CGFloat = 14
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4).fill(Color.gray.opacity(0.18))
+            .frame(width: width, height: height)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 struct NativeStoreStatus: View {
     enum Style { case plain, account, content }
     let style: Style

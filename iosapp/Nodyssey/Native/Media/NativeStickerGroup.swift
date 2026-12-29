@@ -74,7 +74,8 @@ struct NativeStickerGroupScreen: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
                         if let url = entry.url {
-                            NativeRemoteImage(url: url, aspectFit: true).frame(maxHeight: 280)
+                            Color.clear.frame(maxWidth: .infinity).frame(height: 280)
+                                .overlay { NativeRemoteImage(url: url, aspectFit: true) }
                             Text(url).font(.caption.monospaced()).textSelection(.enabled)
                         }
                         probeResult(entry)

@@ -36,6 +36,26 @@ struct ContentAvatar: View {
     }
 }
 
+/// Measure the real rows, without navigation, remote avatars or prefetch tasks.
+struct NativePostSkeleton: View {
+    var search = false
+    static let sample: JSONValue = .object([
+        "title": .string("——————————————"), "authorName": .string("————"),
+        "categoryTitle": .string("———"), "lastActiveText": .string("————"),
+        "commentCount": .integer(12), "viewCount": .integer(100),
+        "floor": .integer(1), "createdAtText": .string("————"),
+        "excerpt": .string("——————————"), "lastReadAtMillis": .integer(0)
+    ])
+    var body: some View {
+        Group {
+            if search { ContentSearchPostRow(value: Self.sample, query: "") }
+            else { ContentPostRow(value: Self.sample) }
+        }
+        .redacted(reason: .placeholder).grayscale(1)
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
 struct ContentPostRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let value: JSONValue

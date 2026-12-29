@@ -16,11 +16,19 @@ struct EditorMessageThread: View {
         VStack(spacing: 0) {
             header
             if let failure = store.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
-            EditorMessageHistory(scope: .init(generation: app.generation, uid: uid),
-                                 messages: messages, peer: peerName, quote: model.quote)
-                .id(EditorMessageFollowState.Scope(generation: app.generation, uid: uid))
-                .background(ChatPalette.canvas(colorScheme))
-            if store.isLoading { ProgressView() }
+            Group {
+                if store.showsInitialPlaceholder {
+                    EditorMessageSkeleton()
+                } else if store.hasValue, store.failure == nil, store.value["messages"]?.array?.isEmpty == true {
+                    NativeEmptyView("messages_empty")
+                } else {
+                    EditorMessageHistory(scope: .init(generation: app.generation, uid: uid),
+                                         messages: messages, peer: peerName, quote: model.quote)
+                        .id(EditorMessageFollowState.Scope(generation: app.generation, uid: uid))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(ChatPalette.canvas(colorScheme))
         }
         .task(id: "\(app.generation):\(uid):\(retry)") { await store.observe(app, "messages.thread", ["uid": .integer(uid)]) }
     }
@@ -95,6 +103,32 @@ private enum ChatPalette {
     }
     static func dayPill(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(.sRGB, white: 0.16) : Color(.sRGB, red: 0.894, green: 0.910, blue: 0.945)
+    }
+}
+
+private struct EditorMessageSkeleton: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        GeometryReader { viewport in
+            VStack(spacing: NativeUI.Gap.group) {
+                ForEach(0..<4) { index in
+                    let mine = index % 2 == 1
+                    HStack(alignment: .bottom, spacing: NativeUI.Gap.item) {
+                        if mine { Spacer(minLength: 0) }
+                        else { NativeSkeletonBar(width: 28, height: 28).clipShape(Circle()) }
+                        NativeSkeletonBar(width: min(260, viewport.size.width * (mine ? 0.36 : 0.52)))
+                            .padding(NativeUI.Gap.group)
+                            .background(ChatPalette.incoming(colorScheme), in: ChatBubbleShape(mine: mine))
+                        if !mine { Spacer(minLength: 0) }
+                    }
+                }
+            }
+            .padding(.horizontal, NativeUI.Gap.section)
+            .padding(.vertical, 10)
+        }
+        .clipped()
+        .accessibilityHidden(true)
     }
 }
 
@@ -320,7 +354,7 @@ private struct EditorMessageBubble: View {
         if value["isMarkdown"]?.bool == true {
             if let nodes { EditorRichPreview(nodes: nodes) }
             else if failure != nil { Text(text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
-            else { ProgressView().controlSize(.small) }
+            else { NativeSkeletonBar(width: min(160, maxWidth * 0.6)) }
         } else {
             Text(text)
                 .foregroundStyle(.primary)

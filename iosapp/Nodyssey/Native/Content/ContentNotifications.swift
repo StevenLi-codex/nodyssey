@@ -47,17 +47,37 @@ struct ContentNotifications: View {
                     }.pickerStyle(.segmented).padding(.horizontal, NativeUI.Gap.section)
                     List {
                         nativeCommandStatus(busy: command.busy, failure: command.failure)
-                        if let failure = counts.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
+                        let selectedStore = selection == "MESSAGES" ? messages : interactions
+                        if let failure = selectedStore.failure ?? counts.failure {
+                            NativeFailureView(failure: failure) { retry += 1 }
+                        }
                         if selection == "MESSAGES" {
-                            NativeStoreStatus(style: .content, store: messages, initialLoading: true, silentRefresh: true) { retry += 1 }
+                            if messages.showsInitialPlaceholder {
+                                Section {
+                                    ForEach(0..<6, id: \.self) { _ in
+                                        ContentConversationRow(value: .object([
+                                            "userName": .string("————"), "updatedAtText": .string("———"),
+                                            "snippet": .array([.object(["type": .string("Text"), "text": .string("——————————")])])
+                                        ]))
+                                            .redacted(reason: .placeholder).grayscale(1).accessibilityHidden(true)
+                                    }
+                                }
+                            }
                             ForEach(conversations(system: true)) { row in conversationButton(row) }
                             if !conversations(system: true).isEmpty, !conversations(system: false).isEmpty {
                                 Section { ForEach(conversations(system: false)) { row in conversationButton(row) } }
                                 header: { Text("messages_section_all") }
                             } else { ForEach(conversations(system: false)) { row in conversationButton(row) } }
-                            nativeEmptyArray(messages, String(localized: "content.empty", table: "Content"))
+                            if messages.failure == nil { nativeEmptyArray(messages, CT("empty")) }
                         } else {
-                            NativeStoreStatus(style: .content, store: interactions, initialLoading: true, silentRefresh: true) { retry += 1 }
+                            if interactions.showsInitialPlaceholder {
+                                Section {
+                                    ForEach(0..<6, id: \.self) { _ in
+                                        ContentNotificationRow(value: .object(["actorName": .string("———"), "threadTitle": .string("——————"), "createdAtText": .string("————")]))
+                                            .redacted(reason: .placeholder).grayscale(1).accessibilityHidden(true)
+                                    }
+                                } header: { NativeSkeletonBar(width: 64, height: 12) }
+                            }
                             ForEach(notificationGroups) { group in
                                 Section {
                                     ForEach(group.rows) { row in
@@ -67,7 +87,7 @@ struct ContentNotifications: View {
                                     }
                                 } header: { Text(LocalizedStringKey(group.id)) }
                             }
-                            nativeEmptyArray(interactions, String(localized: "content.empty", table: "Content"))
+                            if interactions.failure == nil { nativeEmptyArray(interactions, CT("empty")) }
                         }
                     }
                     .scrollContentBackground(.hidden)
@@ -280,7 +300,15 @@ private struct ContentNewConversation: View {
     @State private var retry = 0
     var body: some View {
         List {
-            NativeStoreStatus(style: .content, store: store) { retry += 1 }
+            if let failure = store.failure { NativeFailureView(failure: failure) { retry += 1 } }
+            if !submitted.isEmpty && store.showsInitialPlaceholder {
+                ForEach(0..<4, id: \.self) { _ in
+                    HStack {
+                        NativeSkeletonBar(width: 40, height: 40).clipShape(Circle())
+                        NativeSkeletonBar(width: 108)
+                    }
+                }
+            }
             ForEach(ContentIdentityRow.rows(store.value.array ?? [], key: "uid")) { row in
                 Button {
                     dismiss()
