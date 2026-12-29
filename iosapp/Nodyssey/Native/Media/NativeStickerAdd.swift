@@ -16,6 +16,7 @@ struct NativeStickerAddScreen: View {
     @State private var previews: [MediaLinkPreview] = []
     @State private var importingLinks = false
     @State private var showHost = false
+    @State private var pickerPath: [MediaImagePresentation] = []
     @State private var undoURLs: [String] = []
     @State private var retry = 0
     init(tab: String = "LINK", source: String? = nil) {
@@ -61,12 +62,18 @@ struct NativeStickerAddScreen: View {
         }
         .sheet(isPresented: $showHost) {
             if let provider = host.value["provider"]?.string {
-                NavigationStack {
-                    MediaHostGallery(provider: provider) { images in
+                NavigationStack(path: $pickerPath) {
+                    MediaHostGallery(provider: provider, onPresent: { pickerPath.append($0) }) { images in
                         add(images.map { .object(["url": .string($0.url), "name": .string($0.name)]) })
+                    }
+                    .navigationDestination(for: MediaImagePresentation.self) { value in
+                        NativeImageGallery(urls: value.urls, initialIndex: value.index)
                     }
                 }
             }
+        }
+        .onChange(of: showHost) { shown in
+            if !shown { pickerPath = [] }
         }
     }
     private var linkSection: some View {
@@ -79,7 +86,8 @@ struct NativeStickerAddScreen: View {
             }
             ForEach($previews) { $preview in
                 HStack {
-                    NativeRemoteImage(url: preview.url, aspectFit: true).frame(width: 48, height: 48)
+                    NativeRemoteImage(url: preview.url, aspectFit: true, onOpen: { openViewer(preview.url) })
+                        .frame(width: 48, height: 48)
                     VStack(alignment: .leading) {
                         TextField(MediaL.text("name"), text: $preview.name)
                         Text(preview.url).font(.caption).lineLimit(2).foregroundStyle(.secondary)
@@ -102,6 +110,12 @@ struct NativeStickerAddScreen: View {
             Button(MediaL.text("chooseUploaded")) { showHost = true }.disabled(host.value["isConfigured"]?.bool != true || action.busy)
             Button(MediaL.text("configureHost")) { app.open("ImageHost") }
         }
+    }
+    private func openViewer(_ url: String) {
+        let urls = previews.map(\.url)
+        guard let index = urls.firstIndex(of: url) else { return }
+        app.open("ImageViewer", ["urls": .array(urls.map(JSONValue.string)),
+                                 "index": .integer(Int64(index))])
     }
     private func add(_ stickers: [JSONValue]) {
         action.request(app, "stickers.add", ["stickers": .array(stickers)]) { value in

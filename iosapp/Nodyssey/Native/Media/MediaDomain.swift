@@ -270,3 +270,17 @@ struct MediaHostDraft: Sendable {
         return args
     }
 }
+
+/// A direct gallery entry is safe only for the active, configured provider that
+/// actually supports browsing. Credentials remain managed in image-host settings.
+enum MediaMyImagesPolicy {
+    static func eligibleProvider(host: JSONValue, capabilities: JSONValue) -> String? {
+        guard let provider = host["provider"]?.string, !provider.isEmpty,
+              host["isConfigured"]?.bool == true,
+              let rows = capabilities["imageHosts"]?.array else { return nil }
+        let browsable = rows.contains {
+            $0["provider"]?.string == provider && $0["browsable"]?.bool == true
+        }
+        return browsable ? provider : nil
+    }
+}

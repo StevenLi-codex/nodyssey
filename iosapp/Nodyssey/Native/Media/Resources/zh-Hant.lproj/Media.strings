@@ -166,3 +166,4 @@
 "galleryDeleted" = "已刪除 %@";
 "galleryDeleteUnverified" = "圖庫中仍有這張圖片。請重新整理圖庫，確認是否已刪除。";
 "galleryFilteredHeading" = "圖庫 · %lld/%lld 張圖片";
+"myImages" = "我的圖片";

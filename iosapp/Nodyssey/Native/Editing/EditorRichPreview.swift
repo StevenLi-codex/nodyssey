@@ -1,28 +1,38 @@
 import SwiftUI
 import NodysseyNativeCore
 
-/// Preview never silently casts votes. The marker opens a real, read-only server snapshot.
+/// Preview never silently casts votes. The marker expands a real, read-only server snapshot.
 struct EditorRichPreview: View {
     @EnvironmentObject private var app: NativeAppModel
     let nodes: [NativeRichNode]
     @State private var vote: EditorPreviewVote?
     var body: some View {
-        NativeRichTextView(nodes: nodes, actions: editorRichActions(app, onVote: { vote = EditorPreviewVote(id: $0) }))
-            .sheet(item: $vote) { value in
-                NavigationStack { EditorPollSnapshot(id: value.id) }
+        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
+            NativeRichTextView(nodes: nodes, actions: editorRichActions(app, onVote: { vote = EditorPreviewVote(id: $0) }))
+            if let vote {
+                Divider()
+                EditorPollSnapshot(id: vote.id, onClose: {
+                    if self.vote?.id == vote.id { self.vote = nil }
+                }).id(vote.id)
             }
-            .onChange(of: app.generation) { _ in vote = nil }
+        }
+        .onChange(of: app.generation) { _ in vote = nil }
     }
 }
 private struct EditorPreviewVote: Identifiable { let id: Int64 }
 private struct EditorPollSnapshot: View {
     @EnvironmentObject private var app: NativeAppModel
-    @Environment(\.dismiss) private var dismiss
     let id: Int64
+    let onClose: () -> Void
     @StateObject private var store = NativeStore()
     @State private var retry = 0
     var body: some View {
-        List {
+        VStack(alignment: .leading, spacing: NativeUI.Gap.group) {
+            HStack {
+                Text(EL("vote")).font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+                Button(EL("close"), action: onClose)
+            }
             if store.isLoading { ProgressView() }
             if let failure = store.failure { NativeFailureView(failure: failure, retry: { retry += 1 }) }
             if let title = store.value["title"]?.string { Text(title).font(.headline) }
@@ -35,8 +45,6 @@ private struct EditorPollSnapshot: View {
                 }
             }
         }
-        .navigationTitle(EL("preview"))
-        .toolbar { Button(EL("close")) { dismiss() } }
-        .task(id: "\(app.generation):\(retry)") { await store.load(app, "vote.get", ["voteId": .integer(id)]) }
+        .task(id: "\(id):\(app.generation):\(retry)") { await store.load(app, "vote.get", ["voteId": .integer(id)]) }
     }
 }

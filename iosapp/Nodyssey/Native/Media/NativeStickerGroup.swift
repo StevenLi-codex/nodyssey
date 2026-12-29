@@ -8,7 +8,6 @@ struct NativeStickerGroupScreen: View {
     @StateObject private var store = NativeStore()
     @StateObject private var action = MediaAction()
     @State private var interaction = MediaStickerInteraction(mode: .browser)
-    @State private var preview: MediaSticker?
     @State private var pendingRemoval: [String] = []
     @State private var confirmRemoval = false
     @State private var renameURL: String?
@@ -60,32 +59,14 @@ struct NativeStickerGroupScreen: View {
             }.disabled(entries.compactMap(\.url).isEmpty || action.busy)
         }
         .task(id: "\(app.generation)-\(retry)") {
-            interaction.endSelection(); preview = nil; undoURLs = []
+            interaction.endSelection(); undoURLs = []
             await store.observe(app, "stickers.observe")
         }
         .onChange(of: store.value) { value in
             let current = MediaStickerGroup.groups(value).first { $0.id == key }?.entries ?? []
             interaction.reconcile(current)
-            if let preview, !current.contains(where: { $0.id == preview.id }) { self.preview = nil }
         }
         .onDisappear { action.cancel() }
-        .sheet(item: $preview) { entry in
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: NativeUI.Gap.section) {
-                        if let url = entry.url {
-                            Color.clear.frame(maxWidth: .infinity).frame(height: 280)
-                                .overlay { NativeRemoteImage(url: url, aspectFit: true) }
-                            Text(url).font(.caption.monospaced()).textSelection(.enabled)
-                        }
-                        probeResult(entry)
-                        entryActions(entry)
-                    }.padding()
-                }
-                .navigationTitle(entry.name)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(MediaL.text("close")) { preview = nil } } }
-            }
-        }
         .confirmationDialog(MediaL.text("removeConfirm"), isPresented: $confirmRemoval, titleVisibility: .visible) {
             Button(MediaL.text("remove"), role: .destructive) {
                 action.request(app, "stickers.remove", ["urls": .array(pendingRemoval.map(JSONValue.string))]) { _ in
@@ -140,39 +121,47 @@ struct NativeStickerGroupScreen: View {
 
     @ViewBuilder private func entryActions(_ entry: MediaSticker) -> some View {
         if let url = entry.url {
-            Button(MediaL.text("view")) {
-                preview = nil
-                let urls = entries.compactMap(\.url)
-                app.open("ImageViewer", ["urls": .array(urls.map(JSONValue.string)), "index": .integer(Int64(urls.firstIndex(of: url) ?? 0))])
-            }
+            Button(MediaL.text("view")) { openViewer(entry) }
             ShareLink(item: url) { Text(MediaL.text("copyShare")) }
-            Button(MediaL.text("select")) { preview = nil; interaction.beginSelection(); _ = interaction.activate(entry) }
-            Button(MediaL.text("probe")) { preview = nil; action.request(app, "stickers.probe", ["url": .string(url)]) }
+            Button(MediaL.text("select")) { interaction.beginSelection(); _ = interaction.activate(entry) }
+            Button(MediaL.text("probe")) {
+                action.request(app, "stickers.probe", ["url": .string(url)]) { result in
+                    action.notice = probeDescription(result)
+                }
+            }
             if key == "mine" {
-                Button(MediaL.text("rename")) { preview = nil; renameURL = url; name = entry.name; showRename = true }
-                Button(MediaL.text("moveTop")) { preview = nil; action.request(app, "stickers.moveToTop", ["urls": .array([.string(url)])]) }
+                Button(MediaL.text("rename")) { renameURL = url; name = entry.name; showRename = true }
+                Button(MediaL.text("moveTop")) { action.request(app, "stickers.moveToTop", ["urls": .array([.string(url)])]) }
                 Button(MediaL.text("moveEarlier")) { move(entry, by: -1) }.disabled(entries.first?.id == entry.id)
                 Button(MediaL.text("moveLater")) { move(entry, by: 1) }.disabled(entries.last?.id == entry.id)
-                Button(MediaL.text("remove"), role: .destructive) { preview = nil; pendingRemoval = [url]; confirmRemoval = true }
-            } else { Button(MediaL.text("collect")) { preview = nil; collect([entry]) } }
+                Button(MediaL.text("remove"), role: .destructive) { pendingRemoval = [url]; confirmRemoval = true }
+            } else { Button(MediaL.text("collect")) { collect([entry]) } }
+        }
+        if let result = probes.first(where: { $0.id == entry.url })?.value["result"] {
+            Text(probeDescription(result))
         }
     }
-    @ViewBuilder private func probeResult(_ entry: MediaSticker) -> some View {
-        if let result = probes.first(where: { $0.id == entry.url })?.value["result"] {
-            HStack {
-                Text(MediaL.text(result["type"]?.string ?? "unreachable"))
-                if let size = result["sizeBytes"]?.int { Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) }
-                if let code = result["code"]?.int { Text("HTTP \(code)") }
-            }.font(.caption).foregroundStyle(.secondary)
+    private func probeDescription(_ result: JSONValue) -> String {
+        var text = MediaL.text(result["type"]?.string ?? "Unreachable")
+        if let size = result["sizeBytes"]?.int {
+            text += " · " + ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
         }
+        if let code = result["code"]?.int { text += " · HTTP \(code)" }
+        return text
     }
     private func activate(_ entry: MediaSticker) {
-        if case .preview(let sticker) = interaction.activate(entry) { preview = sticker }
+        if case .preview = interaction.activate(entry) { openViewer(entry) }
+    }
+    private func openViewer(_ entry: MediaSticker) {
+        let urls = entries.compactMap(\.url)
+        guard let url = entry.url, let index = urls.firstIndex(of: url) else { return }
+        app.open("ImageViewer", ["urls": .array(urls.map(JSONValue.string)),
+                                 "index": .integer(Int64(index))])
     }
     private func move(_ entry: MediaSticker, by delta: Int) {
         var ordered = entries.compactMap(\.url)
         guard let index = ordered.firstIndex(of: entry.id), ordered.indices.contains(index + delta) else { return }
-        ordered.swapAt(index, index + delta); preview = nil
+        ordered.swapAt(index, index + delta)
         action.request(app, "stickers.reorder", ["urls": .array(ordered.map(JSONValue.string))])
     }
     private func urls(_ entries: [MediaSticker]) -> [String: JSONValue] { ["urls": .array(entries.compactMap(\.url).map(JSONValue.string))] }

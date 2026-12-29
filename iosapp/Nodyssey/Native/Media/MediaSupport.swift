@@ -59,7 +59,7 @@ struct MediaFeedback: View {
     }
 }
 
-struct MediaImagePresentation: Identifiable {
+struct MediaImagePresentation: Identifiable, Hashable {
     let id = UUID()
     let urls: [String]
     let index: Int

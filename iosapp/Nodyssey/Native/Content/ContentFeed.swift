@@ -591,6 +591,8 @@ struct ContentPagedList: View {
     }
     @StateObject private var store = NativeStore()
     @StateObject private var command = ContentCommand()
+    @StateObject private var bookmarkCommand = ContentCommand()
+    @ObservedObject private var bookmarks = ContentBookmarkCenter.shared
     @State private var retry = 0
     @State private var restored = false
     @State private var isVisible = false
@@ -664,6 +666,7 @@ struct ContentPagedList: View {
                     }
                 }
                 nativeCommandStatus(busy: false, failure: command.failure)
+                nativeCommandStatus(busy: bookmarkCommand.busy, failure: bookmarkCommand.failure)
                 loadState("prepend", proxy: proxy)
                 switch window {
                 case .failure(let error): NativeFailureView(failure: error as? NativeFailure ?? .init(code: "INVALID_DATA", message: "Invalid paging window"))
@@ -685,7 +688,12 @@ struct ContentPagedList: View {
                                                    onMenuStateChanged: { menu, active in
                                                        if active { previewMenus.insert(menu); boardMotion?.update { $0.revoke() } }
                                                        else { previewMenus.remove(menu) }
-                                                   }) : nil)
+                                                   },
+                                                   onThreadLoaded: { value in
+                                                       bookmarks.observe(value, postID: row.id,
+                                                           scope: ContentBookmarkScope(app: app))
+                                                   },
+                                                   onBookmarkToggle: { toggleBookmark(row.id) }) : nil)
                             }
                         }
                             .background {
@@ -941,13 +949,27 @@ struct ContentPagedList: View {
         }
         .onChange(of: app.generation) { generation in
             authorNavigation = nil; authorCard = nil; pageSheet.cancel(); boardMotion?.update { $0.revoke() }
+            bookmarkCommand.cancel()
+            bookmarks.discard(generationsBelow: generation)
             if owner?.generation != generation { owner = nil; jump.cancel(); topRefreshFlight.cancel() }
         }
         .onChange(of: store.failure) { failure in
             if failure != nil { topRefreshFlight.cancel() }
         }
-        .onDisappear { command.cancel(); isVisible = false; pageJumpRequest = nil; pageSheet.cancel(); boardMotion?.update { $0.cancel() }; topRefreshFlight.cancel() }
+        .onDisappear { command.cancel(); bookmarkCommand.cancel(); isVisible = false; pageJumpRequest = nil; pageSheet.cancel(); boardMotion?.update { $0.cancel() }; topRefreshFlight.cancel() }
         .onAppear { isVisible = true }
+    }
+
+    private func toggleBookmark(_ id: Int64) {
+        if !app.isSignedIn { app.showSignIn(); return }
+        let scope = ContentBookmarkScope(app: app)
+        guard let collected = bookmarks.snapshot(postID: id, scope: scope)?.collected else { return }
+        bookmarkCommand.run(app) {
+            let value = try await ContentBookmarkMutation.set(postID: id, collected: !collected) { operation, arguments in
+                try await app.request(operation, arguments)
+            }
+            bookmarks.observe(value, postID: id, scope: scope)
+        }
     }
     #if os(iOS)
     private func handleBoardPan(_ event: ContentFeedBoardPan.Event, motion: ContentFeedBoardMotion, pageWidth: CGFloat) {

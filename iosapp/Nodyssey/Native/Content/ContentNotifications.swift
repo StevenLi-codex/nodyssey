@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import NodysseyNativeCore
 
 struct ContentNotifications: View {
@@ -10,7 +11,8 @@ struct ContentNotifications: View {
     @State private var selection = "INTERACTIONS"
     @State private var retry = 0
     @StateObject private var refreshState = ContentNotificationRefresh()
-    @State private var compose = false
+    @State private var query = ""
+    @StateObject private var inboxSearch = ContentInboxSearch()
     @State private var confirmReadAll = false
     init(initialGroup: String? = nil) {
         _selection = State(initialValue: initialGroup == "messages" ? "MESSAGES" : "INTERACTIONS")
@@ -52,6 +54,7 @@ struct ContentNotifications: View {
                             NativeFailureView(failure: failure) { retry += 1 }
                         }
                         if selection == "MESSAGES" {
+                            let memberRows = ContentIdentityRow.rows(inboxSearch.members, key: "uid")
                             if messages.showsInitialPlaceholder {
                                 Section {
                                     ForEach(0..<6, id: \.self) { _ in
@@ -63,12 +66,28 @@ struct ContentNotifications: View {
                                     }
                                 }
                             }
-                            ForEach(conversations(system: true)) { row in conversationButton(row) }
-                            if !conversations(system: true).isEmpty, !conversations(system: false).isEmpty {
-                                Section { ForEach(conversations(system: false)) { row in conversationButton(row) } }
+                            ForEach(filteredConversations(system: true)) { row in conversationButton(row) }
+                            if !filteredConversations(system: true).isEmpty, !filteredConversations(system: false).isEmpty {
+                                Section { ForEach(filteredConversations(system: false)) { row in conversationButton(row) } }
                                 header: { Text("messages_section_all") }
-                            } else { ForEach(conversations(system: false)) { row in conversationButton(row) } }
-                            if messages.failure == nil { nativeEmptyArray(messages, CT("empty")) }
+                            } else { ForEach(filteredConversations(system: false)) { row in conversationButton(row) } }
+                            if inboxSearch.isSearching {
+                                Section { ProgressView().frame(maxWidth: .infinity) }
+                            }
+                            if let failure = inboxSearch.failure {
+                                Section { NativeFailureView(failure: failure) { inboxSearch.update(inboxQuery, app: app) } }
+                            }
+                            if !memberRows.isEmpty {
+                                Section { ForEach(memberRows) { row in memberButton(row) } }
+                                header: { Text(String(localized: "content.users", table: "Content")) }
+                            }
+                            if inboxQuery.isEmpty, messages.failure == nil {
+                                nativeEmptyArray(messages, CT("empty"))
+                            } else if !inboxQuery.isEmpty, filteredConversations(system: true).isEmpty,
+                                      filteredConversations(system: false).isEmpty, memberRows.isEmpty,
+                                      !inboxSearch.isSearching, inboxSearch.failure == nil {
+                                NativeEmptyView(CT("empty"))
+                            }
                         } else {
                             if interactions.showsInitialPlaceholder {
                                 Section {
@@ -99,15 +118,13 @@ struct ContentNotifications: View {
             }
         }
         .nativePageCanvas()
+        .nativeInboxSearchable(app.isSignedIn && selection == "MESSAGES", text: $query)
         .navigationTitle(Text(String(localized: "content.notifications", table: "Content")))
         .nativeClearNavigationBar()
         .toolbar {
             if app.isSignedIn {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button(String(localized: "content.readAll", table: "Content")) { confirmReadAll = true }.disabled(!app.isSignedIn || command.busy || selectedUnread == 0)
-                    if selection == "MESSAGES" {
-                        Button { compose = true } label: { Label(String(localized: "content.newMessage", table: "Content"), systemImage: "square.and.pencil") }.disabled(!app.isSignedIn)
-                    }
                 }
             }
         }
@@ -115,7 +132,7 @@ struct ContentNotifications: View {
             Button(CT(selection == "MESSAGES" ? "readMessages" : "readInteractions")) { readAll() }
             Button(String(localized: "content.cancel", table: "Content"), role: .cancel) { }
         }
-        .sheet(isPresented: $compose) { NavigationStack { ContentNewConversation() } }
+
         .task(id: "\(app.generation)|\(retry)") {
             guard app.isSignedIn else { interactions.invalidate(); return }
             interactions.observeRetained(app, "notifications.list", restart: retry)
@@ -128,8 +145,28 @@ struct ContentNotifications: View {
             guard app.isSignedIn else { counts.invalidate(); return }
             counts.observeRetained(app, "notifications.counts", restart: retry)
         }
-        .onChange(of: selection) { _ in refreshState.invalidate() }
-        .onDisappear { command.cancel(); refreshState.invalidate() }
+        .onChange(of: selection) { _ in
+            refreshState.invalidate()
+            guard selection == "MESSAGES" else {
+                query = ""
+                inboxSearch.invalidate()
+                return
+            }
+        }
+        .onChange(of: query) { value in
+            guard app.isSignedIn, selection == "MESSAGES" else { return }
+            inboxSearch.update(value, app: app)
+        }
+        .onChange(of: app.generation) { _ in
+            guard app.isSignedIn, selection == "MESSAGES" else { inboxSearch.invalidate(); return }
+            inboxSearch.update(query, app: app)
+        }
+        .onChange(of: app.isSignedIn) { signedIn in
+            guard !signedIn else { return }
+            query = ""
+            inboxSearch.invalidate()
+        }
+        .onDisappear { command.cancel(); refreshState.invalidate(); inboxSearch.invalidate() }
     }
     private struct Row: Identifiable { let id: String; let value: JSONValue }
     private var notificationRows: [Row] {
@@ -145,6 +182,20 @@ struct ContentNotifications: View {
     }
     private func conversations(system: Bool) -> [ContentIdentityRow] {
         ContentIdentityRow.rows(messages.value.array ?? [], key: "uid").filter { ($0.value.nativeBool("isSystem") == true) == system }
+    }
+    private var inboxQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func filteredConversations(system: Bool) -> [ContentIdentityRow] {
+        let rows = conversations(system: system)
+        let needle = inboxQuery
+        guard !needle.isEmpty else { return rows }
+        return rows.filter { ($0.value.nativeString("userName") ?? "").localizedCaseInsensitiveContains(needle) }
+    }
+    private func memberButton(_ row: ContentIdentityRow) -> some View {
+        Button {
+            app.open("MessageThread", ["uid": .integer(row.id), "userName": .string(row.value.nativeString("name") ?? "")])
+        } label: {
+            HStack { ContentAvatar(value: row.value); Text(row.value.nativeString("name") ?? "") }
+        }.buttonStyle(.plain)
     }
     private func conversationButton(_ row: ContentIdentityRow) -> some View {
         Button { app.open("MessageThread", ["uid": .integer(row.id), "userName": .string(row.value.nativeString("userName") ?? "")]) }
@@ -291,40 +342,80 @@ struct ContentConversationRow: View {
     }
 }
 
-private struct ContentNewConversation: View {
-    @EnvironmentObject private var app: NativeAppModel
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var store = NativeStore()
-    @State private var query = ""
-    @State private var submitted = ""
-    @State private var retry = 0
-    var body: some View {
-        List {
-            if let failure = store.failure { NativeFailureView(failure: failure) { retry += 1 } }
-            if !submitted.isEmpty && store.showsInitialPlaceholder {
-                ForEach(0..<4, id: \.self) { _ in
-                    HStack {
-                        NativeSkeletonBar(width: 40, height: 40).clipShape(Circle())
-                        NativeSkeletonBar(width: 108)
-                    }
+/// Debounced member search for the unified inbox. Every edit takes a new ticket;
+/// cancellation, a newer query, or an account generation change fences the response.
+@MainActor final class ContentInboxSearch: ObservableObject {
+    @Published private(set) var members: [JSONValue] = []
+    @Published private(set) var failure: NativeFailure?
+    @Published private(set) var isSearching = false
+    private var ticket = UUID()
+    private var task: Task<Void, Never>?
+    private let delay: UInt64
+    private let wait: @MainActor (UInt64) async throws -> Void
+
+    init(delay: UInt64 = 300_000_000,
+         wait: @escaping @MainActor (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }) {
+        self.delay = delay
+        self.wait = wait
+    }
+
+    func update(_ text: String, app: any ContentCommandContext) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        ticket = UUID()
+        task?.cancel()
+        task = nil
+        members = []
+        failure = nil
+        isSearching = false
+        guard !trimmed.isEmpty else { return }
+        let token = ticket
+        let generation = app.generation
+        task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                try await self.wait(self.delay)
+                try Task.checkCancellation()
+                guard token == self.ticket else { return }
+                guard generation == app.generation else { return }
+                self.isSearching = true
+                let result = try await app.request("search.users", ["query": .string(trimmed)])
+                try Task.checkCancellation()
+                guard token == self.ticket else { return }
+                guard generation == app.generation else {
+                    self.isSearching = false
+                    return
                 }
+                self.members = result.array ?? []
+                self.isSearching = false
+            } catch is CancellationError {
+                // A newer query or owner invalidation already owns presentation.
+            } catch {
+                guard token == self.ticket, !Task.isCancelled else { return }
+                self.isSearching = false
+                guard generation == app.generation else { return }
+                self.failure = error as? NativeFailure ?? NativeFailure(code: "INTERNAL", message: "Operation could not be completed.")
             }
-            ForEach(ContentIdentityRow.rows(store.value.array ?? [], key: "uid")) { row in
-                Button {
-                    dismiss()
-                    app.open("MessageThread", ["uid": .integer(row.id), "userName": .string(row.value.nativeString("name") ?? "")])
-                } label: { HStack { ContentAvatar(value: row.value); Text(row.value.nativeString("name") ?? "") } }
-            }
-            nativeEmptyArray(store, String(localized: "content.empty", table: "Content"))
         }
-        .navigationTitle(Text(String(localized: "content.newMessage", table: "Content")))
-        .searchable(text: $query)
-        .onSubmit(of: .search) { submitted = query; retry += 1 }
-        .toolbar { Button(String(localized: "content.close", table: "Content")) { dismiss() } }
-        .task(id: "\(app.generation)|\(submitted)|\(retry)") {
-            store.invalidate()
-            guard !submitted.isEmpty else { return }
-            await store.load(app, "search.users", ["query": .string(submitted)])
+    }
+
+    func invalidate() {
+        ticket = UUID()
+        task?.cancel()
+        task = nil
+        members = []
+        failure = nil
+        isSearching = false
+    }
+}
+
+private extension View {
+    /// Keeps the search bar owned by the Messages list, not the notifications list.
+    @ViewBuilder func nativeInboxSearchable(_ enabled: Bool, text: Binding<String>) -> some View {
+        if enabled {
+            self.searchable(text: text, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: Text(String(localized: "content.inboxSearchPrompt", table: "Content")))
+        } else {
+            self
         }
     }
 }

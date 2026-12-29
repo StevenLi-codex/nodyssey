@@ -10,6 +10,8 @@ struct ContentPostPreviewItem {
     let routeIdentity: JSONValue
     let onCommit: () -> Void
     let onMenuStateChanged: (UUID, Bool) -> Void
+    var onThreadLoaded: ((JSONValue) -> Void)? = nil
+    var onBookmarkToggle: (() -> Void)? = nil
 }
 
 #if os(iOS)
@@ -53,6 +55,7 @@ struct ContentPostPreviewInteraction: UIViewRepresentable {
         private var committingMenu: UUID?
         private var displayedMenuOwner: UUID?
         private var activeLoader: ContentPostPreviewLoader?
+        private var bookmarkTask: Task<Void, Never>?
         private var lease = ContentPostPreviewLease()
 
         func configure(app: NativeAppModel, item: ContentPostPreviewItem) {
@@ -96,7 +99,29 @@ struct ContentPostPreviewInteraction: UIViewRepresentable {
                 controller.view.backgroundColor = .clear
                 controller.preferredContentSize = CGSize(width: width, height: height)
                 return controller
-            }, actionProvider: { _ in nil })
+            }, actionProvider: { [weak self] _ in
+                guard let self else { return nil }
+                return [UIDeferredMenuElement.uncached { [weak self] completion in
+                    guard let self else { completion([]); return }
+                    self.bookmarkTask?.cancel()
+                    self.bookmarkTask = Task { @MainActor [weak self] in
+                        guard let self else { completion([]); return }
+                        guard let collected = await self.bookmarkOffer(
+                            loader: loader, owner: expectedOwner, menu: menu,
+                            expectedItem: expectedItem) else {
+                            completion([])
+                            return
+                        }
+                        let title = String(localized: collected ? "content.removeBookmark" : "content.bookmark",
+                                           table: "Content")
+                        let action = UIAction(title: title,
+                                              image: UIImage(systemName: collected ? "bookmark.fill" : "bookmark")) { _ in
+                            expectedItem.onBookmarkToggle?()
+                        }
+                        completion([action])
+                    }
+                }]
+            })
         }
 
         func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
@@ -170,9 +195,33 @@ struct ContentPostPreviewInteraction: UIViewRepresentable {
             item?.onMenuStateChanged(owner, false)
         }
 
+        private func bookmarkOffer(loader: ContentPostPreviewLoader, owner: ContentPostPreviewOwner,
+                                   menu: UUID, expectedItem: ContentPostPreviewItem) async -> Bool? {
+            guard let app, activeMenu == menu, accepts(owner, app: app),
+                  item?.postID == expectedItem.postID,
+                  item?.onThreadLoaded != nil, item?.onBookmarkToggle != nil else { return nil }
+            // This element resolves alongside the preview card's own task. Starting
+            // the read here is safe because the loader admits it only once.
+            if !loader.isLoading { await loader.load(app, owner: owner) }
+            while loader.isLoading {
+                guard !Task.isCancelled, activeMenu == menu, self.app === app,
+                      accepts(owner, app: app), item?.postID == expectedItem.postID else { return nil }
+                do { try await Task.sleep(nanoseconds: 20_000_000) } catch { return nil }
+            }
+            guard !Task.isCancelled, activeMenu == menu, self.app === app,
+                  accepts(owner, app: app), item?.postID == expectedItem.postID else { return nil }
+            let value = loader.value
+            item?.onThreadLoaded?(value)
+            guard value.nativeInt("postId") == expectedItem.postID,
+                  let collected = value.nativeBool("collected") else { return nil }
+            return collected
+        }
+
         private func cancelActive(dismissMenu: Bool = false) {
             let wasActive = activeMenu != nil
             releaseDisplayedMenu()
+            bookmarkTask?.cancel()
+            bookmarkTask = nil
             activeLoader?.cancel(activeOwner)
             if let activeOwner { lease.cancel(activeOwner) }
             activeLoader = nil

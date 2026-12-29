@@ -119,7 +119,7 @@ struct EditorPanelView: View {
     @State private var reference = String(Int64.random(in: 100...100_000_099))
     @State private var onetime = true
     @State private var busy = false
-    @State private var confirmVote = false
+    @State private var voteReview: EditorVoteReview?
     @State private var toolbar: [String] = []
     @State private var loadID = 0
     @State private var voteMutation = NativeMutationState()
@@ -147,10 +147,7 @@ struct EditorPanelView: View {
             default: break
             }
         }
-        .confirmationDialog(EL("createVoteConfirm"), isPresented: $confirmVote, titleVisibility: .visible) {
-            Button(EL("createVote")) { createVote() }
-        } message: { Text(EL("noAutoRetry")) }
-        .onChange(of: app.generation) { _ in voteMutation.invalidate(); dismiss() }
+        .onChange(of: app.generation) { _ in voteReview = nil; voteMutation.invalidate(); dismiss() }
     }
 
     private var inputForm: some View {
@@ -173,15 +170,7 @@ struct EditorPanelView: View {
                     if let name = user["name"]?.string, user["uid"]?.int != nil { Button(name) { insert("@\(name) ") } }
                 }
             case .vote:
-                TextField(EL("title"), text: $text)
-                TextEditor(text: $options).frame(minHeight: 120).accessibilityLabel(EL("voteOptions"))
-                Text(EL("voteOptions")).font(.caption)
-                Toggle(EL("multiple"), isOn: $multiple)
-                Toggle(EL("publicVote"), isOn: $isPublic)
-                Button(EL("createVote")) { confirmVote = true }.disabled(busy || createdVoteID != nil || text.isEmpty || voteItems.count < 2)
-                if let id = createdVoteID {
-                    Button(EL("refresh")) { Task { await verifyCreatedVote(id) } }.disabled(busy)
-                }
+                if let review = voteReview { voteReviewForm(review) } else { voteForm }
             case .receive:
                 TextField(EL("amount"), text: $amount)
                 TextField(EL("reference"), text: $reference)
@@ -198,32 +187,74 @@ struct EditorPanelView: View {
             }
         }
     }
+    @ViewBuilder private var voteForm: some View {
+        TextField(EL("title"), text: $text)
+        TextEditor(text: $options).frame(minHeight: 120).accessibilityLabel(EL("voteOptions"))
+        Text(EL("voteOptions")).font(.caption)
+        Toggle(EL("multiple"), isOn: $multiple)
+        Toggle(EL("publicVote"), isOn: $isPublic)
+        Button(EL("createVote")) {
+            guard !busy, createdVoteID == nil, !text.isEmpty, voteItems.count >= 2 else { return }
+            voteReview = EditorVoteReview(id: UUID(), title: text, items: voteItems, multiple: multiple, isPublic: isPublic, generation: app.generation)
+        }.disabled(busy || createdVoteID != nil || text.isEmpty || voteItems.count < 2)
+        if let id = createdVoteID {
+            Button(EL("refresh")) { Task { await verifyCreatedVote(id) } }.disabled(busy)
+        }
+    }
+    @ViewBuilder private func voteReviewForm(_ review: EditorVoteReview) -> some View {
+        Text(EL("createVoteConfirm")).font(.headline)
+        Text(review.title)
+        ForEach(Array(review.items.enumerated()), id: \.offset) { _, item in
+            Label(item, systemImage: "circle")
+        }
+        Toggle(EL("multiple"), isOn: .constant(review.multiple)).disabled(true)
+        Toggle(EL("publicVote"), isOn: .constant(review.isPublic)).disabled(true)
+        Text(EL("noAutoRetry")).font(.caption).foregroundStyle(.secondary)
+        Button(EL("edit")) { if !busy { voteReview = nil } }
+            .disabled(busy || createdVoteID != nil)
+        Button(EL("createVote")) { createVote(review) }
+            .disabled(busy || createdVoteID != nil || voteReview?.id != review.id || review.generation != app.generation)
+        if let id = createdVoteID {
+            Button(EL("refresh")) { Task { await verifyCreatedVote(id, reviewID: review.id) } }.disabled(busy)
+        }
+    }
     private var voteItems: [String] { options.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
-    private func createVote() {
-        guard !busy, createdVoteID == nil else { return }
+    private func createVote(_ review: EditorVoteReview) {
+        guard !busy, createdVoteID == nil, voteReview?.id == review.id, review.generation == app.generation else { return }
         busy = true
-        let generation = app.generation
-        // Only a confirmed create action contacts the server. No retry on transport ambiguity.
+        let generation = review.generation
+        // Only the reviewed create action contacts the server. No retry on transport ambiguity.
         Task {
             defer { busy = false }
             do {
-                voteMutation.draft = text
-                let result = try await voteMutation.submit(using: app.transport, operation: "vote.create", arguments: ["multiple": .bool(multiple), "isPublic": .bool(isPublic), "items": .array(voteItems.map(JSONValue.string))], draftKey: "title")
-                guard generation == app.generation else { return }
+                voteMutation.draft = review.title
+                let result = try await voteMutation.submit(using: app.transport, operation: "vote.create", arguments: ["multiple": .bool(review.multiple), "isPublic": .bool(review.isPublic), "items": .array(review.items.map(JSONValue.string))], draftKey: "title")
+                guard !Task.isCancelled, generation == app.generation, voteReview?.id == review.id else { return }
                 guard let id = result["id"]?.int, id > 0 else { throw NativeFailure(code: "INVALID_DATA", message: "Missing vote identity") }
                 createdVoteID = id
-                await verifyCreatedVote(id)
-            } catch { model.report(error) }
+                await verifyCreatedVote(id, reviewID: review.id)
+            } catch is CancellationError { }
+            catch {
+                guard !Task.isCancelled, generation == app.generation, voteReview?.id == review.id else { return }
+                model.report(error)
+            }
         }
     }
-    private func verifyCreatedVote(_ id: Int64) async {
+    private func verifyCreatedVote(_ id: Int64, reviewID: UUID? = nil) async {
         busy = true
         defer { busy = false }
+        let generation = app.generation
         do {
             let vote = try await app.request("vote.get", ["voteId": .integer(id)])
+            try Task.checkCancellation()
+            guard generation == app.generation, reviewID == nil || voteReview?.id == reviewID else { return }
             guard vote["id"]?.int == id else { throw NativeFailure(code: "INVALID_DATA", message: "Vote read-back failed") }
             insert(" nsapp://vote?id=\(id) ")
-        } catch { model.report(error) }
+        } catch is CancellationError { }
+        catch {
+            guard !Task.isCancelled, generation == app.generation, reviewID == nil || voteReview?.id == reviewID else { return }
+            model.report(error)
+        }
     }
     private var hostedList: some View {
         List {
@@ -274,4 +305,13 @@ struct EditorPanelView: View {
     private func insert(_ value: String) { model.insert(value); if !embedded { dismiss() } }
     private func escapeLabel(_ value: String) -> String { value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]").replacingOccurrences(of: "\n", with: " ") }
     private func escapeURL(_ value: String) -> String { value.replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29").replacingOccurrences(of: " ", with: "%20") }
+}
+
+private struct EditorVoteReview: Identifiable {
+    let id: UUID
+    let title: String
+    let items: [String]
+    let multiple: Bool
+    let isPublic: Bool
+    let generation: Int
 }

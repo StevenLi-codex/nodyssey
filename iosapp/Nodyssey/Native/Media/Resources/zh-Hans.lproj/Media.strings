@@ -166,3 +166,4 @@
 "galleryDeleted" = "已删除 %@";
 "galleryDeleteUnverified" = "图库中仍有这张图片。请刷新图库，确认是否已删除。";
 "galleryFilteredHeading" = "图库 · %lld/%lld 张图片";
+"myImages" = "我的图片";

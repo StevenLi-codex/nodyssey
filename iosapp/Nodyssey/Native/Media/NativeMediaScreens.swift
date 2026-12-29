@@ -6,6 +6,11 @@ import NodysseyNativeCore
         let args = destination.arguments
         switch destination.route {
         case "ImageHost": return AnyView(NativeImageHostScreen())
+        case "ImageHostGallery":
+            guard let provider = args["provider"]?.string, !provider.isEmpty else { return invalid() }
+            return AnyView(NativeImageHostGalleryScreen(provider: provider,
+                testsConnection: args["testConnection"]?.bool == true,
+                hostName: args["hostName"]?.string))
         case "StickerManage": return AnyView(NativeStickerManageScreen())
         case "StickerGroup":
             guard let key = args["key"]?.string else { return invalid() }
@@ -184,8 +189,10 @@ private struct MediaHostConfiguration: View {
     @State private var draft: MediaHostDraft?
     @State private var showDisconnect = false
     @State private var clearConfirmation = false
-    @State private var showGallery = false
     @State private var retry = 0
+    private var hostName: String? {
+        store.value["siteUrl"]?.string.flatMap { URLComponents(string: $0)?.host }
+    }
 
     var body: some View {
         NativeCardForm {
@@ -244,7 +251,10 @@ private struct MediaHostConfiguration: View {
                     .nativePrimaryAction()
                     if capability["browsable"]?.bool == true {
                         Button {
-                            showGallery = true
+                            var arguments: [String: JSONValue] = ["provider": .string(provider),
+                                                                  "testConnection": .bool(true)]
+                            if let hostName { arguments["hostName"] = .string(hostName) }
+                            app.open("ImageHostGallery", arguments)
                         } label: {
                             HStack(spacing: NativeUI.Gap.compact) {
                                 Image(systemName: "bolt.horizontal.circle")
@@ -281,12 +291,6 @@ private struct MediaHostConfiguration: View {
                     _ = try await app.request("imageHost.disconnect", ["provider": .string(provider)])
                     await reload()
                 }
-            }
-        }
-        .sheet(isPresented: $showGallery) {
-            NavigationStack {
-                MediaHostGallery(provider: provider, testsConnection: true,
-                                 hostName: store.value["siteUrl"]?.string.flatMap { URLComponents(string: $0)?.host })
             }
         }
     }
@@ -372,10 +376,25 @@ private struct MediaSecretField: View {
     }
 }
 
+/// Routed image-host gallery: ordinary navigation owns the page and its back
+/// affordance. The picker sheet in sticker entry remains a modal selection task.
+struct NativeImageHostGalleryScreen: View {
+    let provider: String
+    var testsConnection = false
+    var hostName: String? = nil
+
+    var body: some View {
+        MediaHostGallery(provider: provider, testsConnection: testsConnection, hostName: hostName)
+    }
+}
+
 struct MediaHostGallery: View {
     let provider: String
     var testsConnection = false
     var hostName: String? = nil
+    /// The modal picker owns a local NavigationStack because app routes cannot
+    /// present above a SwiftUI sheet. Routed galleries use the app viewer route.
+    var onPresent: ((MediaImagePresentation) -> Void)? = nil
     var onChoose: (([MediaHostedImage]) -> Void)?
     @EnvironmentObject private var app: NativeAppModel
     @Environment(\.dismiss) private var dismiss
@@ -389,7 +408,6 @@ struct MediaHostGallery: View {
     @State private var connectionNotice: UUID?
     @State private var didLoad = false
     @State private var listing = false
-    @State private var viewer: MediaImagePresentation?
     @Environment(\.dynamicTypeSize) private var typeSize
     private var visibleImages: [MediaHostedImage] { images.filter { !gifOnly || $0.isGIF } }
     private struct DeletionPrompt {
@@ -408,11 +426,16 @@ struct MediaHostGallery: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 if onChoose != nil { Button(MediaL.text("close")) { dismiss() } }
-                else { Button(MediaL.text("refresh")) { load() }.disabled(action.busy) }
             }
             ToolbarItem(placement: .primaryAction) {
-                if let onChoose { Button(MediaL.text("addSelected")) { onChoose(images.filter { selection.contains($0.id) }); dismiss() }.disabled(selection.isEmpty || action.busy) }
-                else { Button(MediaL.text("galleryDone")) { dismiss() } }
+                if let onChoose {
+                    Button(MediaL.text("addSelected")) {
+                        onChoose(images.filter { selection.contains($0.id) })
+                        dismiss()
+                    }.disabled(selection.isEmpty || action.busy)
+                } else {
+                    Button(MediaL.text("refresh")) { load() }.disabled(action.busy)
+                }
             }
         }
         .task(id: connectionNotice) {
@@ -431,11 +454,6 @@ struct MediaHostGallery: View {
             load()
         }
         .onDisappear { action.cancel() }
-        #if os(iOS)
-        .fullScreenCover(item: $viewer) { value in NativeImageGallery(urls: value.urls, initialIndex: value.index) }
-        #else
-        .sheet(item: $viewer) { value in NativeImageGallery(urls: value.urls, initialIndex: value.index) }
-        #endif
         .alert(pendingDeletion.map { MediaL.format("galleryDeleteTitle", $0.name) } ?? MediaL.text("delete"),
                isPresented: $confirmDelete, presenting: pendingDeletion) { prompt in
             Button(MediaL.text("cancel"), role: .cancel) {}
@@ -590,7 +608,13 @@ struct MediaHostGallery: View {
     private func open(_ image: MediaHostedImage) {
         let visible = visibleImages
         guard let index = visible.firstIndex(where: { $0.id == image.id }) else { return }
-        viewer = .init(urls: visible.map(\.url), index: index)
+        let presentation = MediaImagePresentation(urls: visible.map(\.url), index: index)
+        if let onPresent {
+            onPresent(presentation)
+        } else {
+            app.open("ImageViewer", ["urls": .array(presentation.urls.map(JSONValue.string)),
+                                     "index": .integer(Int64(presentation.index))])
+        }
     }
     private func load() {
         guard let service, !action.busy else { return }

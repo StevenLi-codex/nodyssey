@@ -166,3 +166,4 @@
 "galleryDeleted" = "Deleted %@";
 "galleryDeleteUnverified" = "The image is still listed. Refresh the gallery to check whether it was deleted.";
 "galleryFilteredHeading" = "Gallery · %lld of %lld images";
+"myImages" = "My images";

@@ -15,6 +15,7 @@ struct ContentPostDetail: View {
     @StateObject private var thread = NativeStore()
     @StateObject private var tracked = NativeStore()
     @StateObject private var command = ContentThreadCommand()
+    @ObservedObject private var bookmarks = ContentBookmarkCenter.shared
     @StateObject private var replyOwner = EditorReplyLifetime()
     @State private var departureToken: UUID?
     @State private var retry = 0
@@ -125,7 +126,10 @@ struct ContentPostDetail: View {
                     if !hasRead { hasRead = true }
                 })
             }
-            .onChange(of: thread.value) { _ in restoreScroll(proxy) }
+            .onChange(of: thread.value) { value in
+                bookmarks.observe(value, postID: postID, scope: ContentBookmarkScope(app: app))
+                restoreScroll(proxy)
+            }
             .onChange(of: target) { _ in restoreScroll(proxy) }
             .onChange(of: loadingPage) { _ in restoreScroll(proxy) }
         }
@@ -216,6 +220,7 @@ struct ContentPostDetail: View {
         }
         .onChange(of: app.generation) { _ in
             replyOwner.invalidate(); command.cancel(); reaction = nil; allowance = .null
+            bookmarks.discard(generationsBelow: app.generation)
             resume = nil; expanded = []; visibleTarget = nil; author = nil; selectedFloor = nil
             authorNavigation = nil; afterFloorDismiss = nil; loadRequest = nil
         }
@@ -404,17 +409,31 @@ struct ContentPostDetail: View {
         }.font(.caption).foregroundStyle(.secondary).buttonStyle(.plain).disabled(command.busy)
             .onLongPressGesture { selectedFloor = .init(id: identity(value, opening: opening), opening: opening) }
     }
+    private var bookmarkScope: ContentBookmarkScope { ContentBookmarkScope(app: app) }
+    private var bookmarkSnapshot: ContentBookmarkSnapshot? {
+        bookmarks.snapshot(postID: postID, scope: bookmarkScope)
+    }
+    private var bookmarkCollected: Bool? {
+        guard let live = thread.value.nativeBool("collected") else { return nil }
+        return bookmarkSnapshot?.collected ?? live
+    }
+    private var bookmarkCount: Int64? {
+        bookmarkSnapshot?.count ?? thread.value.nativeInt("collectionCount")
+    }
     private var collectButton: some View {
         Button {
             guard app.isSignedIn else { app.showSignIn(); return }
-            guard let collected = thread.value.nativeBool("collected") else { return }
+            guard let collected = bookmarkCollected else { return }
+            let scope = bookmarkScope
             command.run(app) {
-                _ = try await app.request("thread.collect", ["postId": .integer(postID), "collected": .bool(!collected)])
-                _ = try await app.request("thread.get", args)
+                let value = try await ContentBookmarkMutation.set(postID: postID, collected: !collected) { operation, arguments in
+                    try await app.request(operation, arguments)
+                }
+                bookmarks.observe(value, postID: postID, scope: scope)
             }
         } label: {
-            Label(thread.value.nativeInt("collectionCount").map(String.init) ?? CT("bookmark"), systemImage: thread.value.nativeBool("collected") == true ? "bookmark.fill" : "bookmark").frame(minHeight: 44)
-        }.disabled(thread.value.nativeBool("collected") == nil)
+            Label(bookmarkCount.map(String.init) ?? CT("bookmark"), systemImage: bookmarkCollected == true ? "bookmark.fill" : "bookmark").frame(minHeight: 44)
+        }.disabled(bookmarkCollected == nil)
     }
     @ViewBuilder private func floorActionSheet(_ selection: FloorSelection) -> some View {
         let row = commentRows.first { $0.id == selection.id }

@@ -155,6 +155,7 @@ struct AccountProfileScreen: View {
                         AccountProfileBalances(profile: profile.value)
                     }.modifier(AccountProfileGroupRow())
                     AccountProfileAttendance().modifier(AccountProfileGroupRow())
+                    NativeMyImagesLink().modifier(AccountProfileGroupRow())
                     AccountProfileDirectory(entries: [
                         .init("profile_tile_topics", "text.bubble", "MyTopics"),
                         .init("profile_tile_comments", "bubble.left.and.bubble.right", "MyComments"),
@@ -189,6 +190,7 @@ struct AccountProfileScreen: View {
                             .multilineTextAlignment(.center)
                     }.frame(maxWidth: .infinity).padding(.vertical, 8)
                         .modifier(AccountProfileGroupRow())
+                    NativeMyImagesLink().modifier(AccountProfileGroupRow())
                 }
                 if !app.isSignedIn { VStack(alignment: .leading, spacing: NativeUI.Gap.item) {
                     Text("profile_guest_section").font(.caption).foregroundStyle(.secondary)

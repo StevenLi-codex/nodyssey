@@ -55,9 +55,20 @@ struct ContentRichBody: View {
         .environment(\.nativeRichSelectionEnabled, true)
         .modifier(NativeRichTextPresentation(role: role))
         .environment(\.nativeRichTextRole, role)
-        .sheet(item: $poll) { poll in NavigationStack { ScrollView { ContentPollView(voteID: poll.id).padding() }.toolbar { Button(String(localized: "content.close", table: "Content")) { self.poll = nil } } } }
         .sheet(item: $report) { report in NavigationStack { ContentReportView(code: report.code, postID: postID, sourceOverride: report.sourceOverride, threadTitle: threadTitle, floor: floor) } }
+        .background {
+            // Rich bodies live in the thread's LazyVStack; a programmatic link stays outside
+            // the lazy destination registry and pushes onto the existing navigation stack.
+            NavigationLink(isActive: pollPresented, destination: {
+                ScrollView {
+                    if let poll { ContentPollView(voteID: poll.id, inNavigation: true).padding() }
+                }
+            }, label: { EmptyView() })
+        }
         .onChange(of: app.generation) { _ in poll = nil; report = nil }
+    }
+    private var pollPresented: Binding<Bool> {
+        Binding(get: { poll != nil }, set: { if !$0 { poll = nil } })
     }
     /// Mounts the remainder of a long body after the first frame, in cost-bounded steps.
     private func mountRemainingBlocks(total: Int) async {
